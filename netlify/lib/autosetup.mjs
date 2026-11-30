@@ -2,7 +2,7 @@
 import { coList } from "./co.mjs";
 import { get, set, del, keys, mutate, getConfig } from "./store.mjs";
 import { discord, getRoles, createRole, deleteMessage } from "./discord.mjs";
-import { GROUP_NAMES, ROUND_ROLES, DAYS, CHANNEL_TYPES } from "./data.mjs";
+import { GROUP_NAMES, ROUND_ROLES, DAYS, CHANNEL_TYPES, OLD_ROUND_NAMES } from "./data.mjs";
 import { parseTime, toMinutes } from "./time.mjs";
 import { SAFE, chan, cat as catName, role as roleName, isOwnName, stripPrefix, isOwnChannel } from "./safe.mjs";
 
@@ -139,7 +139,14 @@ export async function setupRoles() {
   const find = async (n0, color) => { const n = roleName(n0); const r = existing.find((x) => x.name.toLowerCase() === n.toLowerCase()); if (r) return r.id; const c = await createRole(n, color); return c?.id ?? null; };
   const roles = { turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
-  const rc = { Sechzehntelfinale: 0x1abc9c, Achtelfinale: 0x3c9ad6, Viertelfinale: 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
+  const rc = { "1/16-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
+  // Alte Rundennamen (z. B. „1 Achtelfinale“) in die neuen umbenennen statt doppelt anzulegen – nur eigene Rollen
+  for (const [oldN, newN] of Object.entries(OLD_ROUND_NAMES)) {
+    const o = existing.find((x) => x.name.toLowerCase() === roleName(oldN).toLowerCase());
+    if (!o || existing.some((x) => x.name.toLowerCase() === roleName(newN).toLowerCase())) continue;
+    const ok = await discord(`/guilds/${G()}/roles/${o.id}`, "PATCH", { name: roleName(newN) });
+    if (ok) o.name = roleName(newN);
+  }
   for (const r of ROUND_ROLES) roles.rounds[r] = await find(r, rc[r]);
   // Gemeinsame Rolle für alle Teams in der K.-o.-Phase („KO Phase“, „KO-Phase“ … werden erkannt)
   const norm = (n) => n.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");

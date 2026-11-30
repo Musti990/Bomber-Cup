@@ -66,10 +66,12 @@ export function koRuleText(d) {
 }
 export const koChoiceName = (c) => (Number(c) ? KO_NAME[Number(c)] : "Automatisch");
 
-export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "Viertelfinale", 16: "Achtelfinale", 32: "Sechzehntelfinale" };
+export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/16-Finale", 64: "1/32-Finale", 128: "1/64-Finale" };
 
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
-export const ROUND_ROLES = ["Sechzehntelfinale", "Achtelfinale", "Viertelfinale", "Halbfinale", "Finale", "Spiel um Platz 3"];
+export const ROUND_ROLES = ["1/16-Finale", "1/8-Finale", "1/4-Finale", "Halbfinale", "Finale", "Spiel um Platz 3"];
+// Frühere Namen (für bestehende Rollen auf dem Server: werden beim Einrichten umbenannt)
+export const OLD_ROUND_NAMES = { Sechzehntelfinale: "1/16-Finale", Achtelfinale: "1/8-Finale", Viertelfinale: "1/4-Finale" };
 export const BASE_ROLES = ["Turnierleitung", "Manager", "Spieler"];
 
 /** Kanal-Typen für /cup-einrichten kanal */
