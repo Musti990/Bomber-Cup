@@ -749,7 +749,7 @@ async function finishCup(t, cfg) {
       podium: t.podium.map((c) => ({ club: c })), cupNr: cupNr || null,
       title: t.name, sub: `Finale: ${finalLine}`,
     }).catch((e) => { console.error("Siegerbild:", e); return null; });
-    const text = V.hofText(t, t.members, titleNo, finalLine);
+    const text = V.hofText(t, t.members, titleNo, finalLine, cupNr);
     if (img) await sendWithFile(hofCh, text, "hall-of-fame.png", img); else await sendMessage(hofCh, text);
   }
 }

@@ -547,16 +547,73 @@ export function bracket(t) {
 }
 
 // ---------- Hall of Fame ----------
-export function hofText(t, members, titleNo, finalLine) {
+// Sprüche für die Hall of Fame – pro Cup zufällig, damit es nicht immer gleich klingt
+const HOF_INTRO = [
+  "Der Rauch verzieht sich, die Arena hält den Atem an – und ein Team steht ganz oben.",
+  "Was für ein Abend! Tore, Drama, Explosionen – jetzt ist es offiziell.",
+  "Der Zünder wurde gedrückt, die Arena hat gebebt – und wir haben einen Sieger.",
+  "Stundenlang Feuer auf dem Platz – am Ende bleibt nur einer übrig.",
+  "Die Bombe ist geplatzt! Ein neuer Name kommt in die Hall of Fame.",
+];
+const HOF_CHAMP = [
+  "Die Lunte ist abgebrannt, der Pokal gehört euch!",
+  "Ihr habt das ganze Feld in die Luft gejagt – verdienter Champion!",
+  "Keiner konnte euch stoppen. Heute seid ihr die Bombe des Abends!",
+  "Mit voller Sprengkraft bis ganz nach oben – Respekt!",
+  "Gezündet, durchgezogen, gewonnen. So sieht ein Champion aus!",
+];
+const HOF_SILVER = [
+  "Bis zum letzten Knall gekämpft – stark!",
+  "Nur ein Schritt hat gefehlt. Nächstes Mal knallt es für euch!",
+  "Ein Finale ist kein Zufall – starke Leistung!",
+  "Ganz knapp vorbei, aber das Feuer brennt weiter!",
+];
+const HOF_BRONZE = [
+  "Bronze erkämpft – Podest ist Podest!",
+  "Das kleine Finale gewonnen – Medaille gesichert!",
+  "Mit Bronze nach Hause – das kann sich sehen lassen!",
+  "Platz 3 im Feuerhagel – stark durchgezogen!",
+];
+const HOF_OUTRO = [
+  "Respekt an alle {n} Teams, die heute ins Feuer gegangen sind.",
+  "Danke an alle {n} Teams – ohne euch kein Knall!",
+  "{n} Teams, ein Pokal – danke fürs Mitzünden!",
+  "Großer Respekt an alle {n} Teams – jeder hat Feuer gezeigt.",
+];
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+
+/** Bilanz einer Mannschaft im Cup (nur gespielte Spiele, ohne Freilos/kampflos) */
+function cupRecord(t, club) {
+  const r = { sp: 0, s: 0, u: 0, n: 0, gf: 0, ga: 0 };
+  for (const m of t.matches || []) {
+    if (m.status !== "fertig" || m.ff || isFreilos(m.home) || isFreilos(m.away)) continue;
+    if (m.home !== club && m.away !== club) continue;
+    const [f, a] = m.home === club ? [m.h, m.a] : [m.a, m.h];
+    const w = winner(m);
+    r.sp++; r.gf += f; r.ga += a;
+    if (w === club) r.s++; else if (w) r.n++; else r.u++;
+  }
+  return r;
+}
+
+export function hofText(t, members, titleNo, finalLine, cupNr = null) {
   const [a, b, c] = t.podium;
-  const who = (club) => (members[club] || []).map((id) => `<@${id}>`).join(" ");
+  const who = (club) => { const m = (members[club] || []).map((id) => `<@${id}>`).join(" "); return m ? ` – ${m}` : ""; };
+  const n = t.playing.length - t.out.length;
+  const rec = cupRecord(t, a);
+  const head = cupNr ? `💣💥 **BOOM! BOMBER CUP #${cupNr} IST ENTSCHIEDEN!** 💥💣` : `💣💥 **BOOM! ${esc(t.name).toUpperCase()} IST ENTSCHIEDEN!** 💥💣`;
+  const title = titleNo <= 1 ? "Der **erste Titel** überhaupt – willkommen im Club der Champions!" : `Titel Nr. **${titleNo}** – die Sammlung wächst!`;
+  const unbeaten = rec.sp && !rec.n ? " · ungeschlagen 🛡️" : "";
   const lines = [
-    `👑 **${esc(a)}** ${flagOf(a)} – ${who(a)}\nChampion! Finale: ${finalLine}.`,
-    `🥈 **${esc(b)}** ${flagOf(b)} – ${who(b)}\nBis ins Finale gekämpft – Vize!`,
-    c ? `🥉 **${esc(c)}** ${flagOf(c)} – ${who(c)}\nBronze im Spiel um Platz 3!` : null,
+    head,
+    pickOne(HOF_INTRO),
+    `👑 **CHAMPION: ${esc(a)}**${who(a)}\n${pickOne(HOF_CHAMP)}\n> 🏟️ Finale: **${esc(finalLine)}**${rec.sp ? `\n> 📊 Bilanz: ${rec.sp} Spiele · ${rec.s} S · ${rec.u} U · ${rec.n} N · ${rec.gf}:${rec.ga} Tore${unbeaten}` : ""}\n> 🏆 ${title}`,
+    `🥈 **VIZE: ${esc(b)}**${who(b)}\n${pickOne(HOF_SILVER)}`,
+    c ? `🥉 **BRONZE: ${esc(c)}**${who(c)}\n${pickOne(HOF_BRONZE)}` : null,
+    pickOne(HOF_OUTRO).replace("{n}", n),
   ].filter(Boolean);
   return {
-    content: `💣💥 **${esc(t.name)} ist entschieden!**\n\n${lines.join("\n\n")}\n\n-# ${t.playing.length - t.out.length} Teams im Feld · Titel Nr. ${titleNo} für ${esc(a)}`,
+    content: `${lines.join("\n\n")}\n-# 🔥 Die nächste Lunte brennt schon · Freitag & Samstag · One Game, One Family 👑`,
     allowed_mentions: { users: t.podium.flatMap((x) => members[x] || []) },
   };
 }
