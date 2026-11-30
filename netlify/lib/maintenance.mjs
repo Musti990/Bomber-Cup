@@ -3,7 +3,7 @@ import { coIds, isCo, removeCo } from "./co.mjs";
 import { get, set, mutate, getConfig, getClubs } from "./store.mjs";
 import { listMembers, sendMessage } from "./discord.mjs";
 import { notify } from "./notify.mjs";
-import { welcomePost } from "./views.mjs";
+import { welcomePost, site } from "./views.mjs";
 import { enqueue } from "./roles.mjs";
 import { releaseClub, refreshOverview, activeTournament } from "./flow.mjs";
 import * as T from "./tournament.mjs";
@@ -86,10 +86,7 @@ export async function welcomeNewMembers(members) {
   const { sendWithFile } = await import("./discord.mjs");
   const byId = new Map(members.map((m) => [m.user.id, m]));
   for (const id of todo) {
-    const post = welcomePost(id, cfg.channels);
-    const card = await welcomeCard(byId.get(id)?.user, members.filter((m) => !m.user.bot).length).catch((e) => { console.error("Willkommenskarte:", e); return null; });
-    if (card) { post.embeds[0].image = { url: "attachment://willkommen.png" }; await sendWithFile(cfg.channels.welcome, post, "willkommen.png", card); }
-    else await sendMessage(cfg.channels.welcome, post);
+    await sendMessage(cfg.channels.welcome, welcomePost(id, cfg.channels)); // mit Banner „Herzlich Willkommen“
   }
 }
 
@@ -139,8 +136,8 @@ export async function cupRoleDiff(members, { includePending = false } = {}) {
  * (falls nicht verknüpft: im Willkommens-Kanal). Namen/Profilbilder werden dafür jede Minute gemerkt.
  */
 /** Tschüss-Nachricht: kurz, im gleichen Stil wie das Willkommen */
-export function goodbyePost(name, withCard = true) {
-  return { embeds: [{ color: COLOR, title: "👋 Tschüss!", description: `**${name}** hat den Bomber Cup verlassen – mach's gut!`, image: withCard ? { url: "attachment://tschuess.png" } : undefined }] };
+export function goodbyePost(name) {
+  return { embeds: [{ color: COLOR, title: "👋 Tschüss!", description: `**${name}** hat den Bomber Cup verlassen – mach's gut!`, image: { url: `${site()}/tschuess.jpg` } }] }; // Banner „Wir verabschieden uns“
 }
 
 /**
@@ -167,11 +164,9 @@ export async function updatePostedGreetings(max = 200) {
     for (const m of await fetchAll(cfg.channels.welcome)) {
       const uid = (m.content || "").match(/<@!?(\d+)>/)?.[1];
       const e = m.embeds[0];
-      if (!uid || !/willkommen/i.test(e?.title || "") || e.title === "👋 Willkommen beim Bomber Cup!") continue;
       const post = welcomePost(uid, cfg.channels);
-      const file = m.attachments?.[0]?.filename;
-      if (file) post.embeds[0].image = { url: `attachment://${file}` };
-      const ok = await discord(`/channels/${cfg.channels.welcome}/messages/${m.id}`, "PATCH", { content: post.content, embeds: post.embeds, attachments: keep(m), allowed_mentions: { parse: [] } });
+      if (!uid || !/willkommen/i.test(e?.title || "") || (e.title === post.embeds[0].title && e.image?.url === post.embeds[0].image.url)) continue;
+      const ok = await discord(`/channels/${cfg.channels.welcome}/messages/${m.id}`, "PATCH", { content: post.content, embeds: post.embeds, attachments: [], allowed_mentions: { parse: [] } });
       if (ok) res.welcome++;
     }
   }
@@ -179,12 +174,11 @@ export async function updatePostedGreetings(max = 200) {
   if (bye) {
     for (const m of await fetchAll(bye)) {
       const e = m.embeds[0];
-      const name = (e?.description || "").match(/^👋 \*\*(.+?)\*\* hat uns verlassen/)?.[1];
+      const name = (e?.description || "").match(/^(?:👋 )?\*\*(.+?)\*\* hat (?:uns|den Bomber Cup) verlassen/)?.[1];
       if (!name) continue;
-      const file = m.attachments?.[0]?.filename;
-      const post = goodbyePost(name, !!file);
-      if (file) post.embeds[0].image = { url: `attachment://${file}` };
-      const ok = await discord(`/channels/${bye}/messages/${m.id}`, "PATCH", { embeds: post.embeds, attachments: keep(m) });
+      const post = goodbyePost(name);
+      if (e.title === post.embeds[0].title && e.image?.url === post.embeds[0].image.url) continue;
+      const ok = await discord(`/channels/${bye}/messages/${m.id}`, "PATCH", { embeds: post.embeds, attachments: [] });
       if (ok) res.goodbye++;
     }
   }
@@ -206,9 +200,6 @@ export async function goodbyeLeftMembers(members) {
   const count = Object.keys(now).length;
   for (const id of left) {
     const u = { id, ...prev[id] };
-    const card = await goodbyeCard(u, count).catch((e) => { console.error("Abschiedskarte:", e); return null; });
-    const post = goodbyePost(u.global_name || u.username, !!card);
-    if (card) await sendWithFile(ch, post, "tschuess.png", card);
-    else await sendMessage(ch, post);
+    await sendMessage(ch, goodbyePost(u.global_name || u.username));
   }
 }

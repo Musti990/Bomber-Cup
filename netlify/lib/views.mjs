@@ -15,7 +15,7 @@ const section = (texts, thumb) => ({ type: 9, components: texts.map(txt), access
 export const esc = (s) => String(s).replace(/([*_`~|\\>])/g, "\\$1");
 const unix = (ms) => Math.floor(ms / 1000);
 const hhmm = (ms) => `<t:${unix(ms)}:t>`;
-const site = () => process.env.SITE_URL || process.env.URL || "";
+export const site = () => process.env.SITE_URL || process.env.URL || "";
 const btn = (label, custom_id, style = 2, extra = {}) => ({ type: 2, style, label, custom_id, ...extra });
 const row = (...components) => ({ type: 1, components });
 const ping = (ids) => ids.map((id) => `<@${id}>`).join(" ");
@@ -700,6 +700,7 @@ export function welcomePost(uid, ch) {
         `Schön, dass du da bist, <@${uid}>!\n\n` +
         `📜 Die Regeln findest du in ${link("rules", "Regelwerk")}.\n` +
         `🎭 Deine Rolle wählst du in ${link("roles", "Rollenauswahl")}.`,
+      image: { url: `${site()}/willkommen.jpg` }, // Banner „Herzlich Willkommen“
     }],
   };
 }
