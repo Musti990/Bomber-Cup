@@ -247,7 +247,7 @@ export async function processSetupJobs(budgetMs = 8000) {
       await refreshRulesPanel(); await refreshRolesPanel(); await refreshRegPanel(); await refreshTeamPanel(); await refreshOverview(); await refreshBanPanel();
       { const S = await import("./support.mjs"); await S.refreshTicketPanel(); await S.refreshApplyPanel(); }
       await (await import("./flow.mjs")).refreshAdminPanel();
-      await (await import("./alltime.mjs")).refreshAllTime().catch((e) => console.error("All-Time:", e));
+      await (await import("./alltime.mjs")).ensureAllTime().catch((e) => console.error("All-Time:", e)); // sonst nur 1x pro Tag
       await (await import("./playerstats.mjs")).refreshPlayerBoards().catch((e) => console.error("Statistiken:", e));
     }
     await mutate("setupjobs", (x) => {

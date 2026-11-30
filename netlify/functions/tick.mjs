@@ -29,6 +29,7 @@ export default async () => {
   await step("Turnier-Rollen prüfen", () => reconcileCupRoles(members));
   await step("Vereinsfarben", async () => (await import("../lib/shop.mjs")).syncColorRoles(members));
   // 7-Tage-Aktivitätsregel ist aus (Cups werden von Hand erstellt)
+  await step("All-Time (1x pro Tag)", async () => (await import("../lib/alltime.mjs")).dailyAllTime());
   await step("Sperren", () => expireBans());
   await step("Premium", async () => (await import("../lib/premium.mjs")).expirePremium());
   await step("Mod-Log Beitritte", async () => (await import("../lib/moderation.mjs")).trackJoinsLeaves(members));

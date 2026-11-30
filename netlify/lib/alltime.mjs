@@ -5,7 +5,8 @@
 // - Im Kanal „alltime“ stehen zwei Nachrichten: All-Time-Statistik und Cup-Chronik (je mehrere Bilder)
 // Es wird nur gepostet, wenn der Kanal in der Einrichtung verknüpft ist.
 // =========================================================
-import { get, mutate, getConfig } from "./store.mjs";
+import { get, set, mutate, getConfig } from "./store.mjs";
+import { viennaParts } from "./time.mjs";
 import { discord, deleteMessage } from "./discord.mjs";
 import { COLOR } from "./data.mjs";
 import { chronik, addCup, countWins } from "./chronik.mjs";
@@ -53,6 +54,24 @@ async function postPanel(ch, slot, embed, pages, prefix) {
 }
 
 /** Beide Nachrichten neu bauen (nur wenn Kanal „alltime“ verknüpft ist) */
+/** Nur 1x pro Tag (ab ALLTIME_HOUR Uhr Wien) neu posten – vom Minuten-Timer aufgerufen. Der Cup-Sieger vom Vorabend ist dann dabei. */
+export const ALLTIME_HOUR = 6;
+export async function dailyAllTime(now = Date.now()) {
+  const v = viennaParts(now);
+  if (v.h < ALLTIME_HOUR) return false;
+  if ((await get("alltimeDay")) === v.dateKey) return false;
+  const cfg = await getConfig();
+  if (!cfg.channels?.alltime) return false;
+  await set("alltimeDay", v.dateKey); // zuerst merken: auch bei einem Fehler nicht jede Minute neu versuchen
+  return refreshAllTime();
+}
+/** Beim Einrichten: nur posten, wenn es noch keine All-Time-Nachricht gibt */
+export async function ensureAllTime() {
+  const p = (await get("panels")) || {};
+  if (p.alltime && p.chronik) return false;
+  return refreshAllTime();
+}
+
 export async function refreshAllTime() {
   const cfg = await getConfig();
   const ch = cfg.channels?.alltime;
