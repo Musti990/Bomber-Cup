@@ -93,7 +93,6 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  if (key === "bewerbung") return SUP.refreshApplyPanel();
   const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
@@ -109,7 +108,7 @@ function auditEntry(i, cfg) {
   if (i.type === 2) {
     const name = i.data.name;
     if (name === "cup-ergebnis") return null; // normale Spieler-Aktion
-    const ok = name === "cup-bewerbung" ? SUP.isServerAdmin(i.member) : isAdmin(i, cfg);
+    const ok = isAdmin(i, cfg);
     return ok ? `\`${AU.describeCommand(i.data)}\`` : null;
   }
   if (i.type !== 3 && i.type !== 5) return null;
@@ -118,7 +117,6 @@ function auditEntry(i, cfg) {
   if (id.startsWith("ban_")) ok = isStaff(i, cfg);
   else if (id.startsWith("reset_ok:")) ok = isAdmin(i, cfg);
   else if (id.startsWith("tk_")) ok = SUP.isTicketStaff(i.member, cfg);
-  else if (id.startsWith("ap_")) ok = SUP.isServerAdmin(i.member);
   return ok ? AU.describeComponent(i) : null;
 }
 
@@ -483,11 +481,6 @@ async function command(i, context) {
   if (name === "profil") return profileCmd(i);
   if (name === "premium") return premiumCmd(i, context, cfg);
   if (name === "mod") return modCmd(i, context, cfg);
-  if (name === "cup-bewerbung") {
-    if (!SUP.isServerAdmin(i.member)) return eph("Das dürfen nur Server-Admins.");
-    const open = i.data.options[0].name === "öffnen";
-    return background(i, context, async () => { await SUP.setApplicationsOpen(open); return open ? "✅ Bewerbungen sind jetzt **geöffnet**." : "🔒 Bewerbungen sind jetzt **geschlossen**."; });
-  }
   if (!isAdmin(i, cfg)) return eph("Das darf nur die Turnierleitung.");
   if (name === "cup-einrichten") return setup(i, context, cfg);
   if (name === "cup-turnier") return manualCup(i, context);
@@ -571,7 +564,7 @@ async function setup(i, context, cfg) {
     });
   }
   if (sub.name === "panels") {
-    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await SUP.refreshApplyPanel(); await F.refreshAdminPanel(); return "✅ Panels in Regelwerk, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste, Support und Staff-Bewerbung gepostet bzw. aktualisiert."; });
+    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await F.refreshAdminPanel(); return "✅ Panels in Regelwerk, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste und Support gepostet bzw. aktualisiert."; });
   }
   if (sub.name === "status") return background(i, context, async () => {
     // Prüfen, ob die verknüpften Kanäle noch existieren (gelöschte Kanäle erscheinen in Discord als „#unbekannt“)
@@ -823,8 +816,6 @@ async function component(i, context) {
 
   // --- Support-Tickets ---
   if (id.startsWith("tk_")) return ticketComponent(i, context, cfg, id, uid);
-  // --- Staff-Bewerbungen ---
-  if (id.startsWith("ap_")) return applyComponent(i, context, id, uid);
 
   // --- Trophäenhalle ---
   if (id === "stats_me") return eph(await (await import("../lib/trophies.mjs")).myStats(uid));
@@ -896,7 +887,6 @@ async function component(i, context) {
     if (panel === "roles") p = V.rolesPanel();
     else if (panel === "team") p = V.teamPanel();
     else if (panel === "ticket") p = SUP.ticketPanel();
-    else if (panel === "apply") p = SUP.applyPanel(await SUP.applicationsOpen().catch(() => true));
     else if (panel === "signup") { const t = await get(tKey(i.channel_id)); if (t) { const clubs = await getClubs(); p = V.signupPanel(t, clubs, await (await import("../lib/premium.mjs")).premiumClubNames(clubs)); } }
     const note = { de: "🇩🇪 Sprache: **Deutsch** – private Antworten des Bots kommen jetzt auf Deutsch.", en: "🇬🇧 Language: **English** – the bot's private replies are now in English.", tr: "🇹🇷 Dil: **Türkçe** – botun özel yanıtları artık Türkçe." }[lang] || "";
     if (!p) return eph(note);
@@ -1217,19 +1207,6 @@ async function modal(i, context) {
       return r.existing ? `Du hast schon ein offenes Ticket: <#${r.channelId}>` : `✅ Dein Ticket ist offen: <#${r.channelId}>`;
     }, { update: isEphemeralMsg(i) });
   }
-  if (id.startsWith("ap_m:")) {
-    const pos = id.slice(5);
-    if (!SUP.POSITIONS[pos]) return eph("Unbekannte Position.");
-    return background(i, context, async () => {
-      const a = await SUP.submitApplication(uid, pos, v);
-      return `✅ Deine Bewerbung als **${SUP.POSITIONS[pos].label}** (#${a.id}) ist eingegangen. Die Antwort bekommst du per Direktnachricht vom Bot.`;
-    }, { update: isEphemeralMsg(i) });
-  }
-  if (id.startsWith("ap_no_m:")) {
-    if (!SUP.isServerAdmin(i.member)) return eph("Über Bewerbungen entscheiden nur Server-Admins.");
-    const appId = Number(id.split(":")[1]);
-    return background(i, context, async () => { await SUP.decideApplication(appId, false, uid, v.reason?.trim() || ""); return `❌ Bewerbung #${appId} abgelehnt. Die Person wurde benachrichtigt.`; });
-  }
 
   if (id.startsWith("ban_m:")) {
     if (!isStaff(i, cfg)) return reply(i, { content: "❌ Sperren können nur die **Turnierleitung** und **Mods**.", components: [] });
@@ -1358,30 +1335,6 @@ async function ticketComponent(i, context, cfg, id, uid) {
   return eph("Unbekannte Aktion.");
 }
 
-// ---------- Staff-Bewerbungen ----------
-async function applyComponent(i, context, id, uid) {
-  if (id === "ap_open") {
-    try { await SUP.applyCheck(uid); } catch (e) { return eph(`❌ ${e.message}`); }
-    return { type: 4, data: { flags: 64, ...SUP.applyPosSelect() } };
-  }
-  if (id === "ap_pos") {
-    try { await SUP.applyCheck(uid); } catch (e) { return reply(i, { content: `❌ ${e.message}`, components: [] }); }
-    return SUP.applyModal(i.data.values[0]);
-  }
-  if (!SUP.isServerAdmin(i.member)) return eph("Über Bewerbungen entscheiden nur Server-Admins.");
-  const appId = Number(id.split(":")[1]);
-  if (id.startsWith("ap_yes:")) return background(i, context, async () => { const r = await SUP.decideApplication(appId, true, uid); return `✅ Bewerbung #${appId} angenommen.${r.roleMissing ? " ⚠️ Die Rolle ist noch nicht verknüpft – `/cup-einrichten rollen` ausführen und die Rolle von Hand vergeben." : " Die Rolle wird vergeben."}`; });
-  if (id.startsWith("ap_no:")) return SUP.rejectModal(appId);
-  if (id.startsWith("ap_talk:")) {
-    return background(i, context, async () => {
-      const a = await SUP.getApplication(appId);
-      if (!a) throw new Error("Diese Bewerbung gibt es nicht mehr.");
-      const r = await SUP.createTicket({ uid: a.uid, name: `bewerbung-${a.id}`, cat: "gespraech", text: `Gespräch zur Bewerbung #${a.id} als ${SUP.POSITIONS[a.pos].label}.`, extra: [uid] });
-      return `💬 ${r.existing ? "Die Person hatte schon ein offenes Ticket – du wurdest hinzugefügt" : "Gesprächs-Ticket erstellt"}: <#${r.channelId}>`;
-    });
-  }
-  return eph("Unbekannte Aktion.");
-}
 
 async function doBan(i, context, rest, note) {
   const [u, r, d, both] = rest.split(":");

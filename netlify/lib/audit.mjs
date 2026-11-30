@@ -32,9 +32,6 @@ export function describeComponent(i) {
   if (id.startsWith("reset_ok:")) return `♻️ setzt zurück: **${{ stats: "Statistik", setup: "Einrichtung", all: "ALLES" }[id.split(":")[1]] || id}**`;
   if (id === "tk_claim") return `🙋 übernimmt das Ticket <#${i.channel_id}>`;
   if (id === "tk_add_pick") return `➕ fügt <@${v[0]}> zum Ticket <#${i.channel_id}> hinzu`;
-  if (id.startsWith("ap_yes:")) return `✅ nimmt Bewerbung #${id.split(":")[1]} an`;
-  if (id.startsWith("ap_no_m:")) { const r = modalText(i, "reason"); return `❌ lehnt Bewerbung #${id.split(":")[1]} ab${r ? ` · Begründung: ${r.slice(0, 200)}` : ""}`; }
-  if (id.startsWith("ap_talk:")) return `💬 startet ein Gespräch zu Bewerbung #${id.split(":")[1]}`;
   return null;
 }
 

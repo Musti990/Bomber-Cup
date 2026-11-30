@@ -45,13 +45,6 @@ const COMMANDS = [
   { name: "cup-ergebnis", description: "Ergebnis deines Spiels melden" },
   { name: "cup-logo", description: "Logo deiner Mannschaft hochladen (Manager/Co-VM)", options: [{ type: 11, name: "bild", description: "PNG oder JPG, max. 2 MB", required: true }] },
   {
-    name: "cup-bewerbung", description: "Staff-Bewerbungen öffnen oder schließen (nur Server-Admins)",
-    options: [
-      { type: 1, name: "öffnen", description: "Bewerbungen annehmen" },
-      { type: 1, name: "schließen", description: "Keine neuen Bewerbungen mehr annehmen" },
-    ],
-  },
-  {
     name: "cup-admin", description: "Werkzeuge für die Turnierleitung",
     options: [
       { type: 1, name: "anmeldeschluss", description: "Anmeldung in diesem Kanal sofort schließen und auslosen" },
