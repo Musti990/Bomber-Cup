@@ -81,6 +81,12 @@ export const signupChannels = (channels = {}) => [...SIGNUP_DAYS.map((d) => chan
 
 export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/16-Finale", 64: "1/32-Finale", 128: "1/64-Finale" };
 
+/** K.-o.-Runden mit eigenem Kanalpaar (Freigabe + Ergebnisse): Teams in der Runde → 1/16-, 1/8-, 1/4-Finale, Halbfinale, Finale (+ Platz 3) */
+export const KO_ROUND_SIZES = [32, 16, 8, 4, 2];
+/** Kanalnamen: Discord löscht „/“ aus Kanalnamen → Bruchstrich „⁄“ (sieht gleich aus) */
+export const koChanName = (size) => String(KO_NAME[size] || "KO").replace("/", "⁄");
+export const koResChanName = (size) => (size >= 8 ? koChanName(size).replace("-Finale", "") : koChanName(size)) + "-Ergebnisse";
+
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
 export const ROUND_ROLES = ["1/16-Finale", "1/8-Finale", "1/4-Finale", "Halbfinale", "Finale", "Spiel um Platz 3"];
 // Frühere Namen (für bestehende Rollen auf dem Server: werden beim Einrichten umbenannt)
@@ -94,6 +100,7 @@ export const BASE_CHANNEL_TYPES = {
   goodbye: "Tschüss (Abschied)",
   roles: "Rollenauswahl",
   teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
+  ko32: "1/16-Finale (Freigabe)", kr32: "1/16-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale + Platz 3 (Freigabe)", kr2: "Finale + Platz 3 (Ergebnisse)",
   rules: "Regelwerk",
   reg: "Team-registrieren",
   team: "Meine-Mannschaft",
@@ -132,6 +139,7 @@ export const CHANNEL_TYPES = {
   goodbye: "Tschüss (Abschied)",
   roles: "Rollenauswahl",
   teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
+  ko32: "1/16-Finale (Freigabe)", kr32: "1/16-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale + Platz 3 (Freigabe)", kr2: "Finale + Platz 3 (Ergebnisse)",
   ko: "KO-Phase",
   kor: "KO-Phase · Ergebnisse",
   log: "Turnierleitung (Log)",

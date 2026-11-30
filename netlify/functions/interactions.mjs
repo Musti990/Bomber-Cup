@@ -332,8 +332,8 @@ async function adminPanelClick(i, context, cfg) {
       const pick = new Set(i.data.values || []), all = pick.has("all"), G8 = GROUP_NAMES;
       const c = cfg.channels, chans = [];
       if (all || pick.has("groups")) chans.push(...G8.map((g) => c["g" + g]));
-      if (all || pick.has("results")) chans.push(...G8.map((g) => c["r" + g]), c.kor);
-      if (all || pick.has("ko")) chans.push(c.ko);
+      if (all || pick.has("results")) chans.push(...G8.map((g) => c["r" + g]), c.kor, ...[32, 16, 8, 4, 2].map((s) => c["kr" + s]));
+      if (all || pick.has("ko")) chans.push(c.ko, ...[32, 16, 8, 4, 2].map((s) => c["ko" + s]));
       if (all || pick.has("live")) chans.push(c.live);
       if (all || pick.has("admin")) chans.push(c.adminpanel || c.admin);
       const list = [...new Set(chans.filter(Boolean))];

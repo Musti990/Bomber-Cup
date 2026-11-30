@@ -2,7 +2,7 @@
 import { coList } from "./co.mjs";
 import { get, set, del, keys, mutate, getConfig } from "./store.mjs";
 import { discord, getRoles, createRole, deleteMessage } from "./discord.mjs";
-import { GROUP_NAMES, ROUND_ROLES, DAYS, CHANNEL_TYPES, OLD_ROUND_NAMES } from "./data.mjs";
+import { GROUP_NAMES, ROUND_ROLES, DAYS, CHANNEL_TYPES, OLD_ROUND_NAMES, KO_ROUND_SIZES, KO_NAME, koChanName, koResChanName } from "./data.mjs";
 import { parseTime, toMinutes } from "./time.mjs";
 import { SAFE, chan, cat as catName, role as roleName, isOwnName, stripPrefix, isOwnChannel } from "./safe.mjs";
 
@@ -61,8 +61,12 @@ const PLAN = [
   { key: "teamlog", name: "🗒️・" + fancy("Team-Log"), cat: "staff", prof: "admins" },
   { key: "botlog", name: "🧾・" + fancy("Bot-Log"), cat: "staff", prof: "admins" },
   { key: "modlog", name: "🛡️・" + fancy("Mod-Log"), cat: "staff", prof: "staff" },
-  { key: "ko", name: "⚔️・" + fancy("KO-Phase"), cat: "ko", prof: "ko" },
-  { key: "kor", name: "🏁・" + fancy("KO-Ergebnisse"), cat: "ko", prof: "kores" },
+  { key: "ko", name: "🌳・" + fancy("Turnierbaum"), cat: "ko", prof: "members" }, // sehen alle mit Rolle
+  // pro K.-o.-Runde: Freigabe-Kanal + Ergebnis-Kanal, sichtbar nur für die Teams der Runde (+ Turnierleitung)
+  ...KO_ROUND_SIZES.flatMap((s) => [
+    { key: "ko" + s, name: (s === 2 ? "🏆・" : "⚔️・") + fancy(koChanName(s)), cat: "ko", prof: "koround:" + s },
+    { key: "kr" + s, name: "📥・" + fancy(koResChanName(s)), cat: "ko", prof: "koroundres:" + s },
+  ]),
 ];
 const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
 
@@ -77,6 +81,9 @@ export function detectKey(rawName) {
   let m;
   if ((m = n.match(/^gruppe([a-n])ergebnisse$/)) || (m = n.match(/^([a-n])ergebnisse$/))) return "r" + m[1].toUpperCase();
   if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
+  // K.-o.-Runden: „1⁄16-Finale“ → 116finale usw.
+  const KOK = { turnierbaum: "ko", "116finale": "ko32", "116ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2" };
+  if (KOK[n]) return KOK[n];
   if (n.includes("koergebnisse")) return "kor";
   if (n.includes("kophase")) return "ko";
   // „Anmeldung-Freitag“ / „Anmeldung-Samstag“ → eigener Anmelde-Kanal pro Cup-Tag
@@ -111,6 +118,11 @@ function overwrites(prof, roles) {
   if (prof.startsWith("group:")) return [hide, see(roles.groups?.[prof.slice(6)], P.SEND), lead].filter(Boolean);
   if (prof.startsWith("groupres:")) return [hide, see(roles.groups?.[prof.slice(9)], P.SEND, P.FILES), lead].filter(Boolean);
   if (prof === "ko") return [hide, see(roles.koPhase, P.SEND), ...ROUND_ROLES.map((r) => see(roles.rounds?.[r], P.SEND)), lead].filter(Boolean);
+  if (prof.startsWith("koround:") || prof.startsWith("koroundres:")) {
+    const size = Number(prof.split(":")[1]), res = prof.startsWith("koroundres:");
+    const names = [KO_NAME[size], ...(size === 2 ? ["Spiel um Platz 3"] : [])];
+    return [hide, ...names.map((r) => (res ? see(roles.rounds?.[r], P.SEND, P.FILES) : see(roles.rounds?.[r], P.SEND))), lead].filter(Boolean);
+  }
   if (prof === "kores") return [hide, see(roles.koPhase, P.SEND, P.FILES), ...ROUND_ROLES.map((r) => see(roles.rounds?.[r], P.SEND, P.FILES)), lead].filter(Boolean);
   return [];
 }

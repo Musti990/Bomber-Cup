@@ -4,6 +4,8 @@ import { FORMATS, FORMAT_KEYS, KO_SIZE, KO_NAME, GROUP_NAMES, isFreilos, koRule,
 export const fmtOf = (n) => FORMAT_KEYS.filter((k) => k <= n).pop() ?? null;
 export const nextFmt = (n) => FORMAT_KEYS.find((k) => k > n) ?? null;
 export const ACTIVE = ["checkin", "gruppen", "ko"];
+/** Teams in K.-o.-Runde r (32, 16, 8, 4, 2 – das Spiel um Platz 3 gehört zur Finalrunde) */
+export const koSizeOfRound = (t, r = t.koRound) => Math.max(2, Math.round((t.koSize || 2) / 2 ** ((r || 1) - 1)));
 /** Weiterkommen-Regel eines Turniers (fest ab der Auslosung, vorher nach aktuellem K.-o.-Modus) */
 export function ruleOf(t) {
   if (t.rule) return t.rule;
@@ -360,7 +362,7 @@ function startKO(t) {
   t.status = "ko";
   const o = seedOrder(q.length);
   for (let i = 0; i < q.length / 2; i++) {
-    t.matches.push(newMatch(t, { phase: "ko", round: 1, slot: i, home: q[o[2 * i] - 1], away: q[o[2 * i + 1] - 1], final: q.length === 2 }));
+    t.matches.push(newMatch(t, { phase: "ko", round: 1, size: q.length, slot: i, home: q[o[2 * i] - 1], away: q[o[2 * i + 1] - 1], final: q.length === 2 }));
   }
 }
 
@@ -376,10 +378,10 @@ function advanceKO(t) {
   const w = cur.map(winner), l = cur.map(loser);
   t.koRound++;
   if (w.length === 2) {
-    t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, slot: 0, home: w[0], away: w[1], final: true }));
-    t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, slot: 1, home: l[0], away: l[1], p3: true }));
+    t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, size: 2, slot: 0, home: w[0], away: w[1], final: true }));
+    t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, size: 2, slot: 1, home: l[0], away: l[1], p3: true }));
   } else {
-    for (let i = 0; i < w.length; i += 2) t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, slot: i / 2, home: w[i], away: w[i + 1] }));
+    for (let i = 0; i < w.length; i += 2) t.matches.push(newMatch(t, { phase: "ko", round: t.koRound, size: w.length, slot: i / 2, home: w[i], away: w[i + 1] }));
   }
   return { type: "ko-runde", winners: w, losers: l };
 }

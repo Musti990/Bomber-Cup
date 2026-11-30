@@ -402,11 +402,18 @@ async function postGroupFreigabe(t, g, round, cfg) {
 }
 
 /** KO-Kanal leeren (Turnierbaum und ggf. Ergebnis-Panel bleiben) und die neue Runde posten */
+/** K.-o.-Kanäle: pro Runde ein eigener Freigabe- und Ergebnis-Kanal (sonst die alten gemeinsamen Kanäle) */
+export const koRoundChannel = (cfg, size) => cfg.channels["ko" + size] || cfg.channels.ko;
+export const koResultChannel = (cfg, size) => cfg.channels["kr" + size] || cfg.channels.kor || koRoundChannel(cfg, size);
 async function postKoFreigabe(t, cfg) {
-  if (!cfg.channels.ko) return;
+  const size = T.koSizeOfRound(t), ch = koRoundChannel(cfg, size);
+  if (!ch) return;
   const fresh = (await get(tKey(t.channelId))) || t;
-  try { await purgeExcept(cfg.channels.ko, [fresh.msgs?.bracket, fresh.msgs?.koRes]); } catch (e) { console.error("KO-Kanal leeren:", e?.message || e); }
-  await sendMessage(cfg.channels.ko, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, cfg.channels.kor));
+  const own = ch !== cfg.channels.ko; // eigener Runden-Kanal: komplett leeren (Reste vom letzten Cup)
+  try { await purgeExcept(ch, own ? [] : [fresh.msgs?.bracket, fresh.msgs?.bracketImg, fresh.msgs?.koRes]); } catch (e) { console.error("KO-Kanal leeren:", e?.message || e); }
+  const rch = koResultChannel(cfg, size);
+  if (rch !== ch && cfg.channels["kr" + size]) { try { await purgeExcept(rch, fresh.msgs?.koResCh === rch ? [fresh.msgs?.koRes] : []); } catch { /* egal */ } }
+  await sendMessage(ch, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch !== ch ? rch : null));
 }
 
 export async function doKickoff(channelId) {
@@ -419,17 +426,19 @@ export async function doKickoff(channelId) {
 
 // ---------- Ergebniskanäle ----------
 /** Wo landen Ergebnis-Nachrichten? Gruppe → eigener Ergebniskanal (sonst Gruppenkanal), K.-o. → KO-Kanal */
-export const resultChannelOf = (cfg, m) => (m.phase === "gruppe" ? cfg.channels["r" + m.group] || cfg.channels["g" + m.group] : cfg.channels.kor || cfg.channels.ko);
+export const resultChannelOf = (cfg, m) => (m.phase === "gruppe" ? cfg.channels["r" + m.group] || cfg.channels["g" + m.group] : (m.size ? koResultChannel(cfg, m.size) : cfg.channels.kor || cfg.channels.ko));
 
 /** Ergebnis-Panel im KO-Ergebniskanal: pro Runde neu posten (damit es unten steht), sonst aktualisieren */
 export async function refreshKOResultPanel(t, fresh = false) {
   const cfg = await getConfig();
-  const ch = cfg.channels.kor;
-  if (!ch || !t.koSize) return;
-  const old = t.msgs.koRes;
-  const id = fresh ? (await sendMessage(ch, V.koResultPanel(t)))?.id : await upsertMessage(ch, old, V.koResultPanel(t));
-  if (fresh && old) await editMessage(ch, old, { ...V.koResultPanel({ ...t, status: "vorbei" }), components: [] });
-  if (id && id !== old) { await mutate(tKey(t.channelId), (x) => { x.msgs.koRes = id; }); }
+  if (!t.koSize) return;
+  const ch = koResultChannel(cfg, T.koSizeOfRound(t));
+  if (!ch) return;
+  const old = t.msgs.koRes, oldCh = t.msgs.koResCh || cfg.channels.kor;
+  const moved = !!old && oldCh !== ch; // neue Runde in eigenem Kanal → dort neu posten
+  const id = fresh || moved ? (await sendMessage(ch, V.koResultPanel(t)))?.id : await upsertMessage(ch, old, V.koResultPanel(t));
+  if ((fresh || moved) && old && oldCh) await editMessage(oldCh, old, { ...V.koResultPanel({ ...t, status: "vorbei" }), components: [] });
+  if (id && (id !== old || ch !== oldCh)) { await mutate(tKey(t.channelId), (x) => { x.msgs.koRes = id; x.msgs.koResCh = ch; }); }
 }
 
 export async function refreshResultPanel(t, gName) {
