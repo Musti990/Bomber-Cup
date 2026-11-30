@@ -77,7 +77,7 @@ const COMMANDS = [
       { type: 1, name: "ea-status", description: "TOTT: Zeigen, welche Mannschaften mit EA verknüpft sind und wie viele Daten gesammelt wurden" },
       { type: 1, name: "tott", description: "TOTT des letzten Turniers sofort (neu) posten" },
       { type: 1, name: "testcup-start", description: "Test-Cup allein testen: deine Mannschaft + Test-Teams, ohne Statistik", options: [
-        { type: 4, name: "teams", description: "Anzahl Teams (8 = mit Halbfinale, 16 = mit Viertelfinale)", required: false, choices: [{ name: "8 Teams", value: 8 }, { name: "16 Teams", value: 16 }] },
+        { type: 4, name: "teams", description: "Anzahl Teams (immer 6er-Gruppen)", required: false, choices: [{ name: "12 Teams (2 Gruppen)", value: 12 }, { name: "18 Teams (3 Gruppen)", value: 18 }, { name: "24 Teams (4 Gruppen)", value: 24 }] },
       ] },
       { type: 1, name: "testcup-weiter", description: "Spiele zwischen Test-Teams sofort ausspielen" },
       { type: 1, name: "rollen-check", description: "Prüfen, ob alle Cup-Teilnehmer die richtigen Gruppen-/KO-Rollen haben, und korrigieren" },

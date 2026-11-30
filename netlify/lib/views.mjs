@@ -1,7 +1,7 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO } from "./co.mjs";
-import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
-import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName } from "./tournament.mjs";
+import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
+import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
 
@@ -223,20 +223,21 @@ export function overviewMessages(clubs) {
 
 // ---------- Anmeldeliste ----------
 const SQ = { g: "🟩", y: "🟨", x: "⬛" };
-function formatBlock(n, closed) {
+function formatBlock(n, closed, t = null) {
   const f = fmtOf(n), next = nextFmt(n);
   const prog = (from, to) => {
     if (!to) return "Maximales Format erreicht – weitere Mannschaften kommen auf die Warteliste.";
     const fill = Math.round(((n - from) / (to - from)) * 10);
     return `${"▰".repeat(fill)}${"▱".repeat(10 - fill)} noch **${to - n} ${to - n === 1 ? "Mannschaft" : "Mannschaften"}** bis zum **${to}er**`;
   };
-  if (!f) return `**⚠️ Noch kein Format**\nMindestens **8 Mannschaften** nötig, damit der Cup stattfindet.\n${prog(0, 8)}`;
-  const d = FORMATS[f], mixed = new Set(d.g).size > 1;
+  if (!f) return `**⚠️ Noch kein Format**\nMindestens **${MIN_TEAMS} Mannschaften** nötig, damit der Cup stattfindet.\n${prog(0, MIN_TEAMS)}`;
+  const d = closed && t?.rule ? t.rule : koRule(f, t?.koChoice || 0), mixed = new Set(d.g).size > 1;
   const grid = d.g.map((s, k) => `\`${"ABCDEFGH"[k]}\` ${Array.from({ length: s }, (_, p) => (p < d.top ? SQ.g : p === d.top && d.ex ? SQ.y : SQ.x)).join("")}`);
   const rows = [];
   for (let i = 0; i < grid.length; i += 2) rows.push(grid.slice(i, i + 2).join("   "));
-  const rule = d.top === 1 ? `${SQ.g} **Gruppensieger** ${SQ.y} **${d.ex} beste Zweite**` : `${SQ.g} **Platz 1 + 2**${d.ex ? ` ${SQ.y} **${d.ex} beste Dritte**` : ""}`;
-  return `**🏟️ Format: ${f}er**\n**Gruppen:** ${mixed ? d.g.join(" · ") : `${d.g.length} × ${d.g[0]}`}  ·  **Weiter:** ${KO_SIZE[f]} von ${f}  ·  **K.-o. ab:** ${KO_NAME[KO_SIZE[f]]}\n${rows.join("\n")}\n${rule} ${SQ.x} **raus**${mixed && d.ex ? "\n-# Bei unterschiedlich großen Gruppen zählt der Punkteschnitt pro Spiel." : ""}${closed ? "" : "\n" + prog(f, next)}`;
+  const PL = ["Gruppensieger", "beste Zweite", "beste Dritte", "beste Vierte", "beste Fünfte"];
+  const rule = `${d.top ? `${SQ.g} **${d.top === 1 ? "Gruppensieger" : d.top === 2 ? "Platz 1 + 2" : `Platz 1–${d.top}`}**` : ""}${d.ex ? ` ${SQ.y} **${d.ex === 1 ? "der " + (d.top === 0 ? "beste Gruppensieger" : PL[d.top]) : `${d.ex} ${d.top === 0 ? "beste Gruppensieger" : PL[d.top]}`}**` : ""}`.trim();
+  return `**🏟️ Format: ${f}er**\n**Gruppen:** ${mixed ? d.g.join(" · ") : `${d.g.length} × ${d.g[0]}`}  ·  **Weiter:** ${d.ko} von ${f}  ·  **K.-o. ab:** ${KO_NAME[d.ko]}\n${rows.join("\n")}\n${rule} ${SQ.x} **raus**${mixed && d.ex ? "\n-# Bei unterschiedlich großen Gruppen zählt der Punkteschnitt pro Spiel." : ""}${closed ? "" : "\n" + prog(f, next)}`;
 }
 
 const STATUS = {
@@ -286,7 +287,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
       gallery(`${site()}/banner-anmeldung.jpg`),
       txt(head.join("\n")),
       line(),
-      txt(formatBlock(closed ? t.playing.length || n : n, closed).replace(/^\*\*🏟️ Format: (\d+)er\*\*/, "### 🏟️ Turnierplan: $1er-Format").replace(/^\*\*⚠️ Noch kein Format\*\*/, "### ⚠️ Noch kein Format")),
+      txt(formatBlock(closed ? t.playing.length || n : n, closed, t).replace(/^\*\*🏟️ Format: (\d+)er\*\*/, "### 🏟️ Turnierplan: $1er-Format").replace(/^\*\*⚠️ Noch kein Format\*\*/, "### ⚠️ Noch kein Format")),
       line(),
       txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmeldeschluss · ${hhmm(times.close)} Auslosung · ${hhmm(times.checkinEnd)} Check-in-Ende · ${hhmm(times.kickoff)} Anpfiff`),
       line(),
@@ -299,11 +300,11 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
 }
 
 export function drawPost(t) {
-  const d = FORMATS[t.fmt];
-  const rule = d.top === 1 ? `alle Gruppensieger + ${d.ex} beste Zweite` : `Erste und Zweite${d.ex ? ` + ${d.ex} beste Dritte` : ""}`;
+  const d = ruleOf(t);
+  const rule = koRuleText(d);
   return {
     content: `🔒 **Anmeldung geschlossen – ${t.fmt}er-Format.** Check-in läuft jetzt bis ${hhmm(t.times.checkinEnd)} in eurem Gruppenkanal.${t.wait.length ? ` ${t.wait.length} ${t.wait.length === 1 ? "Mannschaft steht" : "Mannschaften stehen"} auf der Warteliste und checkt oben im Anmelde-Post ein.` : ""}`,
-    embeds: [{ color: COLOR, title: `⭐ Auslosung · ${t.fmt}er-Format`, fields: t.groups.map((g) => ({ name: `Gruppe ${g.name}`, value: g.teams.map((c) => `${flagOf(c)} ${esc(c)}`).join("\n"), inline: true })), description: `**Weiter ins ${KO_NAME[KO_SIZE[t.fmt]]}:** ${rule}` }],
+    embeds: [{ color: COLOR, title: `⭐ Auslosung · ${t.fmt}er-Format`, fields: t.groups.map((g) => ({ name: `Gruppe ${g.name}`, value: g.teams.map((c) => `${flagOf(c)} ${esc(c)}`).join("\n"), inline: true })), description: `**Weiter ins ${KO_NAME[d.ko]}:** ${rule}` }],
   };
 }
 
@@ -378,7 +379,7 @@ export function livePlan(t) {
   // Fortschritt: ✅ Spieltag 1 › 🔴 Spieltag 2 › Spieltag 3 › Halbfinale › Finale
   const steps = [];
   for (let r = 1; r <= t.maxRounds; r++) steps.push({ k: "g", r, n: `Spieltag ${r}` });
-  let n = t.koSize || KO_SIZE[t.fmt], kr = 1;
+  let n = t.koSize || ruleOf(t).ko, kr = 1;
   while (n > 2) { steps.push({ k: "k", r: kr, n: KO_NAME[n] }); n /= 2; kr++; }
   steps.push({ k: "k", r: kr, n: "Finale" });
   const on = (s) => (t.status === "gruppen" && s.k === "g" && s.r === t.round) || (t.status === "ko" && s.k === "k" && s.r === t.koRound);
@@ -395,7 +396,7 @@ export function livePlan(t) {
   const sc = (m) => (m.status === "fertig" ? `\`${m.h}:${m.a}\`${m.pen ? ` (${m.pen[0]}:${m.pen[1]} i.E.)` : ""}` : "`–:–`");
   const mline = (m) => `${icon(m)} ${flagOf(m.home)} **${esc(m.home)}** ${sc(m)} **${esc(m.away)}** ${flagOf(m.away)}`;
 
-  const d = FORMATS[t.fmt];
+  const d = ruleOf(t);
   const parts = [];
   if (t.status === "checkin" || t.status === "gruppen") {
     const r = t.status === "checkin" ? 1 : t.round;

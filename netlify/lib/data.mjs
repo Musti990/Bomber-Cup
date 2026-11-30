@@ -31,23 +31,38 @@ export function shortClub(name) {
 }
 
 /** Formate: Gruppengrößen, wie viele pro Gruppe sicher weiter (top) und wie viele „Beste des nächsten Platzes“ (ex). */
-export const FORMATS = {
-  8: { g: [4, 4], top: 2, ex: 0 },
-  10: { g: [5, 5], top: 2, ex: 0 },
-  12: { g: [4, 4, 4], top: 2, ex: 2 },
-  14: { g: [5, 5, 4], top: 2, ex: 2 },
-  16: { g: [4, 4, 4, 4], top: 2, ex: 0 },
-  18: { g: [5, 5, 4, 4], top: 2, ex: 0 },
-  20: { g: [5, 5, 5, 5], top: 2, ex: 0 },
-  22: { g: [5, 5, 4, 4, 4], top: 1, ex: 3 },
-  24: { g: [4, 4, 4, 4, 4, 4], top: 2, ex: 4 },
-  26: { g: [5, 5, 4, 4, 4, 4], top: 2, ex: 4 },
-  28: { g: [4, 4, 4, 4, 4, 4, 4], top: 2, ex: 2 },
-  30: { g: [5, 5, 5, 5, 5, 5], top: 2, ex: 4 },
-  32: { g: [4, 4, 4, 4, 4, 4, 4, 4], top: 2, ex: 0 },
-};
+// Bomber Cup: immer volle 6er-Gruppen (12–48 Teams). Unter 12 Teams wird der Cup abgesagt.
+const six = (n) => Array(n / 6).fill(6);
+export const FORMATS = Object.fromEntries([12, 18, 24, 30, 36, 42, 48].map((n) => [n, { g: six(n) }]));
 export const FORMAT_KEYS = Object.keys(FORMATS).map(Number);
-export const KO_SIZE = { 8: 4, 10: 4, 12: 8, 14: 8, 16: 8, 18: 8, 20: 8, 22: 8, 24: 16, 26: 16, 28: 16, 30: 16, 32: 16 };
+export const MIN_TEAMS = FORMAT_KEYS[0];
+// K.-o.-Größe bei „Automatisch“
+export const KO_SIZE = { 12: 4, 18: 8, 24: 8, 30: 8, 36: 16, 42: 16, 48: 16 };
+// Auswahl im Admin-Panel (0 = automatisch)
+export const KO_CHOICES = [0, 4, 8, 16];
+/**
+ * Wer kommt weiter? fmt = Teamzahl, choice = gewünschte K.-o.-Größe (0 = automatisch).
+ * top = so viele pro Gruppe direkt weiter, ex = so viele beste Nächstplatzierte zusätzlich.
+ * Geht die Wunschgröße nicht (zu wenige Teams), wird die nächstkleinere genommen.
+ */
+export function koRule(fmt, choice = 0) {
+  const f = FORMATS[fmt];
+  if (!f) return null;
+  const G = f.g.length, MAX_TOP = 4;
+  let ko = Number(choice) || KO_SIZE[fmt];
+  while (ko > 2 && (ko > G * MAX_TOP || ko > fmt)) ko /= 2;
+  const top = Math.min(MAX_TOP, Math.floor(ko / G)), ex = ko - top * G;
+  return { g: f.g, top, ex, ko, choice: Number(choice) || 0, reduced: !!Number(choice) && ko !== Number(choice) };
+}
+const PLACE = ["Gruppensieger", "Zweite", "Dritte", "Vierte", "Fünfte"];
+/** „Platz 1 + 2 + 4 beste Dritte“ – für Anzeigen */
+export function koRuleText(d) {
+  const head = d.top === 0 ? "" : d.top === 1 ? "alle Gruppensieger" : d.top === 2 ? "Platz 1 + 2" : `Platz 1–${d.top}`;
+  const extra = d.ex ? (d.top === 0 ? (d.ex === 1 ? "der beste Gruppensieger" : `die ${d.ex} besten Gruppensieger`) : d.ex === 1 ? `der beste ${PLACE[d.top]}` : `${d.ex} beste ${PLACE[d.top]}`) : "";
+  return [head, extra].filter(Boolean).join(" + ");
+}
+export const koChoiceName = (c) => (Number(c) ? KO_NAME[Number(c)] : "Automatisch");
+
 export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "Viertelfinale", 16: "Achtelfinale" };
 
 export const GROUP_NAMES = ["A", "B", "C", "D", "E", "F", "G", "H"];

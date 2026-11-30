@@ -1,9 +1,15 @@
 // Reine Turnierlogik – keine Discord-Aufrufe. Mannschaften werden über den Vereinsnamen identifiziert.
-import { FORMATS, FORMAT_KEYS, KO_SIZE, KO_NAME, GROUP_NAMES, isFreilos } from "./data.mjs";
+import { FORMATS, FORMAT_KEYS, KO_SIZE, KO_NAME, GROUP_NAMES, isFreilos, koRule } from "./data.mjs";
 
 export const fmtOf = (n) => FORMAT_KEYS.filter((k) => k <= n).pop() ?? null;
 export const nextFmt = (n) => FORMAT_KEYS.find((k) => k > n) ?? null;
 export const ACTIVE = ["checkin", "gruppen", "ko"];
+/** Weiterkommen-Regel eines Turniers (fest ab der Auslosung, vorher nach aktuellem K.-o.-Modus) */
+export function ruleOf(t) {
+  if (t.rule) return t.rule;
+  const f = t.fmt ?? fmtOf(t.reg?.length || 0);
+  return koRule(f, t.koChoice || 0) || { g: (t.groups || []).map((g) => g.size), top: 2, ex: 0, ko: t.koSize || 4, choice: 0 };
+}
 
 export function createTournament({ channelId, name, day, date, times }) {
   return {
@@ -68,11 +74,13 @@ export function roundRobin(ids) {
 }
 
 /** Schließt die Anmeldung, wählt das Format und lost die Gruppen aus. */
-export function closeAndDraw(t, prio = new Set()) {
+export function closeAndDraw(t, prio = new Set(), koChoice = t.koChoice || 0) {
   if (t.status !== "anmeldung") throw new Error("Die Anmeldung ist schon geschlossen.");
   const f = fmtOf(t.reg.length);
   if (!f) { t.status = "abgesagt"; return { cancelled: true }; }
   t.fmt = f;
+  t.koChoice = Number(koChoice) || 0;
+  t.rule = koRule(f, t.koChoice);
   // Echte Mannschaften zuerst, Freilose füllen nur auf
   // 💎 Premium-Vereine haben Vorrang (kommen vor allen anderen ins Feld)
   t.premium = t.reg.filter((c) => prio.has(c));
@@ -264,7 +272,7 @@ export function advance(t) {
 }
 
 export function qualification(t) {
-  const d = FORMATS[t.fmt];
+  const d = ruleOf(t);
   const mixed = new Set(d.g).size > 1;
   const tabs = t.groups.map((g) => standings(t, g.name).filter((r) => !t.out.includes(r.id)));
   const ppg = (r) => (r.sp ? r.p / r.sp : 0), dpg = (r) => (r.sp ? (r.t - r.gt) / r.sp : 0);

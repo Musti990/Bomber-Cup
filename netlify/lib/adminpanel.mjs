@@ -1,5 +1,5 @@
 // ⚙️ Admin-Panel (nur Turnierleitung): alle wichtigen Werkzeuge als Buttons
-import { COLOR } from "./data.mjs";
+import { COLOR, FORMAT_KEYS, KO_CHOICES, KO_NAME, koRule, koRuleText, koChoiceName } from "./data.mjs";
 const b = (label, id, emoji, style = 2, disabled = false) => ({ type: 2, style, label, custom_id: id, emoji: { name: emoji }, disabled });
 const row = (...c) => ({ type: 1, components: c });
 
@@ -19,7 +19,7 @@ function cupList(cups = []) {
   ].join("\n").slice(0, 1800);
 }
 
-export function adminPanel(t, cups = []) {
+export function adminPanel(t, cups = [], koChoice = 0) {
   const st = t?.status;
   const statusLine = !t ? "💤 **Kein Cup aktiv** – mit *Neuer Cup* starten"
     : st === "anmeldung" ? `📝 **${t.name}** · Anmeldung offen · ${t.reg.length} Teams angemeldet`
@@ -33,10 +33,11 @@ export function adminPanel(t, cups = []) {
       title: "⚙️ ADMIN-PANEL · BOMBER CUP",
       description: [
         statusLine,
+        `⚔️ **K.-o.-Modus:** ${koChoiceName(koChoice)}${koChoice ? "" : " (je nach Teamzahl)"} · Gruppen immer 6er`,
         "",
         cupList(cups),
         "",
-        "**🏆 Cup** – Neuer Cup · Anmeldeschluss · Check-in beenden · Abbrechen",
+        "**🏆 Cup** – Neuer Cup · Anmeldeschluss · Check-in beenden · Abbrechen · K.-o.-Modus",
         "**👥 Teams** – Team hinzufügen · abmelden · Freilos + / − · Team auflösen",
         "**⚽ Spiele** – offene Spiele · Ergebnis festlegen · EA verknüpfen · TOTT posten",
         "**🚫 Sperren** – sperren · Sperre aufheben",
@@ -45,12 +46,24 @@ export function adminPanel(t, cups = []) {
       footer: { text: "Nur Turnierleitung · Antworten siehst nur du" },
     }],
     components: [
-      row(b("Neuer Cup", "adm:new", "🆕", 3, !!t && ["anmeldung", "checkin", "gruppen", "ko"].includes(st)), b("Anmeldeschluss", "adm:close", "⏩", 1, st !== "anmeldung"), b("Check-in beenden", "adm:ciend", "✅", 1, st !== "checkin"), b("Cup abbrechen", "adm:cancel", "🛑", 4, !t || st === "fertig")),
+      row(b("Neuer Cup", "adm:new", "🆕", 3, !!t && ["anmeldung", "checkin", "gruppen", "ko"].includes(st)), b("Anmeldeschluss", "adm:close", "⏩", 1, st !== "anmeldung"), b("Check-in beenden", "adm:ciend", "✅", 1, st !== "checkin"), b("Cup abbrechen", "adm:cancel", "🛑", 4, !t || st === "fertig"), b("K.-o.-Modus", "adm:ko", "⚔️", 2)),
       row(b("Team hinzufügen", "adm:add", "➕", 2), b("Team abmelden", "adm:rem", "➖", 2), b("Freilos +", "adm:fl+", "🎟️", 2), b("Freilos −", "adm:fl-", "🎟️", 2), b("Team auflösen", "adm:del", "🗑️", 4)),
       row(b("Offene Spiele", "adm:games", "📋", 2), b("Ergebnis festlegen", "adm:result", "✏️", 1), b("EA verknüpfen", "adm:ea", "🔗", 2), b("TOTT posten", "adm:tott", "⭐", 2)),
       row(b("Sperren", "ban_start", "🚫", 4), b("Sperre aufheben", "ban_lift", "🔓", 2), b("Test-Cup", "adm:test", "🧪", 2), b("Test-Spiele ausspielen", "adm:testgo", "▶️", 2)),
       row(b("Kanäle säubern", "adm:clean", "🧹", 2), b("Panel posten", "adm:post", "📌", 2), b("Panels aktualisieren", "adm:panels", "🔄", 2), b("Rechte setzen", "adm:perms", "🔐", 2), b("Status", "adm:status", "📊", 2)),
     ],
+  };
+}
+
+/** ⚔️ K.-o.-Modus wählen: Übersicht, was bei welcher Teamzahl passiert */
+export function koTable(choice = 0) {
+  return FORMAT_KEYS.map((n) => { const d = koRule(n, choice); return `• **${n} Teams** (${d.g.length} Gruppen) → **${KO_NAME[d.ko]}** · ${koRuleText(d)}${d.reduced ? " ⚠️ kleiner, weil zu wenige Teams" : ""}`; }).join("\n");
+}
+export function koPick(cur = 0, t = null) {
+  const desc = { 0: "Empfohlen: passt sich der Teamzahl an", 4: "4 Teams weiter → Halbfinale, Finale", 8: "8 Teams weiter → Viertelfinale", 16: "16 Teams weiter → Achtelfinale (ab 30 Teams)" };
+  return {
+    content: `⚔️ **K.-o.-Modus** – wie viele Teams kommen aus den 6er-Gruppen weiter?\nAktuell: **${koChoiceName(cur)}**\n\n${koTable(cur)}${t && ["checkin", "gruppen", "ko"].includes(t.status) ? "\n\n-# Der laufende Cup ist schon ausgelost – eine Änderung gilt ab dem nächsten Cup." : ""}`,
+    components: [row({ type: 3, custom_id: "adm:kopick", placeholder: "K.-o.-Modus wählen…", options: KO_CHOICES.map((c) => ({ label: c ? `${KO_NAME[c]} (${c} Teams)` : "Automatisch", value: String(c), description: desc[c], emoji: { name: c ? "⚔️" : "✨" }, default: c === (Number(cur) || 0) })) })],
   };
 }
 

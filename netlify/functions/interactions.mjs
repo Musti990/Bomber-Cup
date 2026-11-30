@@ -6,7 +6,7 @@ import { enqueue, processQueue } from "../lib/roles.mjs";
 import * as T from "../lib/tournament.mjs";
 import * as V from "../lib/views.mjs";
 import * as F from "../lib/flow.mjs";
-import { CLUBS, LEAGUES, GROUP_NAMES, ROUND_ROLES, CHANNEL_TYPES, BASE_CHANNEL_TYPES, DAYS, COLOR, VIDEO_LIMIT, VIDEO_WINDOW_MIN, flagOf, BAN_REASONS, banDur, banUntilText } from "../lib/data.mjs";
+import { CLUBS, LEAGUES, GROUP_NAMES, ROUND_ROLES, CHANNEL_TYPES, BASE_CHANNEL_TYPES, DAYS, COLOR, VIDEO_LIMIT, VIDEO_WINDOW_MIN, flagOf, BAN_REASONS, banDur, banUntilText, koChoiceName } from "../lib/data.mjs";
 import * as B from "../lib/bans.mjs";
 import { baseNameOf, nickFor, setNick } from "../lib/names.mjs";
 import * as AS from "../lib/autosetup.mjs";
@@ -266,9 +266,9 @@ async function adminPanelClick(i, context, cfg) {
     case "adm:test": {
       const tch = cfg.channels.adminpanel || cfg.channels.admin || i.channel_id;
       return background(i, context, async () => {
-        const r = await F.startTestCup(tch, uidOf(i), 8);
+        const r = await F.startTestCup(tch, uidOf(i), 12);
         await F.fastForwardTestCup(tch);
-        return `🧪 **Test-Cup gestartet!** 8 Teams, alle werden automatisch eingecheckt.\n⏳ In **ca. 1–3 Minuten** ist ausgelost und **Spieltag 1** freigegeben – die Posts erscheinen nach und nach in den Gruppenkanälen.\n${r.mine ? `• Deine Mannschaft **${V.esc(r.mine.club)}** spielt mit – melde deine Spiele über die Knöpfe.` : "• Du hast kein eigenes Team – es spielen nur Test-Teams."}\n• Die Test-Spiele laufen **jede Minute von selbst** – mit **▶️ Test-Spiele ausspielen** geht's sofort.\n• Beenden: **🛑 Cup abbrechen**.\n-# Keine Statistik, kein TOTT.`;
+        return `🧪 **Test-Cup gestartet!** 12 Teams (2 Sechsergruppen), alle werden automatisch eingecheckt.\n⏳ In **ca. 1–3 Minuten** ist ausgelost und **Spieltag 1** freigegeben – die Posts erscheinen nach und nach in den Gruppenkanälen.\n${r.mine ? `• Deine Mannschaft **${V.esc(r.mine.club)}** spielt mit – melde deine Spiele über die Knöpfe.` : "• Du hast kein eigenes Team – es spielen nur Test-Teams."}\n• Die Test-Spiele laufen **jede Minute von selbst** – mit **▶️ Test-Spiele ausspielen** geht's sofort.\n• Beenden: **🛑 Cup abbrechen**.\n-# Keine Statistik, kein TOTT.`;
       });
     }
     case "adm:testgo": return background(i, context, async () => {
@@ -318,7 +318,19 @@ async function adminPanelClick(i, context, cfg) {
     case "adm:panels": return setup(asCmd(i, i.channel_id, "cup-einrichten", "panels"), context, cfg);
     case "adm:perms": return setup(asCmd(i, i.channel_id, "cup-einrichten", "rechte"), context, cfg);
     case "adm:status": return setup(asCmd(i, i.channel_id, "cup-einrichten", "status"), context, cfg);
-    case "adm:refresh": return { type: 7, data: AP.adminPanel(await F.currentCup()) };
+    case "adm:refresh": return { type: 7, data: AP.adminPanel(await F.currentCup(), await F.allTournaments(), cfg.koChoice || 0) };
+    case "adm:ko": return eph("", AP.koPick(cfg.koChoice || 0, await F.currentCup()));
+    case "adm:kopick": {
+      const val = Number(i.data.values?.[0]) || 0;
+      await mutate("config", (c) => { c.koChoice = val; }, { initial: { channels: {}, roles: { groups: {}, rounds: {} } } });
+      // Offene Anmeldungen übernehmen den neuen Modus sofort (ausgeloste Cups bleiben, wie sie sind)
+      const open = (await F.allTournaments()).filter((x) => x.status === "anmeldung");
+      later(context, async () => {
+        for (const x of open) { const { value } = await mutate(tKey(x.channelId), (y) => { if (y.status === "anmeldung") y.koChoice = val; }); await F.refreshSignup(value); }
+        await F.refreshAdminPanel({ force: true });
+      });
+      return { type: 7, data: { ...AP.koPick(val, await F.currentCup()), content: `✅ **K.-o.-Modus: ${koChoiceName(val)}**${open.length ? " – die offene Anmeldung zeigt es gleich an." : ""}\n\n` + AP.koTable(val) } };
+    }
   }
   return eph("Unbekannte Aktion.");
 }
@@ -664,7 +676,7 @@ async function admin(i, context, cfg) {
   }
   if (sub.name === "testcup-start") {
     return background(i, context, async () => {
-      const size = Number(o.teams || 8);
+      const size = Number(o.teams || 12);
       const r = await F.startTestCup(i.channel_id, uidOf(i), size);
       return `🧪 **Test-Cup erstellt** (${size} Teams).\n${r.mine ? `• Deine Mannschaft: ${flagOf(r.mine.club)} **${V.esc(r.mine.club)}** – du bekommst echte Gruppen- und KO-Rollen.` : "• ⚠️ Du hast keine eigene Mannschaft – registrier dich als Manager, damit du die Rollen mittesten kannst."}\n• ${r.virtual.length} Test-Teams (automatisch eingecheckt, spielen gegeneinander von selbst)\n\n**So geht's weiter:**\n1. \`/cup-admin anmeldeschluss\` → Auslosung\n2. Im Gruppenkanal einchecken, dann \`/cup-admin checkin-ende\`\n3. Deine Spiele über die Knöpfe melden (der Test-Gegner bestätigt nach 2 Min. automatisch) oder \`/cup-admin ergebnis\`\n4. \`/cup-admin testcup-weiter\` spielt die Test-Spiele sofort, sonst passiert es jede Minute von selbst\n5. \`/cup-admin rollen-check\` zum Prüfen der Rollen\n-# Keine Statistik, keine Trophäen, kein TOTT. Abbrechen: \`/cup-admin abbrechen\`.`;
     });

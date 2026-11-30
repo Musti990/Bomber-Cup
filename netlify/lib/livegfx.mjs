@@ -4,7 +4,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import path from "node:path";
 import { assetDir, fonts } from "./image.mjs";
 import { FORMATS, KO_SIZE, KO_NAME, isFreilos } from "./data.mjs";
-import { standings, currentMatches, koRoundName } from "./tournament.mjs";
+import { standings, currentMatches, koRoundName, ruleOf } from "./tournament.mjs";
 import { teamLogo, drawFit } from "./teamlogo.mjs";
 
 const ACC = __B.accent, GOLD = "#f2c94c", TEXT = "#f2f2f5", MUTED = "#a9abb8", GREEN = "#2ecc71", RED = "#ff4d4d";
@@ -49,7 +49,7 @@ async function matchRow(x, m, X, Y, W, t) {
 
 export async function liveImage(t) {
   fonts();
-  const W = 1200, cur = currentMatches(t), d = FORMATS[t.fmt] || { top: 2 };
+  const W = 1200, cur = currentMatches(t), d = ruleOf(t);
   const groupsMode = t.status === "checkin" || t.status === "gruppen";
   const r = t.status === "checkin" ? 1 : t.round;
   // Höhe vorab berechnen
@@ -68,7 +68,7 @@ export async function liveImage(t) {
   x.font = "800 15px Montserrat"; x.fillStyle = ACC; x.fillText(status, W / 2 + 60, 158);
   // Fortschritt
   const steps = []; for (let k = 1; k <= t.maxRounds; k++) steps.push({ g: true, r: k, n: `ST ${k}` });
-  let n = t.koSize || KO_SIZE[t.fmt], kr = 1; while (n > 2) { steps.push({ g: false, r: kr, n: (KO_NAME[n] || "K.-O.").replace("finale", "F.").toUpperCase() }); n /= 2; kr++; } steps.push({ g: false, r: kr, n: "FINALE" });
+  let n = t.koSize || ruleOf(t).ko, kr = 1; while (n > 2) { steps.push({ g: false, r: kr, n: (KO_NAME[n] || "K.-O.").replace("finale", "F.").toUpperCase() }); n /= 2; kr++; } steps.push({ g: false, r: kr, n: "FINALE" });
   const on = (s) => (t.status === "gruppen" && s.g && s.r === t.round) || (t.status === "ko" && !s.g && s.r === t.koRound);
   const done = (s) => t.status === "fertig" || (s.g && (t.status === "ko" || (t.status === "gruppen" && s.r < t.round))) || (!s.g && t.status === "ko" && s.r < t.koRound);
   const sw = Math.min(150, (W - 120) / steps.length), sx = W / 2 - (sw * steps.length) / 2;
@@ -124,7 +124,7 @@ export async function liveImage(t) {
 export async function groupImage(t, groupName) {
   fonts();
   const g = t.groups.find((x) => x.name === groupName); if (!g) return null;
-  const d = FORMATS[t.fmt] || { top: 2 };
+  const d = ruleOf(t);
   const ms = t.matches.filter((m) => m.group === groupName);
   const rounds = [...new Set(ms.map((m) => m.round))].sort((a, b) => a - b);
   const cur = t.status === "gruppen" ? t.round : t.status === "checkin" ? 0 : 99;

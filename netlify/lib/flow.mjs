@@ -52,7 +52,7 @@ export async function refreshOverview() {
  *  wenn die alte Nachricht wirklich gelöscht ist. Ändert sich nichts, wird nichts geschickt. */
 export async function refreshAdminPanel({ force = false } = {}) {
   const cfg = await getConfig(); const ch = cfg.channels.adminpanel || cfg.channels.admin; if (!ch) return;
-  const payload = (await import("./adminpanel.mjs")).adminPanel(await currentCup(), await allTournaments());
+  const payload = (await import("./adminpanel.mjs")).adminPanel(await currentCup(), await allTournaments(), cfg.koChoice || 0);
   const hash = JSON.stringify(payload).length + ":" + JSON.stringify(payload).slice(0, 400);
   const p = await panels();
   if (!force && p.adminpanel && p.adminpanelHash === hash) return;
@@ -222,6 +222,7 @@ export async function launchTournament({ channelId, name, times, day, date }, { 
   const { result: got } = await mutate("launchlocks", (l) => { const now = Date.now(); for (const [k, at] of Object.entries(l)) if (now - at > 10 * 60000) delete l[k]; if (l[lockKey]) return false; l[lockKey] = now; return true; }, { initial: {} });
   if (!got) { const cur = await get(tKey(channelId)); if (cur) return cur; throw new Error("Die Liste wird gerade schon gepostet."); }
   const t = T.createTournament({ channelId, name, times, day, date });
+  t.koChoice = (await getConfig()).koChoice || 0;
   const msg = await sendMessage(channelId, V.signupPanel(t, await getClubs(), await prioOf(await getClubs())));
   if (!msg) {
     await mutate("launchlocks", (l) => { delete l[lockKey]; }, { initial: {} });
@@ -270,13 +271,13 @@ export async function doDraw(channelId) {
   const busy = await activeTournament();
   const { value: t, result } = await mutate(tKey(channelId), (t) => {
     if (busy && busy.channelId !== channelId && T.ACTIVE.includes(busy.status)) { t.status = "abgesagt"; return { cancelled: true, busy: true }; }
-    const r = T.closeAndDraw(t, prio);
+    const r = T.closeAndDraw(t, prio, t.koChoice ?? cfg.koChoice ?? 0);
     if (!r.cancelled) for (const c of t.playing.concat(t.wait)) t.members[c] = membersOf(clubs, c);
     return r;
   }, { missing: "Turnier nicht gefunden." });
   await refreshSignup(t);
   if (result.cancelled) {
-    await sendMessage(channelId, { content: result.busy ? "⚠️ **Der Cup fällt aus** – es läuft gerade noch ein anderer Cup." : `⚠️ **Der Cup fällt heute aus** – nur ${t.reg.length} ${t.reg.length === 1 ? "Mannschaft" : "Mannschaften"} angemeldet, mindestens 8 nötig.` });
+    await sendMessage(channelId, { content: result.busy ? "⚠️ **Der Cup fällt aus** – es läuft gerade noch ein anderer Cup." : `⚠️ **Der Cup fällt heute aus** – nur ${t.reg.length} ${t.reg.length === 1 ? "Mannschaft" : "Mannschaften"} angemeldet, mindestens 12 nötig (immer volle 6er-Gruppen).` });
     await scheduleCleanup(t);
     return t;
   }
@@ -737,7 +738,7 @@ export async function setupWeek({ startY, startMo, startD, kickoff, post, name }
  * aus freien Vereinen. Test-Teams sind automatisch eingecheckt, ihre Spiele gegeneinander spielt der Bot selbst.
  * Keine Statistik, keine Trophäen, kein TOTT, Siegerbild nur im Turnierkanal.
  */
-export async function startTestCup(channelId, uid, size = 8) {
+export async function startTestCup(channelId, uid, size = 12) {
   const busy = await activeTournament();
   if (busy && T.ACTIVE.includes(busy.status)) throw new Error("Es läuft gerade ein anderer Cup – erst abbrechen oder fertig spielen.");
   const here = await get(tKey(channelId));

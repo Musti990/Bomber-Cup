@@ -145,7 +145,7 @@ const P = [
   [/\*\*(\d+) beste Dritte\*\*/g, "**$1 best third-placed**", "**en iyi $1 üçüncü**"],
   [/\*\*raus\*\*/g, "**out**", "**elenir**"],
   [/noch \*\*(\d+) Mannschaften?\*\* bis zum \*\*(\d+)er\*\*/g, "**$1 more team(s)** to the **$2-team format**", "**$2 takımlı formata** **$1 takım** kaldı"],
-  ["Mindestens **8 Mannschaften** nötig, damit der Cup stattfindet.", "At least **8 teams** are needed for the cup to take place.", "Kupanın yapılması için en az **8 takım** gerekli."],
+  ["Mindestens **12 Mannschaften** nötig, damit der Cup stattfindet.", "At least **12 teams** are needed for the cup to take place.", "Kupanın yapılması için en az **12 takım** gerekli."],
   ["Maximales Format erreicht – weitere Mannschaften kommen auf die Warteliste.", "Maximum format reached – more teams go on the waiting list.", "Maksimum formata ulaşıldı – diğer takımlar bekleme listesine girer."],
   ["Bei unterschiedlich großen Gruppen zählt der Punkteschnitt pro Spiel.", "With groups of different sizes, the points average per match counts.", "Farklı büyüklükteki gruplarda maç başına puan ortalaması geçerlidir."],
   [/### ⏰ Ablauf/, "### ⏰ Schedule", "### ⏰ Program"],
