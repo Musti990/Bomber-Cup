@@ -100,9 +100,9 @@ export async function liveImage(t) {
       x.fillText("#", PX + 14, y + 10); x.fillText("TEAM", PX + 90, y + 10); x.textAlign = "center";
       [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TD", 960], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, sx(cx), y + 10)); y += 24;
       for (const [k, row] of standings(t, g.name).entries()) {
-        const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top;
+        const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top, maybe = !out && !!d.ex && k === d.top;
         x.fillStyle = k % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)"; rr(x, PX, y, PW, 36, 6); x.fill();
-        if (q) { x.fillStyle = GREEN; x.fillRect(PX, y + 4, 4, 28); }
+        if (q || maybe) { x.fillStyle = q ? GREEN : GOLD; x.fillRect(PX, y + 4, 4, 28); }
         x.textAlign = "left"; x.font = '24px "Bebas Neue"'; x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(k + 1), PX + 14, y + 19);
         await logoAt(x, row.id, PX + 46, y + 5, 26);
         fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, sx(600) - PX - 90); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
@@ -172,9 +172,9 @@ export async function groupImage(t, groupName) {
   x.font = "700 13px Montserrat"; x.fillStyle = MUTED; x.fillText("#", PX + 14, y + 10); x.fillText("TEAM", PX + 90, y + 10); x.textAlign = "center";
   [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TORE", 975], ["TD", 1050], ["PKT", 1110]].forEach(([l, cx]) => x.fillText(l, cx, y + 10)); y += 24;
   for (const [k, row] of standings(t, groupName).entries()) {
-    const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top;
+    const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top, maybe = !out && !!d.ex && k === d.top;
     x.fillStyle = k % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)"; rr(x, PX, y, PW, 36, 6); x.fill();
-    if (q) { x.fillStyle = GREEN; x.fillRect(PX, y + 4, 4, 28); }
+    if (q || maybe) { x.fillStyle = q ? GREEN : GOLD; x.fillRect(PX, y + 4, 4, 28); }
     x.textAlign = "left"; x.font = '24px "Bebas Neue"'; x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(k + 1), PX + 14, y + 19);
     await logoAt(x, row.id, PX + 46, y + 5, 26);
     fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, 520); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
@@ -184,6 +184,6 @@ export async function groupImage(t, groupName) {
     y += 40;
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`Grün = weiter (Top ${d.top}) · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`Grün = weiter${d.ex ? ` · Gelb = ${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen weiter` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }
