@@ -102,7 +102,6 @@ export const BASE_CHANNEL_TYPES = {
   modlog: "Mod-Log (Verwarnungen, Timeouts, Beitritte)",
   eaabort: "EA-Abbrüche (nur Staff)",
   playerstats: "Statistiken: Top-Torschützen, Vorlagen, Torhüter",
-  teamstats: "Team-Statistiken (All-Time)",
   modlog: "Mod-Log (Verwarnungen, Timeouts, Beitritte)",
   alltime: "All-Time-Statistik (alle Cup-Sieger)",
 };
@@ -132,7 +131,6 @@ export const CHANNEL_TYPES = {
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["r" + g, "Gruppe " + g + " · Ergebnisse"])),
   adminpanel: "Admin-Panel (Turnierleitung)",
   botlog: "Bot-Log (alles, was der Bot macht)",
-  teamstats: "Team-Statistiken (All-Time)",
 };
 
 export const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];

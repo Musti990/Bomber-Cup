@@ -99,6 +99,7 @@ export async function currentCup() {
 
 /** 📊 Team-Statistiken (All-Time) als Bild – aktualisiert sich bei neuen Teams, Logos, EA-IDs und nach jedem Cup */
 export async function refreshTeamStats() {
+  return; // Kanal „Team-Statistiken“ ist entfernt (Wunsch Bomber Cup)
   const cfg = await getConfig(); if (!cfg.channels.teamstats) return;
   const img = await (await import("./teamstatsgfx.mjs")).teamStatsImage(await getClubs(), await get("stats"));
   const { editWithFile } = await import("./discord.mjs");

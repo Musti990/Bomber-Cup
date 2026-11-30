@@ -40,7 +40,6 @@ const PLAN = [
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
   { key: "over", name: "👥・" + fancy("Mannschaftsuebersicht"), cat: "teams", prof: "members" },
-  { key: "teamstats", name: "📊・" + fancy("Team-Statistiken"), cat: "teams", prof: "public" },
   { key: "signup", name: "📝・" + fancy("Anmeldung"), cat: "cl", prof: "members" },
   { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "cl", prof: "members" },
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
@@ -81,7 +80,7 @@ export function detectKey(rawName) {
   if (n.includes("kophase")) return "ko";
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["adminpanel", "adminpanel"], ["teamstatistiken", "teamstats"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
+  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";

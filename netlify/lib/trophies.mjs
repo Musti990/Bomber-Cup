@@ -65,7 +65,7 @@ export function trophyPanel(S, clubs = {}, site = "") {
   const BUDGET = 2500; // Discord erlaubt pro Nachricht ca. 4000 Zeichen Text – der Rest bleibt für Rekorde & Sieger
   for (const [k, [c, x]] of allClubs.entries()) {
     const row = `\`${String(k + 1).padStart(2, "0")}\` **${esc(c)}** · 🥇 **${x.g}** · 🥈 ${x.s} · 🥉 ${x.b} · ${x.cups} ${x.cups === 1 ? "Cup" : "Cups"}`;
-    if (used + row.length > BUDGET) { clubRows.push(`-# … und **${allClubs.length - k}** weitere Teams – alle Teams mit Statistik im Kanal 📊 Team-Statistiken`); break; }
+    if (used + row.length > BUDGET) { clubRows.push(`-# … und **${allClubs.length - k}** weitere Teams`); break; }
     clubRows.push(row); used += row.length + 1;
   }
   const medal = ["🥇", "🥈", "🥉"];

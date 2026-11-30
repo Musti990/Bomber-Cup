@@ -96,7 +96,7 @@ async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
   if (key === "shop" || key === "feedback") return SH.refreshShopPanel();
   if (key === "bewerbung") return SUP.refreshApplyPanel();
-  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), teamstats: F.refreshTeamStats, eastatus: F.refreshEaLinks };
+  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
   const t = await F.activeTournament();
@@ -839,7 +839,7 @@ async function component(i, context) {
     const scope = id.split(":")[1];
     return background(i, context, async () => {
       const r = await AS.resetBot(scope);
-      if (scope === "stats") { await F.refreshTeamStats().catch(() => {}); return "✅ **Statistik zurückgesetzt.** Die Team-Statistiken starten wieder bei null."; }
+      if (scope === "stats") { await F.refreshTeamStats().catch(() => {}); return "✅ **Statistik zurückgesetzt.**"; }
       return `✅ **${scope === "all" ? "Alles" : "Einrichtung"} zurückgesetzt.** ${r.deleted} Panel-Posts gelöscht${scope === "all" ? `, ${r.nicks} Spitznamen zurückgesetzt` : ""}.\nNeu einrichten mit \`/cup-einrichten alles\`.`;
     }, { update: true });
   }
