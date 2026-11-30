@@ -491,7 +491,7 @@ export function banPanel(bans, clubs) {
       description:
         "Hier landen Mannschaften, die den Turnierabend kaputt machen, nicht auftauchen oder den Ablauf unnötig bremsen.\n\n" +
         "**Gründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
-        "\n\n**Dauer**\n• Standardsperre 4 Wochen\n• Möglich: 1, 3, 7, 14 Tage, 4 Wochen oder unbefristet\n• Unbefristete Sperren gelten, bis die Turnierleitung sie aufhebt\n• Abgelaufene Sperren werden automatisch entfernt\n\n" +
+        "\n\n" +
         `**Aktuell gesperrt (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Aktuell ist niemand gesperrt._"),
       footer: { text: "Aktualisiert sich automatisch · Sperren: Turnierleitung & Mods" },
     }],
