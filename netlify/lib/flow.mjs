@@ -707,7 +707,7 @@ async function koRoundSideEffects(t, cfg, e) {
 }
 
 async function finishCup(t, cfg) {
-  botLog(`🏆 **Cup beendet** „${t.name}“ – Sieger: **${t.champion || "?"}** · Aufräumen in 30 Min.`);
+  botLog(`🏆 **Cup beendet** „${t.name}“ – Sieger: **${t.champion || "?"}** · Aufräumen in 12 Std.`);
   const all = koAll(cfg);
   const ops = [];
   for (const c of t.qualified || []) for (const u of t.members[c] || []) ops.push({ u, rem: all, why: "Turnier beendet" });
@@ -815,7 +815,7 @@ export { ROUND_ROLES };
 /**
  * Vorlauf-Modus (/cup-turnier woche): Am Cup-Tag um die eingestellte Uhrzeit (z. B. 23:00) wird die Liste
  * für denselben Wochentag in 7 Tagen gepostet. Gewartet wird, bis der heutige Cup im Kanal fertig und
- * aufgeräumt ist – sonst würde das Aufräumen die neue Liste gleich wieder löschen.
+ * aufgeräumt ist (12 Std. nach Cup-Ende) – sonst würde das Aufräumen die neue Liste gleich wieder löschen.
  */
 async function runAdvance(e, v, now) {
   const old = await get(tKey(e.channelId));

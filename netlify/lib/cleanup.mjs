@@ -4,7 +4,7 @@ import { discord, deleteMessage } from "./discord.mjs";
 import { isOwnChannel } from "./safe.mjs";
 import { GROUP_NAMES } from "./data.mjs";
 
-export const CLEANUP_DELAY_MIN = 30; // so viele Minuten nach Turnierende wird aufgeräumt
+export const CLEANUP_DELAY_MIN = 12 * 60; // 12 Stunden nach Turnierende wird aufgeräumt
 
 /** Aufräumen für ein Turnier einplanen */
 export async function scheduleCleanup(t, delayMin = CLEANUP_DELAY_MIN) {
@@ -12,7 +12,7 @@ export async function scheduleCleanup(t, delayMin = CLEANUP_DELAY_MIN) {
   const c = cfg.channels || {};
   const channels = [
     t.channelId, c.live, c.log, c.ko, c.kor, ...[32, 16, 8, 4, 3, 2].flatMap((s) => [c["ko" + s], c["kr" + s]]),
-    ...GROUP_NAMES.flatMap((g) => [c["g" + g], c["r" + g]]),
+    ...GROUP_NAMES.flatMap((g) => [c["i" + g], c["g" + g], c["r" + g]]), // Info-, Gruppen- und Ergebniskanäle
   ].filter(Boolean);
   const since = (t.createdAt || Date.now()) - 60 * 1000;
   // alle Nachrichten-IDs dieses Cups (Gruppenbilder, Live-Spielplan, Turnierbaum …) – auch wenn sie älter sind als der Cup
