@@ -36,24 +36,27 @@ const six = (n) => Array(n / 6).fill(6);
 export const FORMATS = Object.fromEntries([12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84].map((n) => [n, { g: six(n) }]));
 export const FORMAT_KEYS = Object.keys(FORMATS).map(Number);
 export const MIN_TEAMS = FORMAT_KEYS[0];
-// K.-o.-Größe bei „Automatisch“
-export const KO_SIZE = { 12: 4, 18: 8, 24: 8, 30: 8, 36: 16, 42: 16, 48: 16, 54: 16, 60: 16, 66: 16, 72: 16, 78: 16, 84: 16 };
-// Auswahl im Admin-Panel (0 = automatisch)
-export const KO_CHOICES = [0, 4, 8, 16];
+// Auswahl im Admin-Panel (0 = automatisch = kleinste Runde, in die alle Ersten und Zweiten passen)
+export const KO_CHOICES = [0, 4, 8, 16, 32];
+/** Kleinste K.-o.-Größe, in die Platz 1 + 2 aller Gruppen passen (FEST: Erste und Zweite kommen immer weiter) */
+export const koMin = (groups) => { let n = 4; while (n < 2 * groups) n *= 2; return n; };
 /**
  * Wer kommt weiter? fmt = Teamzahl, choice = gewünschte K.-o.-Größe (0 = automatisch).
- * top = so viele pro Gruppe direkt weiter, ex = so viele beste Nächstplatzierte zusätzlich.
- * Geht die Wunschgröße nicht (zu wenige Teams), wird die nächstkleinere genommen.
+ * Platz 1 + 2 jeder Gruppe kommen IMMER weiter. Freie Plätze: beste Dritte (wenn nötig auch beste Vierte).
+ * top = so viele Plätze pro Gruppe komplett weiter, ex = so viele Beste des nächsten Platzes zusätzlich.
+ * Zu kleine Wunschgröße → die kleinste passende; zu große (zu wenige Teams) → die nächstkleinere.
  */
 export function koRule(fmt, choice = 0) {
   const f = FORMATS[fmt];
   if (!f) return null;
-  const G = f.g.length, MAX_TOP = 4;
-  let ko = Number(choice) || KO_SIZE[fmt];
-  while (ko > 2 && (ko > G * MAX_TOP || ko > fmt)) ko /= 2;
+  const G = f.g.length, MAX_TOP = 4, min = koMin(G);
+  let ko = Math.max(min, Number(choice) || 0);
+  while (ko > min && ko > G * MAX_TOP) ko /= 2;
   const top = Math.min(MAX_TOP, Math.floor(ko / G)), ex = ko - top * G;
   return { g: f.g, top, ex, ko, choice: Number(choice) || 0, reduced: !!Number(choice) && ko !== Number(choice) };
 }
+// K.-o.-Größe bei „Automatisch“ (nur noch zur Anzeige)
+export const KO_SIZE = Object.fromEntries(FORMAT_KEYS.map((n) => [n, koMin(FORMATS[n].g.length)]));
 const PLACE = ["Gruppensieger", "Zweite", "Dritte", "Vierte", "Fünfte"];
 /** „Platz 1 + 2 + 4 beste Dritte“ – für Anzeigen */
 export function koRuleText(d) {
@@ -63,10 +66,10 @@ export function koRuleText(d) {
 }
 export const koChoiceName = (c) => (Number(c) ? KO_NAME[Number(c)] : "Automatisch");
 
-export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "Viertelfinale", 16: "Achtelfinale" };
+export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "Viertelfinale", 16: "Achtelfinale", 32: "Sechzehntelfinale" };
 
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
-export const ROUND_ROLES = ["Achtelfinale", "Viertelfinale", "Halbfinale", "Finale", "Spiel um Platz 3"];
+export const ROUND_ROLES = ["Sechzehntelfinale", "Achtelfinale", "Viertelfinale", "Halbfinale", "Finale", "Spiel um Platz 3"];
 export const BASE_ROLES = ["Turnierleitung", "Manager", "Spieler"];
 
 /** Kanal-Typen für /cup-einrichten kanal */

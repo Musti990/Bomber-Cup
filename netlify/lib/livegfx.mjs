@@ -129,7 +129,7 @@ export async function liveImage(t, opts = {}) {
     }
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`● LIVE${groupsMode ? ` · Grün = weiter${d.ex ? ` · Gelb = ${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen weiter` : ""}` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`● LIVE${groupsMode ? ` · Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""}` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }
 
@@ -187,6 +187,6 @@ export async function groupImage(t, groupName) {
     y += 40;
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`Grün = weiter${d.ex ? ` · Gelb = ${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen weiter` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }

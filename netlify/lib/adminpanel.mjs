@@ -57,12 +57,12 @@ export function adminPanel(t, cups = [], koChoice = 0) {
 
 /** ⚔️ K.-o.-Modus wählen: Übersicht, was bei welcher Teamzahl passiert */
 export function koTable(choice = 0) {
-  return FORMAT_KEYS.map((n) => { const d = koRule(n, choice); return `• **${n} Teams** (${d.g.length} Gruppen) → **${KO_NAME[d.ko]}** · ${koRuleText(d)}${d.reduced ? " ⚠️ kleiner, weil zu wenige Teams" : ""}`; }).join("\n");
+  return FORMAT_KEYS.map((n) => { const d = koRule(n, choice); return `• **${n} Teams** (${d.g.length} Gruppen) → **${KO_NAME[d.ko]}** · ${koRuleText(d)}${d.reduced ? (d.ko > d.choice ? " ⚠️ größer, damit Platz 1 + 2 weiterkommen" : " ⚠️ kleiner, weil zu wenige Teams") : ""}`; }).join("\n");
 }
 export function koPick(cur = 0, t = null) {
-  const desc = { 0: "Empfohlen: passt sich der Teamzahl an", 4: "4 Teams weiter → Halbfinale, Finale", 8: "8 Teams weiter → Viertelfinale", 16: "16 Teams weiter → Achtelfinale (ab 30 Teams)" };
+  const desc = { 0: "Empfohlen: kleinste Runde, Platz 1 + 2 immer weiter", 4: "Halbfinale – nur bei 12 Teams möglich", 8: "Viertelfinale – bis 24 Teams", 16: "Achtelfinale – bis 48 Teams", 32: "Sechzehntelfinale – ab 30 Teams" };
   return {
-    content: `⚔️ **K.-o.-Modus** – wie viele Teams kommen aus den 6er-Gruppen weiter?\nAktuell: **${koChoiceName(cur)}**\n\n${koTable(cur)}${t && ["checkin", "gruppen", "ko"].includes(t.status) ? "\n\n-# Der laufende Cup ist schon ausgelost – eine Änderung gilt ab dem nächsten Cup." : ""}`,
+    content: `⚔️ **K.-o.-Modus** – Platz 1 + 2 jeder Gruppe kommen **immer** weiter, freie Plätze bekommen die besten Dritten (wenn nötig Vierten).\nAktuell: **${koChoiceName(cur)}**\n\n${koTable(cur)}${t && ["checkin", "gruppen", "ko"].includes(t.status) ? "\n\n-# Der laufende Cup ist schon ausgelost – eine Änderung gilt ab dem nächsten Cup." : ""}`,
     components: [row({ type: 3, custom_id: "adm:kopick", placeholder: "K.-o.-Modus wählen…", options: KO_CHOICES.map((c) => ({ label: c ? `${KO_NAME[c]} (${c} Teams)` : "Automatisch", value: String(c), description: desc[c], emoji: { name: c ? "⚔️" : "✨" }, default: c === (Number(cur) || 0) })) })],
   };
 }

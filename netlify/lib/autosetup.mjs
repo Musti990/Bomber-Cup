@@ -139,7 +139,7 @@ export async function setupRoles() {
   const find = async (n0, color) => { const n = roleName(n0); const r = existing.find((x) => x.name.toLowerCase() === n.toLowerCase()); if (r) return r.id; const c = await createRole(n, color); return c?.id ?? null; };
   const roles = { turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
-  const rc = { Achtelfinale: 0x3c9ad6, Viertelfinale: 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
+  const rc = { Sechzehntelfinale: 0x1abc9c, Achtelfinale: 0x3c9ad6, Viertelfinale: 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
   for (const r of ROUND_ROLES) roles.rounds[r] = await find(r, rc[r]);
   // Gemeinsame Rolle für alle Teams in der K.-o.-Phase („KO Phase“, „KO-Phase“ … werden erkannt)
   const norm = (n) => n.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
