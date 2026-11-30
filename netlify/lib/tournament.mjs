@@ -1,5 +1,5 @@
 // Reine Turnierlogik – keine Discord-Aufrufe. Mannschaften werden über den Vereinsnamen identifiziert.
-import { FORMATS, FORMAT_KEYS, KO_SIZE, KO_NAME, GROUP_NAMES, isFreilos, koRule } from "./data.mjs";
+import { FORMATS, FORMAT_KEYS, KO_SIZE, KO_NAME, GROUP_NAMES, isFreilos, koRule, ROUND_GAP_MIN } from "./data.mjs";
 
 export const fmtOf = (n) => FORMAT_KEYS.filter((k) => k <= n).pop() ?? null;
 export const nextFmt = (n) => FORMAT_KEYS.find((k) => k > n) ?? null;
@@ -200,14 +200,29 @@ export function standings(t, groupName) {
   return rows.sort((x, y) => y.p - x.p || (y.t - y.gt) - (x.t - x.gt) || y.t - x.t || h2h(x.id, y.id) || lot(x.id) - lot(y.id));
 }
 
+// ---------- Feste Spieltag-Zeiten ----------
+/** Gruppenphase mit festen Zeiten (Test-Cups laufen weiter sofort durch) */
+export const fixedSchedule = (t) => !t.test;
+/** Freigabezeit von Spieltag r: Anpfiff + (r-1) × 25 Min. */
+export const roundStart = (t, r) => (t.times?.kickoff || 0) + (r - 1) * ROUND_GAP_MIN * 60000;
+/** Ist der nächste Spieltag laut Uhr dran? */
+export const roundDue = (t, now = Date.now()) => t.status === "gruppen" && t.kickoffDone && fixedSchedule(t) && t.round < t.maxRounds && now >= roundStart(t, t.round + 1);
+/** Uhr-Freigabe: nächsten Spieltag freigeben – auch wenn noch Spiele offen sind (die können nachgetragen werden) */
+export function advanceByClock(t, now = Date.now()) {
+  const events = [];
+  while (roundDue(t, now)) { t.round++; events.push({ type: "spieltag", round: t.round }); }
+  return events.concat(advance(t));
+}
+
 // ---------- Spiele ----------
+// Gruppenphase: aktueller Spieltag + noch offene Spiele früherer Spieltage (nachtragen)
 export const currentMatches = (t) =>
-  t.status === "gruppen" ? t.matches.filter((m) => m.phase === "gruppe" && m.round === t.round)
+  t.status === "gruppen" ? t.matches.filter((m) => m.phase === "gruppe" && (m.round === t.round || (m.round < t.round && m.status !== "fertig")))
   : t.status === "ko" ? t.matches.filter((m) => m.phase === "ko" && m.round === t.koRound)
   : [];
 
 export const isEditable = (t, m) =>
-  (m.phase === "gruppe" && t.status === "gruppen" && m.round === t.round) || (m.phase === "ko" && t.status === "ko" && m.round === t.koRound);
+  (m.phase === "gruppe" && t.status === "gruppen" && m.round <= t.round) || (m.phase === "ko" && t.status === "ko" && m.round === t.koRound);
 
 export const openMatchesOf = (t, clubName) => currentMatches(t).filter((m) => m.status !== "fertig" && (m.home === clubName || m.away === clubName));
 
@@ -304,7 +319,12 @@ export function advance(t) {
     const cur = currentMatches(t);
     if (!["gruppen", "ko"].includes(t.status) || cur.some((m) => m.status !== "fertig")) break;
     if (t.status === "gruppen") {
-      if (t.round < t.maxRounds) { t.round++; events.push({ type: "spieltag", round: t.round }); continue; }
+      if (t.round < t.maxRounds) {
+        if (fixedSchedule(t)) break; // feste Zeiten: der nächste Spieltag kommt per Uhr (advanceByClock)
+        t.round++; events.push({ type: "spieltag", round: t.round }); continue;
+      }
+      // letzter Spieltag: K.-o. erst, wenn wirklich ALLE Gruppenspiele eingetragen sind
+      if (t.matches.some((m) => m.phase === "gruppe" && m.status !== "fertig")) break;
       startKO(t);
       events.push({ type: "ko-start" });
       continue;

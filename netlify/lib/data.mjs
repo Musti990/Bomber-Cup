@@ -166,4 +166,6 @@ export const RULES_VERSION = 1; // erhöhen, wenn sich das Regelwerk ändert →
 // Regelwerk: Deutsch im Kanal, Englisch/Türkisch per Knopf (siehe rules-i18n.mjs)
 export { RULES_DE as RULES } from "./rules-i18n.mjs";
 
-export const FREIGABE_MIN = 5; // maximale Freigabezeit: so viele Minuten nach der Freigabe muss angepfiffen sein
+export const FREIGABE_MIN = 5;   // Einladezeit: so viele Minuten nach der Freigabe einladen/anpfeifen
+export const TOLERANZ_MIN = 1;   // + Toleranz: spätestens Freigabe + 6 Min. muss angepfiffen sein
+export const ROUND_GAP_MIN = 25; // feste Spieltag-Zeiten: 21:00 · 21:25 · 21:50 · 22:15 · 22:40 (bei Anpfiff 21:00)

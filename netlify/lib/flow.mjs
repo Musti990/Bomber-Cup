@@ -395,7 +395,7 @@ async function postGroupFreigabe(t, g, round, cfg) {
   const playing = new Set(t.matches.filter((m) => m.group === g.name && m.round === round).flatMap((m) => [m.home, m.away]));
   const bye = g.teams.filter((c) => !playing.has(c) && !isFreilos(c));
   const rch = cfg.channels["r" + g.name];
-  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}🟢 **Gruppe ${g.name} · Spieltag ${round}** – ihr dürft spielen!${rch ? ` Ergebnis kommt automatisch von EA, sonst in <#${rch}> melden.` : ""}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}`, allowed_mentions: { roles: role ? [role] : [] } });
+  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}🟢 **Gruppe ${g.name} · Spieltag ${round}** – ihr dürft spielen!${rch ? ` Ergebnis kommt automatisch von EA, sonst in <#${rch}> melden.` : ""}\n${V.freigabeWindow(T.fixedSchedule(t) ? T.roundStart(t, round) : Date.now())}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}`, allowed_mentions: { roles: role ? [role] : [] } });
 }
 
 /** KO-Kanal leeren (Turnierbaum und ggf. Ergebnis-Panel bleiben) und die neue Runde posten */
@@ -629,6 +629,7 @@ async function handleEvents(t, events) {
       for (const g of t.groups) {
         await refreshGroupPlan(t, g.name);
         if (t.matches.some((m) => m.group === g.name && m.round === e.round)) await postGroupFreigabe(t, g, e.round, cfg);
+        await refreshResultPanel((await get(tKey(t.channelId))) || t, g.name);
       }
     }
     if (e.type === "ko-start") await startKOSideEffects(t, cfg);
@@ -752,6 +753,16 @@ export async function runTimers(t, now = Date.now()) {
   if (t.status === "checkin" && t.autoCheckin) await mutate(tKey(t.channelId), (x) => { for (const n of x.reg) if (!x.checked.includes(n)) { try { T.checkIn(x, n); } catch { /* schon drin */ } } });
   if (t.status === "checkin" && now >= t.times.checkinEnd) return doCheckinEnd(t.channelId);
   if (t.status === "gruppen" && !t.kickoffDone && now >= t.times.kickoff) return doKickoff(t.channelId);
+  if (T.roundDue(t, now)) return doClockRound(t.channelId, now);
+}
+
+/** Feste Zeit erreicht: nächsten Spieltag freigeben (offene Spiele bleiben nachtragbar) */
+export async function doClockRound(channelId, now = Date.now()) {
+  const { value: t, result: events } = await mutate(tKey(channelId), (x) => T.advanceByClock(x, now));
+  if (!events.length) return;
+  const open = t.matches.filter((m) => m.phase === "gruppe" && m.round < t.round && m.status !== "fertig").length;
+  botLog(`⏰ **Spieltag ${t.round}** freigegeben (feste Zeit)${open ? ` – ${open} ${open === 1 ? "Spiel" : "Spiele"} von vorher noch offen` : ""}`);
+  await handleEvents(t, events);
 }
 
 export async function allTournaments() {

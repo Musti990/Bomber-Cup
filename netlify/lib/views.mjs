@@ -1,7 +1,7 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO } from "./co.mjs";
-import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
-import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed } from "./tournament.mjs";
+import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, TOLERANZ_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
+import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed, roundStart } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
 
@@ -289,7 +289,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
       line(),
       txt(formatBlock(closed ? t.playing.length || n : n, closed, t).replace(/^\*\*🏟️ Format: (\d+)er\*\*/, "### 🏟️ Turnierplan: $1er-Format").replace(/^\*\*⚠️ Noch kein Format\*\*/, "### ⚠️ Noch kein Format")),
       line(),
-      txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmelde- & Abmeldeschluss · ${hhmm(drawAt)} Gruppenauslosung · ${hhmm(drawAt)}–${hhmm(times.checkinEnd)} Check-in · ${hhmm(times.kickoff)} Anpfiff`),
+      txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmelde- & Abmeldeschluss · ${hhmm(drawAt)} Gruppenauslosung · ${hhmm(drawAt)}–${hhmm(times.checkinEnd)} Check-in · ${hhmm(times.kickoff)} Anpfiff\n**Spieltage:** ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")} · danach K.-o.-Runde\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`),
       line(),
       txt(teamsText.slice(0, 3000)),
       ...(buttons.length ? [line(false), ...buttons] : []),
@@ -541,7 +541,7 @@ export function resultPanel(t, g) {
         "Hier tragt ihr eure Ergebnisse ein und könnt vom Gegner ein **Größenvideo** anfordern.\n\n" +
         "• **Ergebnis eintragen:** eine Mannschaft trägt ein, der Gegner hat **2 Minuten** zum Bestätigen – sonst gilt das Ergebnis. Bei unterschiedlichen Ergebnissen wird die Turnierleitung markiert.\n" +
         `• **Größenvideo anfordern:** nur in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, maximal ${VIDEO_LIMIT}× pro Mannschaft und Turnier, 1× pro Spiel. Der Gegner hat bis nach Ende des Spiels Zeit, das Video hier im Kanal zu posten.\n\n` +
-        (t.status === "checkin" ? "_Los geht’s nach dem Check-in._" : r ? `**Spieltag ${r}**\n${ms.length ? ms.map((m) => matchLine(m)).join("\n") : "_spielfrei_"}` : "_Die Gruppenphase ist beendet._"),
+        (t.status === "checkin" ? "_Los geht’s nach dem Check-in._" : r ? `**Spieltag ${r}**\n${ms.length ? ms.map((m) => matchLine(m)).join("\n") : "_spielfrei_"}${(() => { const late = t.matches.filter((m) => m.group === g.name && m.round < r && m.status !== "fertig"); return late.length ? `\n\n**⏳ Noch offen – bitte nachtragen**\n${late.map((m) => matchLine(m)).join("\n")}` : ""; })()}` : "_Die Gruppenphase ist beendet._"),
       footer: { text: "Aktualisiert sich automatisch" },
     }],
     components: open ? [row(btn("Ergebnis eintragen", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
@@ -709,10 +709,10 @@ export function managerRequest(uid, rulesOk, state = "offen", byId = null) {
 
 // ---------- Spielfreigabe ----------
 /** Freigabe einer Runde im Gruppenkanal: Ping an die Gruppe, Paarungen mit Managern */
-/** Freigabe-Zeitfenster, z. B. 20:00 – 20:05 (auf die Minute abgerundet) */
+/** Freigabe-Zeitfenster: 5 Min. Einladezeit + 1 Min. Toleranz, z. B. 21:25 → einladen bis 21:30, spätestens 21:31 anpfeifen */
 export function freigabeWindow(at = Date.now()) {
-  const start = Math.floor(at / 60000) * 60000, end = start + FREIGABE_MIN * 60000;
-  return `🕗 **Freigabe:** <t:${unix(start)}:t> – <t:${unix(end)}:t> · spätestens <t:${unix(end)}:t> anpfeifen (<t:${unix(end)}:R>)`;
+  const start = Math.floor(at / 60000) * 60000, inv = start + FREIGABE_MIN * 60000, last = inv + TOLERANZ_MIN * 60000;
+  return `🕗 **Freigabe <t:${unix(start)}:t>** · Einladen bis <t:${unix(inv)}:t> · spätestens **<t:${unix(last)}:t>** anpfeifen (${TOLERANZ_MIN} Min. Toleranz)`;
 }
 
 export function freigabePost(t, g, round, roleId, resultCh) {
