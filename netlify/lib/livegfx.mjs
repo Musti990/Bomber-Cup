@@ -47,17 +47,19 @@ async function matchRow(x, m, X, Y, W, t) {
   return h;
 }
 
-export async function liveImage(t) {
+/** opts.only = Gruppenname → Bild nur für diese eine Gruppe (Live-Kanal: ein Bild pro Gruppe) */
+export async function liveImage(t, opts = {}) {
   fonts();
   const groupsMode = t.status === "checkin" || t.status === "gruppen";
+  const groups = opts.only ? t.groups.filter((g) => g.name === opts.only) : t.groups;
   // Ab 5 Gruppen zweispaltig, sonst wird das Bild bei bis zu 14 Gruppen viel zu lang
-  const COLS = groupsMode && t.groups.length >= 5 ? 2 : 1;
+  const COLS = groupsMode && groups.length >= 5 ? 2 : 1;
   const W = COLS === 2 ? 2200 : 1200, cur = currentMatches(t), d = ruleOf(t);
   const r = t.status === "checkin" ? 1 : t.round;
   // Höhe vorab berechnen
   const blockH = (g) => { const n = t.matches.filter((m) => m.group === g.name && m.round === r).length; return 56 + n * 62 + 34 + g.teams.length * 40 + 30; };
   let body = 0;
-  if (groupsMode) for (let i = 0; i < t.groups.length; i += COLS) body += Math.max(...t.groups.slice(i, i + COLS).map(blockH));
+  if (groupsMode) for (let i = 0; i < groups.length; i += COLS) body += Math.max(...groups.slice(i, i + COLS).map(blockH));
   else body = 56 + cur.length * 62 + 30;
   const H = 300 + body + 70;
   const c = createCanvas(W, H), x = c.getContext("2d");
@@ -65,9 +67,10 @@ export async function liveImage(t) {
   // Kopf
   try { const lg = await loadImage(path.join(assetDir(), "logo.png")); x.shadowColor = ACC; x.shadowBlur = 16; x.drawImage(lg, 40, 26, 160, 160 * lg.height / lg.width); x.shadowBlur = 0; } catch {}
   x.textAlign = "center"; x.textBaseline = "middle";
-  x.font = '76px "Bebas Neue"'; const tg = x.createLinearGradient(0, 40, 0, 110); tg.addColorStop(0, "#fff"); tg.addColorStop(1, "#ffb08a"); x.fillStyle = tg; x.shadowColor = "rgba(255,90,31,.5)"; x.shadowBlur = 20; x.fillText("LIVE-SPIELPLAN", W / 2 + 60, 78); x.shadowBlur = 0;
+  x.font = '76px "Bebas Neue"'; const tg = x.createLinearGradient(0, 40, 0, 110); tg.addColorStop(0, "#fff"); tg.addColorStop(1, "#ffb08a"); x.fillStyle = tg; x.shadowColor = "rgba(255,90,31,.5)"; x.shadowBlur = 20; x.fillText(opts.only ? `LIVE · GRUPPE ${opts.only}` : "LIVE-SPIELPLAN", W / 2 + 60, 78); x.shadowBlur = 0;
   fit(x, t.name, "600 {s}px Montserrat", 22, 700); x.fillStyle = TEXT; x.fillText(t.name, W / 2 + 60, 128);
-  const status = t.status === "checkin" ? "CHECK-IN LÄUFT" : t.status === "fertig" ? "TURNIER BEENDET" : `${t.status === "gruppen" ? `SPIELTAG ${t.round}` : koRoundName(t).toUpperCase()} LÄUFT · ${cur.filter((m) => m.status === "fertig").length}/${cur.length} BEENDET`;
+  const curG = opts.only ? cur.filter((m) => m.group === opts.only) : cur;
+  const status = t.status === "checkin" ? "CHECK-IN LÄUFT" : t.status === "fertig" ? "TURNIER BEENDET" : `${t.status === "gruppen" ? `SPIELTAG ${t.round}` : koRoundName(t).toUpperCase()} LÄUFT · ${curG.filter((m) => m.status === "fertig").length}/${curG.length} BEENDET`;
   x.font = "800 15px Montserrat"; x.fillStyle = ACC; x.fillText(status, W / 2 + 60, 158);
   // Fortschritt
   const steps = []; for (let k = 1; k <= t.maxRounds; k++) steps.push({ g: true, r: k, n: `ST ${k}` });
@@ -88,7 +91,7 @@ export async function liveImage(t) {
   const head = (txt) => { x.textAlign = "left"; x.font = '34px "Bebas Neue"'; x.fillStyle = "#fff"; x.fillText(txt, PX, y + 18); x.fillStyle = ACC; x.fillRect(PX, y + 38, 70, 3); y += 56; };
   if (groupsMode) {
     const rowTop = y; let rowMax = 0, top0 = rowTop;
-    for (const [gi, g] of t.groups.entries()) {
+    for (const [gi, g] of groups.entries()) {
       const col = gi % COLS;
       if (col === 0) { top0 = gi === 0 ? rowTop : top0 + rowMax; rowMax = 0; }
       PX = 60 + col * (colW + GAP); PW = colW; y = top0;
@@ -126,7 +129,7 @@ export async function liveImage(t) {
     }
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`● LIVE · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`● LIVE${groupsMode ? ` · Grün = weiter${d.ex ? ` · Gelb = ${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen weiter` : ""}` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }
 

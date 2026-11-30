@@ -422,9 +422,52 @@ export async function videoSubmitted(t, v) {
   if (v.ch) await sendMessage(v.ch, { content: `${users.map((u) => `<@${u}>`).join(" ")} ${v.status === "verspaetet" ? "🕓" : "✅"} **${V.esc(v.to)}** hat das Größenvideo${v.status === "verspaetet" ? " verspätet" : ""} eingereicht: ${v.link}`, allowed_mentions: { users } });
 }
 // ---------- Aktualisieren ----------
+/**
+ * Gruppenphase: im Live-Kanal ein eigenes Bild pro Gruppe (A–N).
+ * Neu gezeichnet wird nur eine Gruppe, bei der sich etwas geändert hat (spart Zeit und Discord-Aufrufe).
+ */
+async function refreshLiveGroups(t, cfg) {
+  const ch = cfg.channels.live;
+  const { liveImage } = await import("./livegfx.mjs");
+  const { editWithFile, deleteMessage } = await import("./discord.mjs");
+  const r = t.status === "checkin" ? 1 : t.round;
+  const ids = { ...(t.msgs.liveGroups || {}) }, sigs = { ...(t.msgs.liveSig || {}) };
+  let changed = false;
+  for (const g of t.groups) {
+    const sig = JSON.stringify([t.status, r, g.teams, t.out || [], t.matches.filter((m) => m.group === g.name).map((m) => [m.id, m.status, m.h, m.a, m.ff ? 1 : 0, m.pendingBy || 0, m.home, m.away])]);
+    if (ids[g.name] && sigs[g.name] === sig) continue;
+    let img = null;
+    try { img = await liveImage(t, { only: g.name }); } catch (e) { console.error(`Live-Bild Gruppe ${g.name}:`, e?.message || e); continue; }
+    const file = `gruppe-${g.name.toLowerCase()}.png`;
+    const payload = { content: `📺 **Gruppe ${g.name}** · ${t.status === "checkin" ? "Check-in läuft" : `Spieltag ${r}`} – aktualisiert sich automatisch` };
+    let id = ids[g.name];
+    const ok = id ? await editWithFile(ch, id, payload, file, img) : null;
+    if (!ok) { const m = await sendWithFile(ch, payload, file, img); if (!m?.id) continue; id = m.id; }
+    ids[g.name] = id; sigs[g.name] = sig; changed = true;
+  }
+  const oldBig = t.msgs.liveImg, oldTxt = t.msgs.live;
+  if (changed || oldBig || oldTxt) await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroups = ids; x.msgs.liveSig = sigs; x.msgs.liveImg = null; x.msgs.live = null; });
+  // altes Gesamtbild / alte Text-Version weg
+  if (oldBig) await deleteMessage(ch, oldBig).catch(() => {});
+  if (oldTxt) await deleteMessage(ch, oldTxt).catch(() => {});
+  return true;
+}
+/** Ab der K.-o.-Runde: Gruppenbilder aus dem Live-Kanal entfernen (dann kommt der Turnierbaum) */
+async function clearLiveGroups(t, cfg) {
+  const ids = Object.values(t.msgs.liveGroups || {});
+  if (!ids.length) return;
+  const { deleteMessage } = await import("./discord.mjs");
+  for (const id of ids) await deleteMessage(cfg.channels.live, id).catch(() => {});
+  await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroups = {}; x.msgs.liveSig = {}; });
+}
+
 export async function refreshLive(t) {
   const cfg = await getConfig();
   if (!cfg.channels.live) return;
+  if (t.groups?.length && (t.status === "checkin" || t.status === "gruppen")) {
+    try { if (await refreshLiveGroups(t, cfg)) return; } catch (e) { console.error("Live-Gruppen:", e?.message || e); }
+  }
+  if (t.status === "ko" || t.status === "fertig") await clearLiveGroups(t, cfg);
   // Live-Spielplan als Bild (Bomber-Cup-Look); falls das Bild nicht klappt: Text wie bisher
   let img = null;
   try {
