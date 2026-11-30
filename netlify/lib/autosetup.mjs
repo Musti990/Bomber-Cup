@@ -42,6 +42,7 @@ const PLAN = [
   { key: "signup5", name: "📝・" + fancy("Anmeldung-Freitag"), cat: "cl", prof: "members" },
   { key: "signup6", name: "📝・" + fancy("Anmeldung-Samstag"), cat: "cl", prof: "members" },
   { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "live", prof: "members" }, // eigene Kategorie „Live“
+  { key: "streams", name: "🎥・" + fancy("Streams"), cat: "live", prof: "members" }, // Liste aller Stream-Links (Bot)
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
   { key: "alltime", name: "📊・" + fancy("All-Time"), cat: "cl", prof: "entry" },
   { key: "playerstats", name: "📈・" + fancy("Statistiken"), cat: "cl", prof: "entry" },
@@ -54,6 +55,8 @@ const PLAN = [
   ]),
   { key: "vmchat", name: "💬・" + fancy("VM-Chat"), cat: "vm", prof: "vmchat" },
   { key: "vminfo", name: "📢・" + fancy("VM-Infos"), cat: "vm", prof: "vminfo" },
+  { key: "vmblack", name: "🚷・" + fancy("VM-Blacklist"), cat: "vm", prof: "vmchat" }, // VMs warnen sich vor Spielern
+  { key: "feedback", name: "💬・" + fancy("Feedback"), cat: "support", prof: "memberschat" }, // alle mit Rolle schreiben
   { key: "support", name: "🎫・" + fancy("Support"), cat: "support", prof: "members" },
   { key: "bewerbung", name: "💼・" + fancy("Staff-Bewerbung"), cat: "support", prof: "members" },
   { key: "adminpanel", name: "🛠️・" + fancy("Admin-Panel"), cat: "staff", prof: "admins" },
@@ -96,7 +99,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
+  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
@@ -124,6 +127,7 @@ function overwrites0(prof, roles) {
   if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), seeRO(roles.moderator), seeRO(roles.support), lead].filter(Boolean);
   if (prof === "managers") return [hide, seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
   // VM-Abteilung: VM + Co-VM (Rolle Manager)
+  if (prof === "memberschat") return [hide, see(roles.spieler, P.SEND, P.FILES), see(roles.manager, P.SEND, P.FILES), see(roles.gruppenleiter, P.SEND, P.FILES), see(roles.moderator, P.SEND), see(roles.support, P.SEND), lead].filter(Boolean);
   if (prof === "vmchat") return [hide, see(roles.manager, P.SEND, P.FILES), lead].filter(Boolean);
   if (prof === "vminfo") return [hide, seeRO(roles.manager), lead].filter(Boolean);
   if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
@@ -294,6 +298,7 @@ export async function processSetupJobs(budgetMs = 8000) {
       { const S = await import("./support.mjs"); await S.refreshTicketPanel(); await S.refreshApplyPanel(); }
       await (await import("./flow.mjs")).refreshAdminPanel();
       await (await import("./alltime.mjs")).ensureAllTime().catch((e) => console.error("All-Time:", e)); // sonst nur 1x pro Tag
+      await (await import("./flow.mjs")).refreshStreams().catch((e) => console.error("Streams:", e));
       await (await import("./playerstats.mjs")).refreshPlayerBoards().catch((e) => console.error("Statistiken:", e));
     }
     await mutate("setupjobs", (x) => {

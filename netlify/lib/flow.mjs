@@ -53,6 +53,19 @@ export async function refreshOverview() {
   if (JSON.stringify(ids) !== JSON.stringify(p.over)) await savePanel("over", ids);
   await refreshTeamStats().catch((e) => console.error("Team-Statistik:", e?.message || e));
   await refreshEaLinks().catch((e) => console.error("EA-Verknüpfungen:", e?.message || e));
+  await refreshStreams().catch((e) => console.error("Streams:", e?.message || e));
+}
+
+/** 🎥 Kanal „Streams“: alle Teams mit Stream-Link (aus der Teamzentrale), automatisch aktuell */
+export async function refreshStreams() {
+  const cfg = await getConfig(); if (!cfg.channels.streams) return;
+  const clubs = await getClubs(), { streamInfo } = await import("./stream.mjs");
+  const list = Object.keys(clubs).sort((a, b) => a.localeCompare(b, "de")).map((n) => ({ n, s: streamInfo(clubs[n].stream), vm: clubs[n].manager })).filter((x) => x.s);
+  const lines = list.map((x) => `🔴 **${V.esc(x.n)}** · [${x.s.name}](${x.s.url}) · <@${x.vm}>`);
+  const payload = { allowed_mentions: { parse: [] }, embeds: [{ color: COLOR, title: "🎥 STREAMS · BOMBER CUP", description: (list.length ? `**${list.length}** ${list.length === 1 ? "Team streamt" : "Teams streamen"} – reinschauen und anfeuern!\n\n${lines.join("\n")}` : "_Noch kein Team hat einen Stream-Link hinterlegt._").slice(0, 4000) + "\n\n-# Eigenen Stream eintragen: **Teamzentrale → 📺 Stream-Link** (Twitch, YouTube, Kick, TikTok)", footer: { text: "Aktualisiert sich automatisch" } }] };
+  const p = await panels();
+  const id = await upsertMessage(cfg.channels.streams, p.streams, payload);
+  if (id && id !== p.streams) await savePanel("streams", id);
 }
 
 /** ⚙️ Admin-Panel im Admin-Kanal posten bzw. aktualisieren (Status des aktuellen Cups).
