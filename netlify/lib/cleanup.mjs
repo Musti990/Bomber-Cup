@@ -11,7 +11,7 @@ export async function scheduleCleanup(t, delayMin = CLEANUP_DELAY_MIN) {
   const cfg = await getConfig();
   const c = cfg.channels || {};
   const channels = [
-    t.channelId, c.live, c.log, c.ko, c.kor, ...[32, 16, 8, 4, 2].flatMap((s) => [c["ko" + s], c["kr" + s]]),
+    t.channelId, c.live, c.log, c.ko, c.kor, ...[32, 16, 8, 4, 3, 2].flatMap((s) => [c["ko" + s], c["kr" + s]]),
     ...GROUP_NAMES.flatMap((g) => [c["g" + g], c["r" + g]]),
   ].filter(Boolean);
   const since = (t.createdAt || Date.now()) - 60 * 1000;

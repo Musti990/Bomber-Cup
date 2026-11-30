@@ -432,8 +432,19 @@ export function livePlan(t) {
 }
 
 // ---------- K.-o.-Phase ----------
-export function koRoundPost(t, members, roleIds, resultChannel) {
-  const cur = currentMatches(t).sort((a, b) => a.slot - b.slot);
+/** only: "final" = nur Finale, "p3" = nur Spiel um Platz 3 (eigene Kanäle), sonst die ganze Runde */
+export function koRoundPost(t, members, roleIds, resultChannel, only = null) {
+  const cur = currentMatches(t).sort((a, b) => a.slot - b.slot).filter((m) => (only === "final" ? !m.p3 : only === "p3" ? m.p3 : true));
+  if (only === "p3") {
+    const m = cur[0]; if (!m) return { content: "Kein Spiel um Platz 3." };
+    const users = [...(members[m.home] || []), ...(members[m.away] || [])], role = roleIds["Spiel um Platz 3"];
+    return {
+      content: `${role ? `<@&${role}> ` : ""}🟢 **FREIGABE · Spiel um Platz 3** – ihr dürft jetzt spielen! Das Finale läuft gleichzeitig.\n${freigabeWindow()}`,
+      allowed_mentions: { roles: role ? [role] : [], users },
+      embeds: [{ color: COLOR, title: "🥉 Spiel um Platz 3", description: `${teamLine(m.home)} vs ${teamLine(m.away)}${bigIVNote(t, [m.home, m.away])}\n${ping(users)}` + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
+      components: resultChannel ? [] : [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
+    };
+  }
   const pair = (m) => `${teamLine(m.home)} vs ${teamLine(m.away)}${bigIVNote(t, [m.home, m.away])}\n${ping([...(members[m.home] || []), ...(members[m.away] || [])])}`;
   const fin = cur.find((m) => m.final), p3 = cur.find((m) => m.p3);
   const name = koRoundName(t);
@@ -441,9 +452,9 @@ export function koRoundPost(t, members, roleIds, resultChannel) {
   const desc = fin ? `**🏆 Finale**\n${pair(fin)}${p3 ? `\n\n**🥉 Spiel um Platz 3**\n${pair(p3)}` : ""}` : cur.map(pair).join("\n\n");
   const userIds = cur.flatMap((m) => [...(members[m.home] || []), ...(members[m.away] || [])]);
   return {
-    content: `${roles.filter(Boolean).map((r) => `<@&${r}>`).join(" ")} 🟢 **FREIGABE · ${fin ? "Finale & Spiel um Platz 3" : name}** – ihr dürft jetzt spielen!${fin ? " Beide Spiele laufen gleichzeitig." : ""}\n${freigabeWindow()}`,
+    content: `${roles.filter(Boolean).map((r) => `<@&${r}>`).join(" ")} 🟢 **FREIGABE · ${fin ? (p3 ? "Finale & Spiel um Platz 3" : "Finale") : name}** – ihr dürft jetzt spielen!${fin && p3 ? " Beide Spiele laufen gleichzeitig." : ""}\n${freigabeWindow()}`,
     allowed_mentions: { roles: roles.filter(Boolean), users: userIds },
-    embeds: [{ color: COLOR, title: fin ? "🏆 Finale & Spiel um Platz 3" : `⚔️ ${name}`, description: desc + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
+    embeds: [{ color: COLOR, title: fin ? (p3 ? "🏆 Finale & Spiel um Platz 3" : "🏆 Finale") : `⚔️ ${name}`, description: desc + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
     components: resultChannel ? [] : [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
   };
 }
@@ -561,11 +572,11 @@ export function videoPost(v, users) {
 }
 export const videoModal = (id) => ({ type: 9, data: { custom_id: `vid_m:${id}`, title: "Größenvideo einreichen", components: [row({ type: 4, custom_id: "link", label: "Video-Link (YouTube, Streamable, Medal …)", style: 1, required: true, max_length: 300, placeholder: "https://" })] } });
 
-export function koResultPanel(t) {
+export function koResultPanel(t, only = null) {
   const open = t.status === "ko";
-  const cur = open ? currentMatches(t).sort((a, b) => a.slot - b.slot) : [];
+  const cur = open ? currentMatches(t).sort((a, b) => a.slot - b.slot).filter((m) => (only === "final" ? !m.p3 : only === "p3" ? m.p3 : true)) : [];
   const lbl = (m) => (m.p3 ? "Platz 3" : m.final ? "Finale" : `Spiel ${m.slot + 1}`);
-  const title = open ? koRoundName(t) + (cur.some((m) => m.p3) ? " + Spiel um Platz 3" : "") : null;
+  const title = open ? (only === "p3" ? "Spiel um Platz 3" : koRoundName(t) + (cur.some((m) => m.p3) ? " + Spiel um Platz 3" : "")) : null;
   return {
     embeds: [{
       color: COLOR,

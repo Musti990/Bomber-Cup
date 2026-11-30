@@ -413,7 +413,14 @@ async function postKoFreigabe(t, cfg) {
   try { await purgeExcept(ch, own ? [] : [fresh.msgs?.bracket, fresh.msgs?.bracketImg, fresh.msgs?.koRes]); } catch (e) { console.error("KO-Kanal leeren:", e?.message || e); }
   const rch = koResultChannel(cfg, size);
   if (rch !== ch && cfg.channels["kr" + size]) { try { await purgeExcept(rch, fresh.msgs?.koResCh === rch ? [fresh.msgs?.koRes] : []); } catch { /* egal */ } }
-  await sendMessage(ch, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch !== ch ? rch : null));
+  // Finalrunde mit eigenen Platz-3-Kanälen: Finale und Spiel um Platz 3 getrennt posten
+  const split = size === 2 && cfg.channels.ko3 && T.currentMatches(t).some((m) => m.p3);
+  await sendMessage(ch, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch !== ch ? rch : null, split ? "final" : null));
+  if (split) {
+    const ch3 = cfg.channels.ko3, rch3 = cfg.channels.kr3 || rch;
+    try { await purgeExcept(ch3, []); if (cfg.channels.kr3) await purgeExcept(cfg.channels.kr3, []); } catch { /* egal */ }
+    await sendMessage(ch3, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch3, "p3"));
+  }
 }
 
 export async function doKickoff(channelId) {
@@ -426,19 +433,27 @@ export async function doKickoff(channelId) {
 
 // ---------- Ergebniskanäle ----------
 /** Wo landen Ergebnis-Nachrichten? Gruppe → eigener Ergebniskanal (sonst Gruppenkanal), K.-o. → KO-Kanal */
-export const resultChannelOf = (cfg, m) => (m.phase === "gruppe" ? cfg.channels["r" + m.group] || cfg.channels["g" + m.group] : (m.size ? koResultChannel(cfg, m.size) : cfg.channels.kor || cfg.channels.ko));
+export const resultChannelOf = (cfg, m) => (m.phase === "gruppe" ? cfg.channels["r" + m.group] || cfg.channels["g" + m.group] : m.p3 && cfg.channels.kr3 ? cfg.channels.kr3 : (m.size ? koResultChannel(cfg, m.size) : cfg.channels.kor || cfg.channels.ko));
 
 /** Ergebnis-Panel im KO-Ergebniskanal: pro Runde neu posten (damit es unten steht), sonst aktualisieren */
 export async function refreshKOResultPanel(t, fresh = false) {
   const cfg = await getConfig();
   if (!t.koSize) return;
-  const ch = koResultChannel(cfg, T.koSizeOfRound(t));
+  const size = T.koSizeOfRound(t), ch = koResultChannel(cfg, size);
   if (!ch) return;
-  const old = t.msgs.koRes, oldCh = t.msgs.koResCh || cfg.channels.kor;
-  const moved = !!old && oldCh !== ch; // neue Runde in eigenem Kanal → dort neu posten
-  const id = fresh || moved ? (await sendMessage(ch, V.koResultPanel(t)))?.id : await upsertMessage(ch, old, V.koResultPanel(t));
-  if ((fresh || moved) && old && oldCh) await editMessage(oldCh, old, { ...V.koResultPanel({ ...t, status: "vorbei" }), components: [] });
-  if (id && (id !== old || ch !== oldCh)) { await mutate(tKey(t.channelId), (x) => { x.msgs.koRes = id; x.msgs.koResCh = ch; }); }
+  const split = size === 2 && cfg.channels.kr3 && t.matches.some((m) => m.p3 && m.round === t.koRound);
+  // ein Panel pro Kanal: slot "koRes" (Runde bzw. Finale) und "koRes3" (Spiel um Platz 3)
+  const panel = async (slot, pch, only) => {
+    const cur = (await get(tKey(t.channelId))) || t;
+    const old = cur.msgs[slot], oldCh = cur.msgs[slot + "Ch"] || (slot === "koRes" ? cfg.channels.kor : null);
+    const moved = !!old && oldCh !== pch; // neue Runde in eigenem Kanal → dort neu posten
+    const payload = V.koResultPanel(t, only);
+    const id = fresh || moved ? (await sendMessage(pch, payload))?.id : await upsertMessage(pch, old, payload);
+    if ((fresh || moved) && old && oldCh) await editMessage(oldCh, old, { ...V.koResultPanel({ ...t, status: "vorbei" }, only), components: [] });
+    if (id && (id !== old || pch !== oldCh)) await mutate(tKey(t.channelId), (x) => { x.msgs[slot] = id; x.msgs[slot + "Ch"] = pch; });
+  };
+  await panel("koRes", ch, split ? "final" : null);
+  if (split) await panel("koRes3", cfg.channels.kr3, "p3");
 }
 
 export async function refreshResultPanel(t, gName) {

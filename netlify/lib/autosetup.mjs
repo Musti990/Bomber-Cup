@@ -67,6 +67,9 @@ const PLAN = [
     { key: "ko" + s, name: (s === 2 ? "🏆・" : "⚔️・") + fancy(koChanName(s)), cat: "ko", prof: "koround:" + s },
     { key: "kr" + s, name: "📥・" + fancy(koResChanName(s)), cat: "ko", prof: "koroundres:" + s },
   ]),
+  // Spiel um Platz 3: eigene Kanäle (läuft gleichzeitig mit dem Finale)
+  { key: "ko3", name: "🥉・" + fancy("Spiel-um-Platz-3"), cat: "ko", prof: "koround:3" },
+  { key: "kr3", name: "📥・" + fancy("Platz-3-Ergebnisse"), cat: "ko", prof: "koroundres:3" },
 ];
 const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
 
@@ -82,7 +85,7 @@ export function detectKey(rawName) {
   if ((m = n.match(/^gruppe([a-n])ergebnisse$/)) || (m = n.match(/^([a-n])ergebnisse$/))) return "r" + m[1].toUpperCase();
   if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
   // K.-o.-Runden: „1⁄16-Finale“ → 116finale usw.
-  const KOK = { turnierbaum: "ko", "116finale": "ko32", "116ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2" };
+  const KOK = { turnierbaum: "ko", "116finale": "ko32", "116ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2", spielumplatz3: "ko3", platz3ergebnisse: "kr3" };
   if (KOK[n]) return KOK[n];
   if (n.includes("koergebnisse")) return "kor";
   if (n.includes("kophase")) return "ko";
@@ -120,7 +123,7 @@ function overwrites(prof, roles) {
   if (prof === "ko") return [hide, see(roles.koPhase, P.SEND), ...ROUND_ROLES.map((r) => see(roles.rounds?.[r], P.SEND)), lead].filter(Boolean);
   if (prof.startsWith("koround:") || prof.startsWith("koroundres:")) {
     const size = Number(prof.split(":")[1]), res = prof.startsWith("koroundres:");
-    const names = [KO_NAME[size], ...(size === 2 ? ["Spiel um Platz 3"] : [])];
+    const names = size === 3 ? ["Spiel um Platz 3"] : [KO_NAME[size]];
     return [hide, ...names.map((r) => (res ? see(roles.rounds?.[r], P.SEND, P.FILES) : see(roles.rounds?.[r], P.SEND))), lead].filter(Boolean);
   }
   if (prof === "kores") return [hide, see(roles.koPhase, P.SEND, P.FILES), ...ROUND_ROLES.map((r) => see(roles.rounds?.[r], P.SEND, P.FILES)), lead].filter(Boolean);
