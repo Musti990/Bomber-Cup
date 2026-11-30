@@ -1,5 +1,5 @@
 // Abläufe mit Discord-Auswirkungen: Posts, Rollen, Phasenwechsel.
-import { coList, coIds, isCo, setCos } from "./co.mjs";
+import { coList, coIds, isCo, setCos, leadIds, isLead } from "./co.mjs";
 import { get, set, del, mutate, keys, getConfig, getClubs, tKey } from "./store.mjs";
 import { sendMessage, editMessage, upsertMessage, sendWithFile, deleteMessage } from "./discord.mjs";
 import { enqueue } from "./roles.mjs";
@@ -19,7 +19,15 @@ export function clubOfUser(clubs, uid) {
   }
   return null;
 }
-export const membersOf = (clubs, name) => [clubs[name]?.manager, ...coIds(clubs[name])].filter(Boolean);
+// Turnier-Mitglieder eines Teams (Rollen, Pings, Sperren): VM, Co-VM und Gruppenleiter
+export const membersOf = (clubs, name) => [clubs[name]?.manager, ...coIds(clubs[name]), ...leadIds(clubs[name])].filter(Boolean);
+/** Wie clubOfUser, aber auch Gruppenleiter (für Check-in und Ergebnisse) */
+export function clubOfMember(clubs, uid) {
+  const m = clubOfUser(clubs, uid);
+  if (m) return m;
+  for (const [name, c] of Object.entries(clubs)) if (isLead(c, uid)) return { club: name, role: "lead", data: c };
+  return null;
+}
 
 async function panels() { return (await get("panels")) || { over: [] }; }
 async function savePanel(key, val) { await mutate("panels", (p) => { p[key] = val; }, { initial: { over: [] } }); }

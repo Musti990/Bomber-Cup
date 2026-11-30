@@ -50,7 +50,7 @@ const P = [
   ["Regeln akzeptieren", "Accept rules", "Kuralları kabul et"],
 
   // ---------- Meine Mannschaft ----------
-  ["Hier verwaltest du deine Mannschaft: Co-VM, EA-Club, verlassen oder löschen.", "Manage your team here: co-managers, EA club, leave or delete.", "Takımını burada yönetirsin: yardımcı menajerler, EA kulübü, ayrılma veya silme."],
+  ["Hier verwaltest du deine Mannschaft: Co-VM, Gruppenleiter, EA-Club, verlassen oder löschen.", "Manage your team here: co-manager, group leaders, EA club, leave or delete.", "Takımını burada yönetirsin: yardımcı menajer, grup liderleri, EA kulübü, ayrılma veya silme."],
   ["Das Fenster kann nur der jeweilige Manager sehen.", "Only the respective manager can see this window.", "Bu pencereyi sadece ilgili menajer görebilir."],
   ["🛡️ Meine Mannschaft", "🛡️ My team", "🛡️ Takımım"],
   ["Meine Mannschaft öffnen", "Open my team", "Takımımı aç"],
@@ -61,7 +61,13 @@ const P = [
   [/⚠️ von EA nicht bestätigt/g, "⚠️ not confirmed by EA", "⚠️ EA tarafından onaylanmadı"],
   [/✅ verknüpft/g, "✅ linked", "✅ bağlı"],
   [/Noch kein Stream-Link/g, "No stream link yet", "Henüz yayın linki yok"],
-  [/^Co-VMs \((\d+)\/(\d+)\)$/, "Co-managers ($1/$2)", "Yardımcı menajerler ($1/$2)"],
+  [/^Co-VMs? \((\d+)\/(\d+)\)$/, "Co-manager ($1/$2)", "Yardımcı menajer ($1/$2)"],
+  [/^Gruppenleiter \((\d+)\/(\d+)\)$/, "Group leaders ($1/$2)", "Grup liderleri ($1/$2)"],
+  ["Gruppenleiter hinzufügen", "Add group leader", "Grup lideri ekle"],
+  ["Gruppenleiter entfernen", "Remove group leader", "Grup liderini çıkar"],
+  ["Als Gruppenleiter austreten", "Leave as group leader", "Grup liderliğinden ayrıl"],
+  [" · Du bist **Gruppenleiter** (einchecken + Ergebnisse)", " · You are a **group leader** (check-in + results)", " · **Grup liderisin** (check-in + sonuçlar)"],
+  ["Ihr habt schon einen Co-VM – mehr geht nicht.", "You already have a co-manager – no more possible.", "Zaten bir yardımcı menajeriniz var – daha fazlası olmaz."],
   ["✅ Siege", "✅ Wins", "✅ Galibiyet"],
   ["🤝 Unentschieden", "🤝 Draws", "🤝 Beraberlik"],
   ["❌ Niederlagen", "❌ Losses", "❌ Mağlubiyet"],

@@ -52,6 +52,8 @@ const PLAN = [
     { key: "g" + g, name: "⚽・" + fancy("Gruppe-" + g), cat: "groups", prof: "group:" + g },
     { key: "r" + g, name: "📥・" + fancy(g + "-Ergebnisse"), cat: "groups", prof: "groupres:" + g },
   ]),
+  { key: "vmchat", name: "💬・" + fancy("VM-Chat"), cat: "vm", prof: "vmchat" },
+  { key: "vminfo", name: "📢・" + fancy("VM-Infos"), cat: "vm", prof: "vminfo" },
   { key: "support", name: "🎫・" + fancy("Support"), cat: "support", prof: "members" },
   { key: "bewerbung", name: "💼・" + fancy("Staff-Bewerbung"), cat: "support", prof: "members" },
   { key: "adminpanel", name: "🛠️・" + fancy("Admin-Panel"), cat: "staff", prof: "admins" },
@@ -71,7 +73,7 @@ const PLAN = [
   { key: "ko3", name: "🥉・" + fancy("Spiel-um-Platz-3"), cat: "ko", prof: "koround:3" },
   { key: "kr3", name: "📥・" + fancy("Platz-3-Ergebnisse"), cat: "ko", prof: "koroundres:3" },
 ];
-const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
+const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), vm: "👔 " + fancy("VM-Bereich"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
 
 const CATS = Object.fromEntries(Object.entries(CATS0).map(([k, v]) => [k, catName(v)]));
 for (const p of PLAN) p.name = chan(p.name);
@@ -94,7 +96,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
+  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
@@ -114,8 +116,11 @@ function overwrites(prof, roles) {
   if (prof === "entry") return [ro];
   if (prof === "public") prof = "members"; // Team-Statistiken usw. erst mit Rolle
   // Alles andere: erst mit Rolle Spieler oder Manager (Staff sieht immer mit)
-  if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.moderator), seeRO(roles.support), lead].filter(Boolean);
-  if (prof === "managers") return [hide, seeRO(roles.manager), lead].filter(Boolean);
+  if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), seeRO(roles.moderator), seeRO(roles.support), lead].filter(Boolean);
+  if (prof === "managers") return [hide, seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
+  // VM-Abteilung: VM + Co-VM (Rolle Manager)
+  if (prof === "vmchat") return [hide, see(roles.manager, P.SEND, P.FILES), lead].filter(Boolean);
+  if (prof === "vminfo") return [hide, seeRO(roles.manager), lead].filter(Boolean);
   if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
   if (prof === "admins") return [hide]; // nur Server-Admins (sehen ohnehin alles) und der Bot
   if (prof.startsWith("group:")) return [hide, see(roles.groups?.[prof.slice(6)], P.SEND), lead].filter(Boolean);
@@ -156,6 +161,7 @@ export async function setupRoles() {
   const existing = (await getRoles()) || [];
   const find = async (n0, color) => { const n = roleName(n0); const r = existing.find((x) => x.name.toLowerCase() === n.toLowerCase()); if (r) return r.id; const c = await createRole(n, color); return c?.id ?? null; };
   const roles = { turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
+  roles.gruppenleiter = await find("Gruppenleiter", 0x8e44ad);
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
   const rc = { "1/16-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
   // Alte Rundennamen (z. B. „1 Achtelfinale“) in die neuen umbenennen statt doppelt anzulegen – nur eigene Rollen

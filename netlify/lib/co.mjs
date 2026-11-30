@@ -1,6 +1,7 @@
 // Co-VMs eines Vereins. Neu: Liste `cos` = [{ id, base, orig }].
 // Alte Daten (Felder co / coBase / coOrigNick) werden automatisch mitgelesen und beim nächsten Speichern umgestellt.
-export const MAX_CO = 6; // bis zu 6 Co-VMs pro Mannschaft
+export const MAX_CO = 1;    // Mannschaftskartei: 1 VM + 1 Co-VM + 2 Gruppenleiter
+export const MAX_LEADS = 2; // Gruppenleiter: dürfen nur einchecken und Ergebnisse eintragen / von EA holen
 
 export function coList(c) {
   if (!c) return [];
@@ -26,3 +27,10 @@ export function removeCo(c, uid) {
   setCos(c, list.filter((x) => x.id !== uid));
   return found;
 }
+
+// ---------- Gruppenleiter: Liste `leads` = [{ id, since }] ----------
+export const leadList = (c) => (Array.isArray(c?.leads) ? c.leads.filter((x) => x && x.id) : []);
+export const leadIds = (c) => leadList(c).map((x) => x.id);
+export const isLead = (c, uid) => !!uid && leadIds(c).includes(uid);
+export function addLead(c, entry) { c.leads = [...leadList(c).filter((x) => x.id !== entry.id), entry]; }
+export function removeLead(c, uid) { const l = leadList(c), f = l.find((x) => x.id === uid) || null; c.leads = l.filter((x) => x.id !== uid); return f; }

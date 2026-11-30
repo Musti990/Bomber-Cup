@@ -1,5 +1,5 @@
 import nacl from "tweetnacl";
-import { coList, coIds, addCo, removeCo, MAX_CO } from "../lib/co.mjs";
+import { coList, coIds, addCo, removeCo, MAX_CO, leadIds, addLead, removeLead, MAX_LEADS } from "../lib/co.mjs";
 import { get, set, del, mutate, getConfig, getClubs, tKey } from "../lib/store.mjs";
 import { editOriginal, discord, sendMessage } from "../lib/discord.mjs";
 import { enqueue, processQueue } from "../lib/roles.mjs";
@@ -794,7 +794,7 @@ async function admin(i, context, cfg) {
 // ---------- Ergebnis melden ----------
 async function resultOpen(i) {
   const t = await resolveTournament(i);
-  const mine = F.clubOfUser(await getClubs(), uidOf(i));
+  const mine = F.clubOfMember(await getClubs(), uidOf(i));
   if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
   const open = T.openMatchesOf(t, mine.club);
   if (!open.length) return eph("Deine Mannschaft hat gerade kein offenes Spiel.");
@@ -947,11 +947,20 @@ async function component(i, context) {
   // --- Meine Mannschaft ---
   if (id.startsWith("team_")) {
     const clubs = await getClubs();
-    const mine = F.clubOfUser(clubs, uid);
+    const mine = F.clubOfMember(clubs, uid);
     if (!mine) return reply(i, { content: hasRole(i, cfg.roles.manager) ? "Du hast noch keine Mannschaft – registriere dich in Team-registrieren." : "Das können nur Mitglieder mit der Rolle **Manager**.", embeds: [], components: [] });
     const teamStats = ((await get("stats")) || {}).clubs || {};
     const detail = (c, note) => ({ ...V.teamDetail(c.club, c.data, c.role, daysBetween(SH.lastActiveKey(c.data, todayKey), todayKey()), teamStats[c.club]), content: note || "" });
     if (id === "team_open") return reply(i, detail(mine));
+    if (mine.role === "lead") {
+      if (id === "team_gl_quit") {
+        await mutate("clubs", (cl) => { if (cl[mine.club]) removeLead(cl[mine.club], uid); }, { initial: {} });
+        if (cfg.roles.gruppenleiter) await enqueue([{ u: uid, rem: [cfg.roles.gruppenleiter], why: "Als Gruppenleiter ausgetreten" }]);
+        later(context, () => F.refreshOverview());
+        return reply(i, { content: `Du bist als Gruppenleiter von ${flagOf(mine.club)} **${V.esc(mine.club)}** ausgetreten.`, embeds: [], components: [] });
+      }
+      return reply(i, { content: "Als **Gruppenleiter** darfst du einchecken und Ergebnisse eintragen – alles andere macht der VM.", embeds: [], components: [] });
+    }
     if (id === "team_ea") return V.eaIdModal("team_ea_m", "EA-Club ändern", mine.data.eaName || mine.data.ea || "");
     if (id === "team_stream") return V.streamModal(mine.data.stream || "");
     if (mine.role === "co") {
@@ -964,8 +973,39 @@ async function component(i, context) {
       }
       return reply(i, { content: "Das kann nur der Manager der Mannschaft.", embeds: [], components: [] });
     }
+    // --- Gruppenleiter (nur der VM) ---
+    if (id === "team_gl_add") {
+      if (mine.role !== "manager") return reply(i, { content: "Gruppenleiter kann nur der VM eintragen.", embeds: [], components: [] });
+      if (leadIds(mine.data).length >= MAX_LEADS) return reply(i, detail(mine, `Ihr habt schon ${MAX_LEADS} Gruppenleiter – mehr gehen nicht.`));
+      return reply(i, V.leadSelect());
+    }
+    if (id === "team_gl_pick") {
+      if (mine.role !== "manager") return reply(i, { content: "Gruppenleiter kann nur der VM eintragen.", embeds: [], components: [] });
+      const target = i.data.values?.[0], user = i.data.resolved?.users?.[target];
+      if (!target || target === uid) return reply(i, { ...V.leadSelect(), content: "Du kannst dich nicht selbst als Gruppenleiter eintragen." });
+      if (user?.bot) return reply(i, { ...V.leadSelect(), content: "Bots können keine Gruppenleiter sein." });
+      if (F.clubOfMember(clubs, target)) return reply(i, { ...V.leadSelect(), content: "Dieses Mitglied gehört schon zu einer Mannschaft." });
+      const tb = await B.findBan([target]);
+      if (tb) return reply(i, { ...V.leadSelect(), content: `<@${target}> ${banText(tb)} und kann gerade kein Gruppenleiter werden.` });
+      const { value, result: added } = await mutate("clubs", (cl) => { const c = cl[mine.club]; if (c?.manager !== uid || leadIds(c).length >= MAX_LEADS) return false; addLead(c, { id: target, since: Date.now() }); return true; }, { initial: {} });
+      if (!added) return reply(i, detail({ ...mine, data: value[mine.club] || mine.data }, `Ihr habt schon ${MAX_LEADS} Gruppenleiter – mehr gehen nicht.`));
+      if (cfg.roles.gruppenleiter) await enqueue([{ u: target, add: [cfg.roles.gruppenleiter], why: `Gruppenleiter von ${mine.club}` }]);
+      later(context, () => F.refreshOverview());
+      return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${target}> ist jetzt Gruppenleiter – darf einchecken und Ergebnisse eintragen.`));
+    }
+    if (id === "team_gl_rem" || id === "team_gl_rem_pick") {
+      if (mine.role !== "manager") return reply(i, { content: "Gruppenleiter kann nur der VM entfernen.", embeds: [], components: [] });
+      const ids = leadIds(mine.data);
+      if (!ids.length) return reply(i, detail(mine));
+      if (id === "team_gl_rem" && ids.length > 1) return reply(i, V.leadRemoveSelect(ids));
+      const who = id === "team_gl_rem_pick" ? i.data.values?.[0] : ids[0];
+      const { value } = await mutate("clubs", (cl) => { if (cl[mine.club]) removeLead(cl[mine.club], who); }, { initial: {} });
+      if (cfg.roles.gruppenleiter) await enqueue([{ u: who, rem: [cfg.roles.gruppenleiter], why: "Als Gruppenleiter entfernt" }]);
+      later(context, () => F.refreshOverview());
+      return reply(i, detail({ ...mine, data: value[mine.club] }, `<@${who}> ist kein Gruppenleiter mehr.`));
+    }
     if (id === "team_co_add") {
-      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, `Ihr habt schon ${MAX_CO} Co-VMs – mehr gehen nicht.`));
+      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, "Ihr habt schon einen Co-VM – mehr geht nicht."));
       return reply(i, V.coSelect());
     }
     if (id === "team_co_pick") {
@@ -973,8 +1013,8 @@ async function component(i, context) {
       const user = i.data.resolved?.users?.[target];
       if (!target || target === uid) return reply(i, { ...V.coSelect(), content: "Du kannst dich nicht selbst als Co-VM eintragen." });
       if (user?.bot) return reply(i, { ...V.coSelect(), content: "Bots können keine Co-VMs sein." });
-      if (F.clubOfUser(clubs, target)) return reply(i, { ...V.coSelect(), content: "Dieses Mitglied gehört schon zu einer Mannschaft." });
-      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, `Ihr habt schon ${MAX_CO} Co-VMs – mehr gehen nicht.`));
+      if (F.clubOfMember(clubs, target)) return reply(i, { ...V.coSelect(), content: "Dieses Mitglied gehört schon zu einer Mannschaft." });
+      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, "Ihr habt schon einen Co-VM – mehr geht nicht."));
       const tb = await B.findBan([target]);
       if (tb) return reply(i, { ...V.coSelect(), content: `<@${target}> ${banText(tb)} und kann gerade kein Co-VM werden.` });
       const tm = i.data.resolved?.members?.[target];
@@ -985,7 +1025,7 @@ async function component(i, context) {
         addCo(c, { id: target, base: coBase, orig: tm?.nick ?? null });
         return true;
       }, { initial: {} });
-      if (!added) return reply(i, detail({ ...mine, data: value[mine.club] || mine.data }, `Ihr habt schon ${MAX_CO} Co-VMs – mehr gehen nicht.`));
+      if (!added) return reply(i, detail({ ...mine, data: value[mine.club] || mine.data }, "Ihr habt schon einen Co-VM – mehr geht nicht."));
       await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]);
       later(context, async () => { await setNick(target, nickFor(coBase, "co", mine.club, value[mine.club]?.badge)); await F.refreshOverview(); });
       return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${target}> ist jetzt Co-VM – Rolle Manager vergeben, Rolle Spieler entfernt.`));
@@ -1015,7 +1055,8 @@ async function component(i, context) {
 
   // --- Anmeldeliste ---
   if (id === "cup_join" || id === "cup_leave" || id === "cup_waitci") {
-    const mine = F.clubOfUser(await getClubs(), uid);
+    const mine = id === "cup_waitci" ? F.clubOfMember(await getClubs(), uid) : F.clubOfUser(await getClubs(), uid);
+    if (!mine && id !== "cup_waitci" && F.clubOfMember(await getClubs(), uid)) return eph("An- und abmelden können nur **VM** und **Co-VM** – Gruppenleiter dürfen einchecken und Ergebnisse eintragen.");
     if (!mine) return eph(hasRole(i, cfg.roles.manager) ? "Du brauchst zuerst eine Mannschaft – registriere dich in Team-registrieren." : "Anmelden können nur Manager mit einer Mannschaft.");
     if (id !== "cup_leave") {
       const b = await B.findBan(F.membersOf(await getClubs(), mine.club));
@@ -1039,7 +1080,7 @@ async function component(i, context) {
 
   // --- Check-in in der Gruppe ---
   if (id === "grp_ci") {
-    const mine = F.clubOfUser(await getClubs(), uid);
+    const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     const t0 = await resolveTournament(i);
     const { value: t } = await mutate(tKey(t0.channelId), (t) => T.checkIn(t, mine.club));
@@ -1079,7 +1120,7 @@ async function component(i, context) {
   // --- Ergebnis ---
   if (id === "res_open") return resultOpen(i);
   if (id === "ea_find") {
-    const mine = F.clubOfUser(await getClubs(), uid);
+    const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     const t = await resolveTournament(i);
     const open = T.openMatchesOf(t, mine.club).filter((m) => !m.ff);
@@ -1093,7 +1134,7 @@ async function component(i, context) {
     });
   }
   if (id.startsWith("res_ok:")) {
-    const mine = F.clubOfUser(await getClubs(), uid);
+    const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     const matchId = Number(id.split(":")[1]);
     return background(i, context, async () => {
@@ -1240,7 +1281,7 @@ async function modal(i, context) {
     if (h === null || a === null) return eph("Bitte bei beiden Mannschaften die Tore als Zahl eintragen.");
     const pen = v.pen?.trim() ? T.parseScore(v.pen) : null;
     if (v.pen?.trim() && !pen) return eph("Elfmeter bitte so angeben: `4:3`");
-    const mine = F.clubOfUser(await getClubs(), uid);
+    const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     return background(i, context, async () => {
       const t0 = await resolveTournament(i);

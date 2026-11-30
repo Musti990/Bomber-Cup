@@ -1,5 +1,5 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
-import { coIds, isCo, MAX_CO } from "./co.mjs";
+import { coIds, isCo, MAX_CO, leadIds, MAX_LEADS } from "./co.mjs";
 import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, TOLERANZ_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
 import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed, roundStart } from "./tournament.mjs";
 
@@ -144,7 +144,7 @@ export function streamModal(value = "") {
 
 export function teamPanel() {
   return {
-    embeds: [{ color: COLOR, title: "🛡️ Meine Mannschaft", description: "Hier verwaltest du deine Mannschaft: Co-VM, EA-Club, verlassen oder löschen.\nDas Fenster kann nur der jeweilige Manager sehen.", footer: FOOTER }],
+    embeds: [{ color: COLOR, title: "🛡️ Meine Mannschaft", description: "Hier verwaltest du deine Mannschaft: Co-VM, Gruppenleiter, EA-Club, verlassen oder löschen.\nDas Fenster kann nur der jeweilige Manager sehen.", footer: FOOTER }],
     components: [row(btn("Meine Mannschaft öffnen", "team_open", 1, { emoji: { name: "🛡️" } })), langButtons("team")],
   };
 }
@@ -160,11 +160,12 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
     embeds: [{
       color: COLOR,
       title: `${flagOf(c)} ${c.toUpperCase()}`,
-      description: `Eigene Mannschaft${role === "co" ? " · Du bist **Co-VM**" : ""}${data.logoV ? "" : "\n-# Noch kein Logo – hochladen mit `/cup-logo bild:`"}`,
+      description: `Eigene Mannschaft${role === "co" ? " · Du bist **Co-VM**" : role === "lead" ? " · Du bist **Gruppenleiter** (einchecken + Ergebnisse)" : ""}${data.logoV ? "" : "\n-# Noch kein Logo – hochladen mit `/cup-logo bild:`"}`,
       ...(data.logoV ? { thumbnail: { url: logoUrl(c, data.logoV) } } : {}),
       fields: [
-        { name: "Manager", value: `<@${data.manager}>`, inline: true },
-        { name: `Co-VMs (${coIds(data).length}/${MAX_CO})`, value: coIds(data).length ? coIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
+        { name: "VM", value: `<@${data.manager}>`, inline: true },
+        { name: `Co-VM (${coIds(data).length}/${MAX_CO})`, value: coIds(data).length ? coIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
+        { name: `Gruppenleiter (${leadIds(data).length}/${MAX_LEADS})`, value: leadIds(data).length ? leadIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
         { name: "EA-Club", value: data.eaId ? `${esc(data.eaName || data.ea || "–")}\n-# ID ${data.eaId}${data.eaVerified === false ? " · ⚠️ von EA nicht bestätigt" : " · ✅ verknüpft"}` : "–\n-# ⚠️ kein EA-Club verknüpft", inline: true },
         { name: "Cups", value: String(data.cups ?? 0), inline: true },
         { name: "Titel", value: String(data.titles ?? 0), inline: true },
@@ -178,18 +179,32 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
     components: role === "manager"
       ? [
           row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= MAX_CO }), btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
+          row(btn("Gruppenleiter hinzufügen", "team_gl_add", 1, { disabled: leadIds(data).length >= MAX_LEADS }), btn("Gruppenleiter entfernen", "team_gl_rem", 2, { disabled: !leadIds(data).length })),
           row(btn("Co-VM entfernen", "team_co_rem", 2, { disabled: !coIds(data).length }), btn("Mannschaft verlassen", "team_leave", 4), btn("Mannschaft löschen", "team_del", 4)),
         ]
-      : [row(btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } }), btn("Als Co-VM austreten", "team_co_quit", 4))],
+      : role === "lead"
+        ? [row(btn("Als Gruppenleiter austreten", "team_gl_quit", 4))]
+        : [row(btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } }), btn("Als Co-VM austreten", "team_co_quit", 4))],
   };
 }
 
 export function coSelect() {
   return {
-    content: `**Wähle einen Co-VM** (bis zu ${MAX_CO} pro Mannschaft). Er kann die Mannschaft anmelden, einchecken und Ergebnisse melden. Er bekommt die Rolle Manager, die Rolle Spieler wird entfernt.`,
+    content: `**Wähle einen Co-VM** (${MAX_CO} pro Mannschaft). Er kann die Mannschaft anmelden, einchecken und Ergebnisse melden. Er bekommt die Rolle Manager, die Rolle Spieler wird entfernt.`,
     embeds: [],
     components: [row({ type: 5, custom_id: "team_co_pick", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 }), row(btn("Zurück", "team_open"))],
   };
+}
+
+export function leadSelect() {
+  return {
+    content: `**Wähle einen Gruppenleiter** (bis zu ${MAX_LEADS} pro Mannschaft). Er darf **einchecken** und **Ergebnisse eintragen / von EA holen** – nicht an- oder abmelden und nichts am Team ändern. Er bekommt die Rolle Gruppenleiter.`,
+    embeds: [],
+    components: [row({ type: 5, custom_id: "team_gl_pick", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 }), row(btn("Zurück", "team_open"))],
+  };
+}
+export function leadRemoveSelect(ids) {
+  return { content: "**Welchen Gruppenleiter willst du entfernen?**", embeds: [], components: [row({ type: 3, custom_id: "team_gl_rem_pick", placeholder: "Gruppenleiter wählen", options: ids.map((u, k) => ({ label: `Gruppenleiter ${k + 1}`, description: u, value: u })) }), row(btn("Zurück", "team_open"))] };
 }
 
 export function coRemoveSelect(cos) {
@@ -211,7 +226,7 @@ export function confirmView(text, okId, okLabel) {
 export function overviewMessages(clubs) {
   const names = Object.keys(clubs).sort((x, y) => x.localeCompare(y, "de"));
   const head = { color: COLOR, title: "⭐ MANNSCHAFTSÜBERSICHT", description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} registriert`, footer: { text: "Aktualisiert sich automatisch" } };
-  const lines = names.map((c) => `🛡️ **${esc(c)}** · <@${clubs[c].manager}>${coIds(clubs[c]).map((u) => ` + <@${u}>`).join("")}${streamTag(clubs[c])}`);
+  const lines = names.map((c) => `🛡️ **${esc(c)}** · <@${clubs[c].manager}>${coIds(clubs[c]).map((u) => ` + <@${u}>`).join("")}${leadIds(clubs[c]).length ? ` · GL: ${leadIds(clubs[c]).map((u) => `<@${u}>`).join(", ")}` : ""}${streamTag(clubs[c])}`);
   const chunks = [];
   for (let k = 0; k < lines.length; k += 25) chunks.push(lines.slice(k, k + 25));
   const embeds = chunks.map((c, k) => ({ color: COLOR, title: chunks.length > 1 ? `Teil ${k + 1}` : undefined, description: c.join("\n") }));
