@@ -23,10 +23,10 @@ export async function addCupPlayers(players, cupId) {
     if (cupId) S.cups.push(cupId);
     for (const p of list) {
       const k = key(p.name);
-      const x = S.players[k] ||= { name: p.name, club: p.club, goals: 0, assists: 0, cs: 0, saves: 0, games: 0, gkGames: 0, cups: 0, mfPasses: 0, mfAtt: 0 };
+      const x = S.players[k] ||= { name: p.name, club: p.club, goals: 0, assists: 0, cs: 0, saves: 0, games: 0, gkGames: 0, cups: 0, mfPasses: 0, mfAtt: 0, mfGames: 0 };
       const main = Object.entries(p.pos || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
       const isGk = main === "goalkeeper";
-      if (main === "midfielder" && p.passAtt > 0) { x.mfPasses = (x.mfPasses || 0) + (p.passes || 0); x.mfAtt = (x.mfAtt || 0) + p.passAtt; }
+      if (main === "midfielder" && p.passAtt > 0) { x.mfPasses = (x.mfPasses || 0) + (p.passes || 0); x.mfAtt = (x.mfAtt || 0) + p.passAtt; x.mfGames = (x.mfGames || 0) + (p.games || 0); }
       x.name = p.name; x.club = p.club;
       x.goals += p.goals || 0; x.assists += p.assists || 0; x.games += p.games || 0; x.cups += 1;
       if (isGk) { x.cs += p.cs || 0; x.saves = (x.saves || 0) + (p.saves || 0); x.gkGames += p.games || 0; }
@@ -59,10 +59,10 @@ export async function refreshPlayerBoards() {
   if (!b.total) return false;
   const { leaderboardImage } = await import("./alltimegfx.mjs");
   const pages = [
-    await leaderboardImage({ title: "TOP-TORSCHÜTZEN", sub: "All-Time · Tore", rows: b.scorers, field: "goals", unit: "TORE" }),
-    await leaderboardImage({ title: "TOP-VORLAGEN", sub: "All-Time · Assists", rows: b.assists, field: "assists", unit: "ASSISTS" }),
-    await leaderboardImage({ title: "TOP-TORHÜTER", sub: "All-Time · Zu-null-Spiele & Paraden", rows: b.keepers, field: "cs", unit: "ZU NULL · PARADEN", extra: { field: "saves", label: "PARADEN", mainLabel: "ZU NULL" } }),
-    await leaderboardImage({ title: "TOP-MITTELFELD", sub: "All-Time · Passquote", rows: b.mids, field: "quoteTxt", unit: `PASSQUOTE · AB ${MIN_MF_PASSES} PÄSSEN`, extra: { field: "mfAtt", label: "PÄSSE", mainLabel: "QUOTE" } }),
+    await leaderboardImage({ title: "TOP-TORSCHÜTZEN", sub: "All-Time · Tore", rows: b.scorers, field: "goals", unit: "TORE", mainLabel: "TORE" }),
+    await leaderboardImage({ title: "TOP-VORLAGEN", sub: "All-Time · Assists", rows: b.assists, field: "assists", unit: "ASSISTS", mainLabel: "ASSISTS" }),
+    await leaderboardImage({ title: "TOP-TORHÜTER", sub: "All-Time · Zu-null-Spiele & Paraden", rows: b.keepers, field: "cs", unit: "ZU NULL · PARADEN", extra: { field: "saves", label: "PARADEN", mainLabel: "ZU NULL" }, gamesField: "gkGames" }),
+    await leaderboardImage({ title: "TOP-MITTELFELD", sub: "All-Time · Passquote", rows: b.mids, field: "quoteTxt", unit: `PASSQUOTE · AB ${MIN_MF_PASSES} PÄSSEN`, extra: { field: "mfAtt", label: "PÄSSE", mainLabel: "QUOTE" }, gamesField: "mfGames" }),
   ];
   const form = new FormData();
   form.append("payload_json", JSON.stringify({
