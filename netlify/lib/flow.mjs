@@ -406,7 +406,7 @@ async function postGroupFreigabe(t, g, round, cfg) {
   const playing = new Set(t.matches.filter((m) => m.group === g.name && m.round === round).flatMap((m) => [m.home, m.away]));
   const bye = g.teams.filter((c) => !playing.has(c) && !isFreilos(c));
   const rch = cfg.channels["r" + g.name];
-  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}🟢 **Gruppe ${g.name} · Spieltag ${round}** – ihr dürft spielen!${rch ? ` Nach dem Spiel in <#${rch}> auf **🔎 Ergebnis von EA holen** drücken.` : ""}\n${V.freigabeWindow(T.fixedSchedule(t) ? T.roundStart(t, round) : Date.now())}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}`, allowed_mentions: { roles: role ? [role] : [] } });
+  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}💥 **Anpfiff frei · Gruppe ${g.name} · Spieltag ${round}**${rch ? ` Nach dem Spiel in <#${rch}> auf **🔎 Ergebnis von EA holen** drücken.` : ""}\n${V.freigabeWindow(T.fixedSchedule(t) ? T.roundStart(t, round) : Date.now())}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}`, allowed_mentions: { roles: role ? [role] : [] } });
 }
 
 /** KO-Kanal leeren (Turnierbaum und ggf. Ergebnis-Panel bleiben) und die neue Runde posten */
@@ -681,7 +681,7 @@ async function startKOSideEffects(t, cfg) {
   for (const c of t.qualified) { const r = T.koRoleOf(t, c); for (const u of t.members[c] || []) ops.push({ u, add: [cfg.roles.rounds?.[r], cfg.roles.koPhase], why: `K.-o.-Phase: ${r}` }); }
   await enqueue(ops);
   for (const g of t.groups) await refreshGroupPlan(t, g.name);
-  await sendMessage(t.channelId, { content: `⭐ **Die Gruppenphase ist beendet!** ${t.koSize} Mannschaften stehen im ${T.koRoundName(t, 1)}.` });
+  await sendMessage(t.channelId, { content: `💣 **Gruppenphase vorbei!** ${t.koSize} Teams kämpfen jetzt im ${T.koRoundName(t, 1)} weiter.` });
   await postKoFreigabe(t, cfg);
   await refreshBracket(t);
   await refreshKOResultPanel(await get(tKey(t.channelId)), true);

@@ -127,10 +127,10 @@ export function eaModal(customId, title, value = "") {
 }
 
 export function newManagerPost(c, userId) {
-  return { embeds: [{ color: COLOR, description: `${flagOf(c)} **Neue Mannschaft!**\n<@${userId}> hat **${esc(c)}** gegründet.` }] };
+  return { embeds: [{ color: COLOR, description: `💥 **Frischer Zündstoff!** <@${userId}> bringt ${flagOf(c)} **${esc(c)}** an den Start.` }] };
 }
 export function freeAgainPost(c, reason) {
-  return { embeds: [{ color: COLOR, description: `${flagOf(c)} **Mannschaft aufgelöst**\n**${esc(c)}** ist nicht mehr dabei.${reason ? `\n-# ${reason}` : ""}` }] };
+  return { embeds: [{ color: COLOR, description: `🧯 ${flagOf(c)} **${esc(c)}** ist nicht mehr am Start.${reason ? `\n-# ${reason}` : ""}` }] };
 }
 
 // ---------- Meine Mannschaft ----------
@@ -144,8 +144,8 @@ export function streamModal(value = "") {
 
 export function teamPanel() {
   return {
-    embeds: [{ color: COLOR, title: "🛡️ Meine Mannschaft", description: "Hier verwaltest du deine Mannschaft: Co-VM, Gruppenleiter, EA-Club, verlassen oder löschen.\nDas Fenster kann nur der jeweilige Manager sehen.", footer: FOOTER }],
-    components: [row(btn("Meine Mannschaft öffnen", "team_open", 1, { emoji: { name: "🛡️" } })), langButtons("team")],
+    embeds: [{ color: COLOR, title: "💣 TEAMZENTRALE", description: "Dein Kommandostand als VM:\n👥 Co-VM und Gruppenleiter aufstellen\n🔗 EA-Club verknüpfen · 📺 Stream-Link setzen\n🚪 Team abgeben oder auflösen\n\n🔒 Dein Fenster siehst nur du.", footer: FOOTER }],
+    components: [row(btn("Teamzentrale öffnen", "team_open", 1, { emoji: { name: "🧨" } })), langButtons("team")],
   };
 }
 
@@ -348,8 +348,8 @@ export function drawPost(t) {
   const d = ruleOf(t);
   const rule = koRuleText(d);
   return {
-    content: `🔒 **Anmeldung geschlossen – ${t.fmt}er-Format.** Check-in läuft jetzt bis ${hhmm(t.times.checkinEnd)} in eurem Gruppenkanal.${t.wait.length ? ` ${t.wait.length} ${t.wait.length === 1 ? "Mannschaft steht" : "Mannschaften stehen"} auf der Warteliste und checkt oben im Anmelde-Post ein.` : ""}`,
-    embeds: [{ color: COLOR, title: `⭐ Auslosung · ${t.fmt}er-Format`, fields: t.groups.map((g) => ({ name: `Gruppe ${g.name}`, value: g.teams.map((c) => `${flagOf(c)} ${esc(c)}`).join("\n"), inline: true })), description: `**Weiter ins ${KO_NAME[d.ko]}:** ${rule}` }],
+    content: `🎲 **Die Lunte brennt – die Gruppen stehen!** Meldet euch bis ${hhmm(t.times.checkinEnd)} in eurem Gruppenkanal an.${t.wait.length ? `\n⏳ ${t.wait.length} ${t.wait.length === 1 ? "Team wartet" : "Teams warten"} auf einen freien Platz – Check-in oben im Anmelde-Post.` : ""}`,
+    embeds: [{ color: COLOR, title: `💣 GRUPPENAUSLOSUNG · ${t.fmt} TEAMS`, fields: t.groups.map((g) => ({ name: `💥 Gruppe ${g.name}`, value: g.teams.map((c) => `${flagOf(c)} ${esc(c)}`).join("\n"), inline: true })), description: `**Ab ins ${KO_NAME[d.ko]}:** ${rule}` }],
   };
 }
 
@@ -361,10 +361,10 @@ export function groupCheckin(t, g, roleId) {
     content: open && roleId ? `<@&${roleId}>` : "",
     allowed_mentions: { roles: open && roleId ? [roleId] : [] },
     embeds: [{
-      color: COLOR, title: `⭐ Gruppe ${g.name} · Check-in`,
-      description: (open ? `Bitte bis ${hhmm(t.times.checkinEnd)} einchecken. Wer nicht eincheckt, wird durch die Warteliste ersetzt.\n\n` : "") + lines.join("\n") + `\n\n-# Eingecheckt: ${g.teams.filter((c) => t.checked.includes(c)).length}/${g.teams.length}`,
+      color: COLOR, title: `🧨 Gruppe ${g.name} · Anwesenheit`,
+      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, wird durch die Warteliste ersetzt.\n\n` : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
     }],
-    components: open ? [row(btn("Einchecken", "grp_ci", 3, { emoji: { name: "✅" } }))] : [],
+    components: open ? [row(btn("Wir sind da", "grp_ci", 3, { emoji: { name: "✅" } }))] : [],
   };
 }
 
@@ -416,7 +416,7 @@ export function matchPicker(ms) {
 }
 
 export function resultConfirmed(m, byAdmin) {
-  return { embeds: [{ color: COLOR, description: `${byAdmin ? "✏️ **Ergebnis durch die Turnierleitung**" : "✅ **Ergebnis bestätigt**"}\n${matchLine(m, false)}` }] };
+  return { embeds: [{ color: COLOR, description: `${byAdmin ? "🛠️ **Von der Turnierleitung gesetzt**" : "💥 **Ergebnis steht**"}\n${matchLine(m, false)}` }] };
 }
 
 // ---------- Live-Spielplan ----------
@@ -484,7 +484,7 @@ export function koRoundPost(t, members, roleIds, resultChannel, only = null) {
     const m = cur[0]; if (!m) return { content: "Kein Spiel um Platz 3." };
     const users = [...(members[m.home] || []), ...(members[m.away] || [])], role = roleIds["Spiel um Platz 3"];
     return {
-      content: `${role ? `<@&${role}> ` : ""}🟢 **FREIGABE · Spiel um Platz 3** – ihr dürft jetzt spielen! Das Finale läuft gleichzeitig.\n${freigabeWindow()}`,
+      content: `${role ? `<@&${role}> ` : ""}💥 **ANPFIFF FREI · Spiel um Platz 3** – das Finale läuft gleichzeitig.\n${freigabeWindow()}`,
       allowed_mentions: { roles: role ? [role] : [], users },
       embeds: [{ color: COLOR, title: "🥉 Spiel um Platz 3", description: `${teamLine(m.home)} vs ${teamLine(m.away)}${bigIVNote(t, [m.home, m.away])}\n${ping(users)}` + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
       components: resultChannel ? [] : [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
@@ -497,7 +497,7 @@ export function koRoundPost(t, members, roleIds, resultChannel, only = null) {
   const desc = fin ? `**🏆 Finale**\n${pair(fin)}${p3 ? `\n\n**🥉 Spiel um Platz 3**\n${pair(p3)}` : ""}` : cur.map(pair).join("\n\n");
   const userIds = cur.flatMap((m) => [...(members[m.home] || []), ...(members[m.away] || [])]);
   return {
-    content: `${roles.filter(Boolean).map((r) => `<@&${r}>`).join(" ")} 🟢 **FREIGABE · ${fin ? (p3 ? "Finale & Spiel um Platz 3" : "Finale") : name}** – ihr dürft jetzt spielen!${fin && p3 ? " Beide Spiele laufen gleichzeitig." : ""}\n${freigabeWindow()}`,
+    content: `${roles.filter(Boolean).map((r) => `<@&${r}>`).join(" ")} 💥 **ANPFIFF FREI · ${fin ? (p3 ? "Finale & Spiel um Platz 3" : "Finale") : name}**${fin && p3 ? " – beide Spiele laufen gleichzeitig." : ""}\n${freigabeWindow()}`,
     allowed_mentions: { roles: roles.filter(Boolean), users: userIds },
     embeds: [{ color: COLOR, title: fin ? (p3 ? "🏆 Finale & Spiel um Platz 3" : "🏆 Finale") : `⚔️ ${name}`, description: desc + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
     components: resultChannel ? [] : [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
@@ -523,12 +523,12 @@ export function hofText(t, members, titleNo, finalLine) {
   const [a, b, c] = t.podium;
   const who = (club) => (members[club] || []).map((id) => `<@${id}>`).join(" ");
   const lines = [
-    `🥇 **${esc(a)}** ${flagOf(a)} – ${who(a)}\nCup-Sieger! Finale: ${finalLine}.`,
-    `🥈 **${esc(b)}** ${flagOf(b)} – ${who(b)}\nStarke Leistung bis ins Finale – Platz 2!`,
-    c ? `🥉 **${esc(c)}** ${flagOf(c)} – ${who(c)}\nSpiel um Platz 3 gewonnen – Bronze!` : null,
+    `👑 **${esc(a)}** ${flagOf(a)} – ${who(a)}\nChampion! Finale: ${finalLine}.`,
+    `🥈 **${esc(b)}** ${flagOf(b)} – ${who(b)}\nBis ins Finale gekämpft – Vize!`,
+    c ? `🥉 **${esc(c)}** ${flagOf(c)} – ${who(c)}\nBronze im Spiel um Platz 3!` : null,
   ].filter(Boolean);
   return {
-    content: `🏆 **Glückwunsch an die Sieger der ${esc(t.name)}!**\n\n${lines.join("\n\n")}\n\n-# ${t.playing.length - t.out.length} Mannschaften · ${t.fmt}er-Format · Titel Nr. ${titleNo} für ${esc(a)}`,
+    content: `💣💥 **${esc(t.name)} ist entschieden!**\n\n${lines.join("\n\n")}\n\n-# ${t.playing.length - t.out.length} Teams im Feld · Titel Nr. ${titleNo} für ${esc(a)}`,
     allowed_mentions: { users: t.podium.flatMap((x) => members[x] || []) },
   };
 }
@@ -543,12 +543,12 @@ export function banPanel(bans, clubs) {
   return {
     embeds: [{
       color: COLOR,
-      title: "🚫 BOMBER CUP | SPERRLISTE",
+      title: "⛔ GESPERRT · BOMBER CUP",
       description:
-        "Hier landen Mannschaften, die den Turnierabend kaputt machen, nicht auftauchen oder den Ablauf unnötig bremsen.\n\n" +
-        "**Gründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
+        "Wer den Cup-Abend sprengt – nicht erscheint, mitten im Turnier abhaut oder sich danebenbenimmt – landet hier.\n\n" +
+        "**Sperrgründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
         "\n\n" +
-        `**Aktuell gesperrt (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Aktuell ist niemand gesperrt._"),
+        `**Auf der Bank (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Niemand gesperrt – weiter so!_"),
       footer: { text: "Aktualisiert sich automatisch · Sperren: Turnierleitung & Mods" },
     }],
     components: [row(btn("Person sperren", "ban_start", 4, { emoji: { name: "🚫" } }), btn("Sperre aufheben", "ban_lift", 2, { disabled: !bans.length }))],
@@ -592,12 +592,11 @@ export function resultPanel(t, g) {
   return {
     embeds: [{
       color: COLOR,
-      title: `📋 Gruppe ${g.name} · Ergebnisse & Größenvideos`,
+      title: `🎯 Gruppe ${g.name} · Ergebnis-Zentrale`,
       description:
-        "Hier tragt ihr eure Ergebnisse ein und könnt vom Gegner ein **Größenvideo** anfordern.\n\n" +
-        "• **🔎 Gespielt – Ergebnis von EA holen:** nach dem Abpfiff drücken – der Bot sucht euer Spiel bei EA und trägt das Ergebnis ein.\n" +
-        "• **Ergebnis eintragen:** eine Mannschaft trägt ein, der Gegner hat **2 Minuten** zum Bestätigen – sonst gilt das Ergebnis. Bei unterschiedlichen Ergebnissen wird die Turnierleitung markiert.\n" +
-        `• **Größenvideo anfordern:** nur in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, maximal ${VIDEO_LIMIT}× pro Mannschaft und Turnier, 1× pro Spiel. Der Gegner hat bis nach Ende des Spiels Zeit, das Video hier im Kanal zu posten.\n\n` +
+        "**1️⃣ Abpfiff?** → **🔎 Ergebnis von EA holen** – der Bot sucht euer Spiel bei EA und trägt es ein.\n" +
+        "**2️⃣ Klappt nicht?** → **⚽ Ergebnis eintragen** – der Gegner hat 2 Minuten zum Bestätigen, danach zählt es. Bei Streit entscheidet die Turnierleitung.\n" +
+        `**📏 Größenvideo:** in den ersten ${VIDEO_WINDOW_MIN} Spielminuten · max. ${VIDEO_LIMIT}× pro Turnier · 1× pro Spiel – der Gegner postet es bis Spielende hier.\n\n` +
         (t.status === "checkin" ? "_Los geht’s nach dem Check-in._" : r ? `**Spieltag ${r}**\n${ms.length ? ms.map((m) => matchLine(m)).join("\n") : "_spielfrei_"}${(() => { const late = t.matches.filter((m) => m.group === g.name && m.round < r && m.status !== "fertig"); return late.length ? `\n\n**⏳ Noch offen – bitte nachtragen**\n${late.map((m) => matchLine(m)).join("\n")}` : ""; })()}` : "_Die Gruppenphase ist beendet._"),
       footer: { text: "Aktualisiert sich automatisch" },
     }],
@@ -625,12 +624,11 @@ export function koResultPanel(t, only = null) {
   return {
     embeds: [{
       color: COLOR,
-      title: "📋 K.-o.-Phase · Ergebnisse & Größenvideos",
+      title: "🎯 K.-o. · Ergebnis-Zentrale",
       description:
-        "Hier tragt ihr eure K.-o.-Ergebnisse ein und könnt vom Gegner ein **Größenvideo** anfordern.\n\n" +
-        "• **🔎 Gespielt – Ergebnis von EA holen:** nach dem Abpfiff drücken – der Bot sucht euer Spiel bei EA (bei Unentschieden das Elfmeterschießen selbst eintragen).\n" +
-        "• **Ergebnis eintragen:** eine Mannschaft trägt ein, der Gegner hat **2 Minuten** zum Bestätigen. Bei Unentschieden das Elfmeterschießen mit angeben.\n" +
-        `• **Größenvideo anfordern:** nur in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, zählt zu euren ${VIDEO_LIMIT} Anforderungen pro Turnier.\n\n` +
+        "**1️⃣ Abpfiff?** → **🔎 Ergebnis von EA holen** – der Bot sucht euer Spiel bei EA.\n" +
+        "**2️⃣ Unentschieden oder klappt nicht?** → **⚽ Ergebnis eintragen** (mit Elfmeterschießen) – der Gegner hat 2 Minuten zum Bestätigen.\n" +
+        `**📏 Größenvideo:** in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, zählt zu euren ${VIDEO_LIMIT} pro Turnier.\n\n` +
         (open ? `**${title}**\n${cur.map((m) => `\`${lbl(m)}\` ${matchLine(m, false)}`).join("\n")}` : t.status === "fertig" ? "_Das Turnier ist beendet._" : t.status === "vorbei" ? "_Diese Runde ist beendet – die nächste Runde steht weiter unten._" : "_Die K.-o.-Phase hat noch nicht begonnen._"),
       footer: { text: "Aktualisiert sich automatisch" },
     }],
@@ -643,15 +641,15 @@ export function confirmAsk(m, reporter, users, h, a, pen, state = "offen") {
   const score = `${flagOf(m.home)} **${esc(m.home)} ${h}:${a}${pen ? ` (${pen[0]}:${pen[1]} i.E.)` : ""} ${esc(m.away)}** ${flagOf(m.away)}`;
   const until = Math.floor((Date.now() + 3 * 60 * 1000) / 1000); // 2 Min. Frist + bis zu 1 Min., bis der Timer läuft
   const text = {
-    offen: `📨 **${esc(reporter)}** hat für Spiel #${m.id} eingetragen: ${score}\n⏳ Bitte innerhalb von 2 Minuten bestätigen – sonst gilt das Ergebnis automatisch (spätestens <t:${until}:R>).`,
-    bestaetigt: `✅ Ergebnis bestätigt: ${score}`,
-    auto: `✅ Ergebnis automatisch bestätigt (keine Reaktion in 2 Minuten): ${score}`,
-    konflikt: `⚠️ Unterschiedliche Ergebnisse für Spiel #${m.id} – die Turnierleitung entscheidet.`,
+    offen: `📨 **${esc(reporter)}** meldet für Spiel #${m.id}: ${score}\n⏱️ Stimmt das? Ihr habt 2 Minuten – danach zählt es automatisch (<t:${until}:R>).`,
+    bestaetigt: `💥 Ergebnis steht: ${score}`,
+    auto: `💥 Ergebnis steht (keine Antwort in 2 Minuten): ${score}`,
+    konflikt: `🧯 Spiel #${m.id}: Die Meldungen passen nicht zusammen – die Turnierleitung schaut drüber.`,
   }[state];
   return {
     content: state === "offen" ? `${users.map((u) => `<@${u}>`).join(" ")} ${text}` : text,
     allowed_mentions: { users: state === "offen" ? users : [] },
-    components: state === "offen" ? [row(btn("Bestätigen", `res_ok:${m.id}`, 3, { emoji: { name: "✅" } }), btn("Anderes Ergebnis", "res_open", 2, { emoji: { name: "✏️" } }))] : [],
+    components: state === "offen" ? [row(btn("Passt so", `res_ok:${m.id}`, 3, { emoji: { name: "✅" } }), btn("Stimmt nicht", "res_open", 2, { emoji: { name: "✏️" } }))] : [],
   };
 }
 
@@ -739,23 +737,23 @@ export function rolesPanel() {
   return {
     embeds: [{
       color: COLOR,
-      title: "🎭 ROLLENAUSWAHL",
+      title: "🎭 WÄHLE DEINE SEITE",
       thumbnail: { url: `${site()}/logo.jpg` },
-      description: "Wähle hier deine Rolle für die Bomber Cup.\n🔓 **Erst mit einer Rolle siehst du alle Kanäle** des Servers.",
+      description: "Ohne Rolle bleibt der Server dunkel 🔒 – sag uns, wie du beim Bomber Cup dabei bist.",
       fields: [
-        { name: "👔 Manager", value: "Du willst ein eigenes Team gründen und an den Cups teilnehmen? Die Rolle bekommst du sofort – danach registrierst du dein Team." },
-        { name: "⚽ Spieler", value: "Du spielst in einer Mannschaft mit oder willst alles verfolgen? Die Rolle bekommst du sofort." },
+        { name: "👔 Vereinsmanager (VM)", value: "Gründe dein eigenes Team, melde es zu den Cups an und stell Co-VM und Gruppenleiter auf." },
+        { name: "⚽ Spieler", value: "Du spielst mit oder fieberst mit? Spielpläne, Ergebnisse und Statistiken warten auf dich." },
       ],
-      footer: { text: "Wer Manager wird, verliert automatisch die Spieler-Rolle · Nochmal drücken entfernt die Rolle wieder." },
+      footer: { text: "VM ersetzt die Spieler-Rolle · nochmal drücken = Rolle weg" },
     }],
-    components: [row(btn("Manager werden", "role_manager", 1, { emoji: { name: "👔" } }), btn("Spieler werden", "role_player", 3, { emoji: { name: "⚽" } })), langButtons("roles")],
+    components: [row(btn("VM werden", "role_manager", 1, { emoji: { name: "👔" } }), btn("Spieler werden", "role_player", 3, { emoji: { name: "⚽" } })), langButtons("roles")],
   };
 }
 
 export function managerRequest(uid, rulesOk, state = "offen", byId = null) {
   const status = { offen: "", ok: `\n\n✅ **Angenommen** von <@${byId}> – Rolle Manager vergeben, Spieler entfernt.`, no: `\n\n❌ **Abgelehnt** von <@${byId}>.` }[state];
   return {
-    embeds: [{ color: COLOR, title: "👔 Manager-Anfrage", description: `<@${uid}> möchte Manager werden.\nRegelwerk akzeptiert: ${rulesOk ? "✅" : "❌ noch nicht"}${status}` }],
+    embeds: [{ color: COLOR, title: "👔 Neue VM-Anfrage", description: `<@${uid}> möchte VM werden.\nRegelwerk akzeptiert: ${rulesOk ? "✅" : "❌ noch nicht"}${status}` }],
     components: state === "offen" ? [row(btn("Annehmen", `mreq_ok:${uid}`, 3, { emoji: { name: "✅" } }), btn("Ablehnen", `mreq_no:${uid}`, 4, { emoji: { name: "❌" } }))] : [],
   };
 }

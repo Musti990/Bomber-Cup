@@ -30,7 +30,7 @@ export function adminPanel(t, cups = [], koChoice = 0) {
   return {
     embeds: [{
       color: COLOR,
-      title: "⚙️ ADMIN-PANEL · BOMBER CUP",
+      title: "🧰 KOMMANDOZENTRALE · BOMBER CUP",
       description: [
         statusLine,
         `⚔️ **K.-o.-Modus:** ${koChoiceName(koChoice)}${koChoice ? "" : " (je nach Teamzahl)"} · Gruppen immer 6er`,
