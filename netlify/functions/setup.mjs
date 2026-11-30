@@ -27,7 +27,7 @@ const COMMANDS = [
       ] },
       { type: 1, name: "gruppe", description: "Gruppenkanal oder Ergebniskanal einer Gruppe verknüpfen", options: [
         { type: 3, name: "gruppe", description: "Welche Gruppe?", required: true, choices: GROUP_NAMES.map((g) => ({ name: "Gruppe " + g, value: g })) },
-        { type: 3, name: "art", description: "Welcher Kanal der Gruppe?", required: true, choices: [{ name: "Gruppenkanal (Check-in & Spielplan)", value: "gruppe" }, { name: "Ergebniskanal", value: "ergebnisse" }] },
+        { type: 3, name: "art", description: "Welcher Kanal der Gruppe?", required: true, choices: [{ name: "Gruppenkanal (Check-in & Spielplan)", value: "gruppe" }, { name: "Ergebniskanal", value: "ergebnisse" }, { name: "Info-Kanal (Ansagen der Turnierleitung)", value: "info" }] },
         { type: 7, name: "kanal", description: "Leer lassen = der Kanal, in dem du gerade schreibst", required: false, channel_types: [0, 5] },
       ] },
       { type: 1, name: "rollen", description: "Rollen verknüpfen bzw. fehlende anlegen" },

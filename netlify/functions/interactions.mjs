@@ -15,6 +15,7 @@ import * as EA from "../lib/ea.mjs";
 import * as AP from "../lib/adminpanel.mjs";
 import * as SUP from "../lib/support.mjs";
 import * as AU from "../lib/audit.mjs";
+import * as GI from "../lib/groupinfo.mjs";
 import * as L from "../lib/i18n.mjs";
 import { parseVienna, parseTime, toMinutes, nextOccurrence, dateKey, shortDate, todayKey, daysBetween, minutesToHHMM } from "../lib/time.mjs";
 
@@ -93,7 +94,7 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
+  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, ginfo: GI.refreshGroupInfo, log: GI.refreshTLPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
   const t = await F.activeTournament();
@@ -115,6 +116,7 @@ function auditEntry(i, cfg) {
   const id = i.data.custom_id || "";
   let ok = false;
   if (id.startsWith("ban_") || id.startsWith("bant_")) ok = isStaff(i, cfg);
+  else if (id === "gmsg_m") ok = isAdmin(i, cfg);
   else if (id.startsWith("reset_ok:")) ok = isAdmin(i, cfg);
   else if (id.startsWith("tk_")) ok = SUP.isTicketStaff(i.member, cfg);
   return ok ? AU.describeComponent(i) : null;
@@ -550,7 +552,7 @@ async function setup(i, context, cfg) {
       { components: [{ type: 1, components: [{ type: 2, style: 2, label: "Abbrechen", custom_id: "reset_no" }, { type: 2, style: 4, label: all ? "Ja, alles zurücksetzen" : "Ja, Einrichtung zurücksetzen", custom_id: `reset_ok:${all ? "all" : "setup"}` }] }] });
   }
   if (sub.name === "gruppe") {
-    const key = (o.art === "ergebnisse" ? "r" : "g") + o.gruppe;
+    const key = (o.art === "ergebnisse" ? "r" : o.art === "info" ? "i" : "g") + o.gruppe;
     const ch = o.kanal || i.channel_id;
     await mutate("config", (c) => { c.channels = c.channels || {}; c.channels[key] = ch; }, { initial: { channels: {}, roles: { groups: {}, rounds: {} } } });
     later(context, () => refreshLinkedPanel(key));
@@ -1100,6 +1102,18 @@ async function component(i, context) {
     if (id === "ban_lift_pick") { const u = i.data.values[0]; later(context, () => B.lift(u, uid)); return reply(i, { content: `✅ Sperre von <@${u}> wird aufgehoben.`, components: [] }); }
   }
 
+  // --- Turnierleitung: Nachricht an Gruppen ---
+  if (id.startsWith("gmsg_")) {
+    if (!isAdmin(i, cfg)) return reply(i, { content: "❌ Nachrichten an Gruppen schickt nur die **Turnierleitung**.", components: [] });
+    if (id === "gmsg_start") return reply(i, GI.groupPicker(await GI.pickerGroups()));
+    if (id === "gmsg_pick") {
+      const vals = i.data.values || [], all = vals.includes("ALL");
+      const groups = all ? await GI.pickerGroups() : vals;
+      await set(`gmsgpend:${uid}`, { groups, all, at: Date.now() });
+      return GI.msgModal(groups, all);
+    }
+  }
+
   // --- Team-Sperren (eigener Kanal) ---
   if (id.startsWith("bant_")) {
     if (!isStaff(i, cfg)) return reply(i, { content: "❌ Sperren können nur die **Turnierleitung** und **Mods**.", components: [] });
@@ -1229,6 +1243,18 @@ async function modal(i, context) {
     }, { update: isEphemeralMsg(i) });
   }
 
+  if (id === "gmsg_m") {
+    if (!isAdmin(i, cfg)) return eph("❌ Nachrichten an Gruppen schickt nur die **Turnierleitung**.");
+    const pend = await get(`gmsgpend:${uid}`);
+    if (!pend?.groups?.length) return eph("⏱️ Bitte nochmal von vorne: **Nachricht an Gruppen**.");
+    const text = String(v.text || "").trim();
+    if (!text) return eph("Bitte einen Text eingeben.");
+    return background(i, context, async () => {
+      const { sent, missing } = await GI.sendGroupMessage(pend.groups, String(v.title || "").trim(), text);
+      await del(`gmsgpend:${uid}`).catch(() => {});
+      return `✅ Nachricht gesendet an ${sent.length ? sent.map((g) => `**Gruppe ${g}**`).join(", ") : "keine Gruppe"}.${missing.length ? `\n⚠️ Kein Kanal für Gruppe ${missing.join(", ")}.` : ""}`;
+    }, { update: isEphemeralMsg(i) });
+  }
   if (id === "bant_search") {
     if (!isStaff(i, cfg)) return eph("❌ Sperren können nur die **Turnierleitung** und **Mods**.");
     const q = String(v.q || "").trim().toLowerCase();

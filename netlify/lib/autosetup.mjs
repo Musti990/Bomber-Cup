@@ -51,6 +51,7 @@ const PLAN = [
   { key: "banteam", name: "⛔・" + fancy("Team-Sperren"), cat: "cl", prof: "members" },
   { key: "log", name: "📢・" + fancy("Turnierleitung"), cat: "cl", prof: "staff" },
   ...GROUP_NAMES.flatMap((g) => [
+    { key: "i" + g, name: "ℹ️・" + fancy("Gruppe-" + g + "-Info"), cat: "groups", prof: "groupinfo:" + g }, // Ansagen der Turnierleitung, nur lesen
     { key: "g" + g, name: "⚽・" + fancy("Gruppe-" + g), cat: "groups", prof: "group:" + g },
     { key: "r" + g, name: "📥・" + fancy(g + "-Ergebnisse"), cat: "groups", prof: "groupres:" + g },
   ]),
@@ -85,10 +86,11 @@ for (const p of PLAN) p.name = chan(p.name);
 /** Kanalname → Schlüssel (funktioniert auch mit Schreibschrift, Emojis und Trennzeichen) */
 export function detectKey(rawName) {
   if (!isOwnName(rawName)) return null; // Sicher-Modus: nur Kanäle mit Vorsilbe „1“
-  rawName = stripPrefix(rawName);
+  rawName = stripPrefix(String(rawName).replace(/ℹ/g, "")); // ℹ️ würde beim Normalisieren sonst zu „i“
   const n = rawName.normalize("NFKC").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
   let m;
   if ((m = n.match(/^gruppe([a-n])ergebnisse$/)) || (m = n.match(/^([a-n])ergebnisse$/))) return "r" + m[1].toUpperCase();
+  if ((m = n.match(/^gruppe([a-n])info$/))) return "i" + m[1].toUpperCase();
   if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
   // K.-o.-Runden: „1⁄16-Finale“ → 116finale usw.
   const KOK = { turnierbaum: "ko", "116finale": "ko32", "116ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2", spielumplatz3: "ko3", platz3ergebnisse: "kr3" };
@@ -134,6 +136,7 @@ function overwrites0(prof, roles) {
   if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
   if (prof === "adminchat") return [hide, lead].filter(Boolean); // Turnierleitung (+ Owner, Server-Admins)
   if (prof === "admins") return [hide]; // nur Server-Admins (sehen ohnehin alles) und der Bot
+  if (prof.startsWith("groupinfo:")) return [hide, seeRO(roles.groups?.[prof.slice(10)]), lead].filter(Boolean);
   if (prof.startsWith("group:")) return [hide, see(roles.groups?.[prof.slice(6)], P.SEND), lead].filter(Boolean);
   if (prof.startsWith("groupres:")) return [hide, see(roles.groups?.[prof.slice(9)], P.SEND, P.FILES), lead].filter(Boolean);
   if (prof === "ko") return [hide, see(roles.koPhase, P.SEND), ...ROUND_ROLES.map((r) => see(roles.rounds?.[r], P.SEND)), lead].filter(Boolean);
@@ -301,6 +304,7 @@ export async function processSetupJobs(budgetMs = 8000) {
       await (await import("./flow.mjs")).refreshAdminPanel();
       await (await import("./alltime.mjs")).ensureAllTime().catch((e) => console.error("All-Time:", e)); // sonst nur 1x pro Tag
       await (await import("./flow.mjs")).refreshStreams().catch((e) => console.error("Streams:", e));
+      { const GI = await import("./groupinfo.mjs"); await GI.refreshGroupInfo().catch((e) => console.error("Gruppen-Info:", e)); await GI.refreshTLPanel().catch((e) => console.error("Turnierleitung-Panel:", e)); }
       await (await import("./playerstats.mjs")).refreshPlayerBoards().catch((e) => console.error("Statistiken:", e));
     }
     await mutate("setupjobs", (x) => {
@@ -345,7 +349,7 @@ export async function resetBot(scope = "setup") {
   const cfg = await getConfig();
   const panels = (await get("panels")) || {};
   const ch = cfg.channels || {};
-  const msgs = [[ch.reg, panels.reg], [ch.team, panels.team], [ch.rules, panels.rules], [ch.roles, panels.roles], [ch.ban, panels.ban], [ch.banteam, panels.banteam], [ch.trophy, panels.trophy], [ch.support, panels.ticket], ...(panels.over || []).map((id) => [ch.over, id])];
+  const msgs = [[ch.reg, panels.reg], [ch.team, panels.team], [ch.rules, panels.rules], [ch.roles, panels.roles], [ch.ban, panels.ban], [ch.banteam, panels.banteam], [ch.log, panels.tlmsg], ...Object.entries(panels.ginfo || {}).map(([g, id]) => [ch["i" + g], id]), [ch.trophy, panels.trophy], [ch.support, panels.ticket], ...(panels.over || []).map((id) => [ch.over, id])];
   let deleted = 0;
   for (const [c, id] of msgs) if (c && id && (await deleteMessage(c, id))) deleted++;
   for (const k of ["config", "panels", "zeitplan", "setupjobs"]) await del(k);

@@ -155,6 +155,7 @@ export const CHANNEL_TYPES = {
   eastatus: "EA-Status: welche Spiele EA erfasst hat (nur Staff)",
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["g" + g, "Gruppe " + g])),
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["r" + g, "Gruppe " + g + " · Ergebnisse"])),
+  ...Object.fromEntries(GROUP_NAMES.map((g) => ["i" + g, "Gruppe " + g + " · Info"])),
   adminpanel: "Admin-Panel (Turnierleitung)",
   botlog: "Bot-Log (alles, was der Bot macht)",
 };

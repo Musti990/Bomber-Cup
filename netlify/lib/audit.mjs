@@ -34,6 +34,7 @@ export function describeComponent(i) {
     const note = id.startsWith("bant_m:") ? modalText(i, "note") : "";
     return `⛔ sperrt ein Team ${d === "0" ? "**unbefristet**" : `für **${banDur(d)}**`} · Grund: ${BAN_REASONS[Number(r)] ?? r}${note ? ` · Notiz: ${note.slice(0, 200)}` : ""}`;
   }
+  if (id === "gmsg_m") return `📣 schickt eine Nachricht an Gruppen: ${modalText(i, "title") || ""} ${(modalText(i, "text") || "").slice(0, 200)}`;
   if (id === "bant_lift_pick") return `🔓 hebt die Team-Sperre von **${v[0]}** auf`;
   if (id.startsWith("reset_ok:")) return `♻️ setzt zurück: **${{ stats: "Statistik", setup: "Einrichtung", all: "ALLES" }[id.split(":")[1]] || id}**`;
   if (id === "tk_claim") return `🙋 übernimmt das Ticket <#${i.channel_id}>`;
