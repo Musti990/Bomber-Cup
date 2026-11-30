@@ -128,6 +128,7 @@ export function playersOf(eaMatch, sides) {
         saves: Number(p.saves) || 0,
         tackles: Number(p.tacklesmade) || 0,
         passes: Number(p.passesmade) || 0,
+        passAtt: Number(p.passattempts) || 0, // versuchte Pässe (für die Passquote)
       });
     }
   }
