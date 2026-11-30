@@ -204,7 +204,7 @@ async function dissolveTeam(name, reason, by) {
 
 // ---------- ⚙️ Admin-Panel ----------
 /** Kanal des aktuellen Cups (laufend, sonst Anmelde-Kanal) */
-async function cupChannel(cfg) { const t = await F.currentCup(); return t?.channelId || cfg.channels.signup || null; }
+async function cupChannel(cfg) { const t = await F.currentCup(); return t?.channelId || cfg.channels.signup5 || cfg.channels.signup6 || cfg.channels.signup || null; }
 /** Panel-Klick → gleicher Ablauf wie der passende /cup-admin-Befehl */
 const asCmd = (i, ch, name, sub, options = []) => ({ ...i, channel_id: ch || i.channel_id, data: { name, options: [{ name: sub, type: 1, options }] } });
 
@@ -371,7 +371,7 @@ async function adminPanelModal(i, context, cfg, v) {
   if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
   const id = i.data.custom_id, ch = await cupChannel(cfg);
   if (id === "admm:new") {
-    const target = cfg.channels.signup || i.channel_id;
+    const target = cfg.channels.signup5 || cfg.channels.signup || i.channel_id; // der echte Kanal wird in manualCup nach Wochentag gewählt
     return manualCup({ ...i, channel_id: target, data: { name: "cup-turnier", options: [{ name: "name", value: v.name }, { name: "anpfiff", value: v.anpfiff }] } }, context);
   }
   if (id === "admm:result") {
@@ -640,10 +640,16 @@ async function manualCup(i, context) {
   const o = opts(i.data.options);
   const kickoff = parseVienna(o.anpfiff);
   if (!kickoff) return eph("Anpfiff bitte so angeben: `31.10.2026 21:00`");
-  if (kickoff - 60 * 60000 < Date.now() + 2 * 60000) return eph("Der Anmeldeschluss (60 Min. vor Anpfiff) muss in der Zukunft liegen.");
+  if (F.timesFromKickoff(kickoff).close < Date.now() + 2 * 60000) return eph("Der Anmeldeschluss (2,5 Std. vor Anpfiff, z. B. 18:30 bei 21:00) muss in der Zukunft liegen.");
+  // Anmelde-Kanal nach Wochentag des Anpfiffs: Freitag → „Anmeldung Freitag“, Samstag → „Anmeldung Samstag“
+  const { viennaParts } = await import("../lib/time.mjs");
+  const { signupChannelFor, DAYS: WD } = await import("../lib/data.mjs");
+  const cfgA = await getConfig(), wd = viennaParts(kickoff).weekday;
+  const dayCh = signupChannelFor(cfgA.channels, wd);
+  if (!dayCh && (cfgA.channels.signup5 || cfgA.channels.signup6)) return eph(`❌ Für **${WD[wd - 1]}** gibt es keinen Anmelde-Kanal – Cups gibt es am **Freitag** und **Samstag**. Bitte das Datum prüfen.`);
   return background(i, context, async () => {
     const cfg0 = await getConfig();
-    const target = cfg0.channels?.signup || i.channel_id; // Anmelde-Kanal, sonst der aktuelle Kanal
+    const target = dayCh || cfg0.channels?.signup || i.channel_id; // Tages-Kanal, sonst alter Anmelde-Kanal, sonst aktueller Kanal
     let t = await F.launchTournament({ channelId: target, name: o.name.trim(), times: F.timesFromKickoff(kickoff) });
     
     return `✅ **${t.name}** ist erstellt.${o.nur_mit_ticket ? "\n🎫 Sonderturnier: Anmelden kann nur, wer ein Sonderturnier-Ticket hat. Es wird beim Check-in eingelöst." : ""}`;

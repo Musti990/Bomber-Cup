@@ -72,6 +72,13 @@ export const isAnon = (uid) => ANON_IDS.has(String(uid ?? ""));
 /** Erwähnungen anonymer Konten in Log-Texten ersetzen */
 export const anonText = (text) => String(text).replace(/<@!?(\d+)>/g, (m, id) => (ANON_IDS.has(id) ? "🕶️ *anonym*" : m));
 
+/** Anmelde-Kanäle pro Cup-Tag (Wochentag 1 = Montag … 7 = Sonntag): Freitag + Samstag */
+export const SIGNUP_DAYS = [5, 6];
+/** Anmelde-Kanal für einen Anpfiff-Wochentag (Freitag → signup5, Samstag → signup6) */
+export const signupChannelFor = (channels = {}, weekday) => channels["signup" + weekday] || null;
+/** Alle Anmelde-Kanäle (auch der alte einzelne, falls noch verknüpft) */
+export const signupChannels = (channels = {}) => [...SIGNUP_DAYS.map((d) => channels["signup" + d]), channels.signup].filter(Boolean);
+
 export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/16-Finale", 64: "1/32-Finale", 128: "1/64-Finale" };
 
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
@@ -112,7 +119,8 @@ export const BASE_CHANNEL_TYPES = {
   alltime: "All-Time-Statistik (alle Cup-Sieger)",
 };
 export const CHANNEL_TYPES = {
-  signup: "Anmeldung",
+  signup5: "Anmeldung Freitag",
+  signup6: "Anmeldung Samstag",
   reg: "Team-registrieren",
   team: "Meine-Mannschaft",
   over: "Mannschaftsübersicht",

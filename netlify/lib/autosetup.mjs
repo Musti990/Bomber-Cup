@@ -39,7 +39,8 @@ const PLAN = [
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
   { key: "over", name: "👥・" + fancy("Mannschaftsuebersicht"), cat: "teams", prof: "members" },
-  { key: "signup", name: "📝・" + fancy("Anmeldung"), cat: "cl", prof: "members" },
+  { key: "signup5", name: "📝・" + fancy("Anmeldung-Freitag"), cat: "cl", prof: "members" },
+  { key: "signup6", name: "📝・" + fancy("Anmeldung-Samstag"), cat: "cl", prof: "members" },
   { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "live", prof: "members" }, // eigene Kategorie „Live“
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
   { key: "alltime", name: "📊・" + fancy("All-Time"), cat: "cl", prof: "entry" },
@@ -78,6 +79,9 @@ export function detectKey(rawName) {
   if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
   if (n.includes("koergebnisse")) return "kor";
   if (n.includes("kophase")) return "ko";
+  // „Anmeldung-Freitag“ / „Anmeldung-Samstag“ → eigener Anmelde-Kanal pro Cup-Tag
+  const sd = DAYS.findIndex((d) => n === "anmeldung" + d.toLowerCase());
+  if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
   const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["staffbewerbung", "bewerbung"], ["bewerbung", "bewerbung"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["turnierleitung", "log"]];

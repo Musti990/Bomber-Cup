@@ -93,8 +93,11 @@ export async function currentCup() {
   if (tc) { const t = await get(tKey(tc)); if (t?.test && !["fertig", "abgesagt", "geloescht"].includes(t.status)) return t; }
   const act = await activeTournament();
   if (act) return act;
-  const s = cfg.channels.signup ? await get(tKey(cfg.channels.signup)) : null;
-  return s && !["abgesagt", "geloescht"].includes(s.status) ? s : null;
+  // offene Anmeldungen (Freitag/Samstag): die mit dem frühesten Anpfiff zuerst
+  const { signupChannels } = await import("./data.mjs");
+  const list = (await Promise.all(signupChannels(cfg.channels).map((ch) => get(tKey(ch))))).filter((s) => s && !["abgesagt", "geloescht"].includes(s.status));
+  list.sort((a, b) => (a.status === "anmeldung" ? 0 : 1) - (b.status === "anmeldung" ? 0 : 1) || (a.times?.kickoff || 0) - (b.times?.kickoff || 0));
+  return list[0] || null;
 }
 
 /** 📊 Team-Statistiken (All-Time) als Bild – aktualisiert sich bei neuen Teams, Logos, EA-IDs und nach jedem Cup */
@@ -262,7 +265,7 @@ export async function runSchedule(now = Date.now()) {
   }, { initial: {} });
   if (!claimed) return;
   const kickoff = viennaAt(v.y, v.mo, v.d, e.kickoff);
-  if (kickoff - 60 * 60000 < now + 2 * 60000) return; // Anmeldeschluss schon vorbei
+  if (timesFromKickoff(kickoff).close < now + 2 * 60000) return; // Anmeldeschluss schon vorbei
   await launchTournament({ channelId: e.channelId, name: `${e.name} · ${DAYS[v.weekday - 1]}, ${shortDate(v.mo, v.d)}`, day: DAYS[v.weekday - 1], date: shortDate(v.mo, v.d), times: timesFromKickoff(kickoff) }, { replace: true });
 }
 
