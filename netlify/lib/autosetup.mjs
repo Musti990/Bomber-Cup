@@ -74,8 +74,8 @@ export function detectKey(rawName) {
   rawName = stripPrefix(rawName);
   const n = rawName.normalize("NFKC").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]/g, "");
   let m;
-  if ((m = n.match(/^gruppe([a-h])ergebnisse$/)) || (m = n.match(/^([a-h])ergebnisse$/))) return "r" + m[1].toUpperCase();
-  if ((m = n.match(/^gruppe([a-h])$/))) return "g" + m[1].toUpperCase();
+  if ((m = n.match(/^gruppe([a-n])ergebnisse$/)) || (m = n.match(/^([a-n])ergebnisse$/))) return "r" + m[1].toUpperCase();
+  if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
   if (n.includes("koergebnisse")) return "kor";
   if (n.includes("kophase")) return "ko";
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
