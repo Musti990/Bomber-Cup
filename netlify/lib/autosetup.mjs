@@ -41,7 +41,7 @@ const PLAN = [
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
   { key: "over", name: "👥・" + fancy("Mannschaftsuebersicht"), cat: "teams", prof: "members" },
   { key: "signup", name: "📝・" + fancy("Anmeldung"), cat: "cl", prof: "members" },
-  { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "cl", prof: "members" },
+  { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "live", prof: "members" }, // eigene Kategorie „Live“
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
   { key: "alltime", name: "📊・" + fancy("All-Time"), cat: "cl", prof: "entry" },
   { key: "playerstats", name: "📈・" + fancy("Statistiken"), cat: "cl", prof: "entry" },
@@ -63,7 +63,7 @@ const PLAN = [
   { key: "ko", name: "⚔️・" + fancy("KO-Phase"), cat: "ko", prof: "ko" },
   { key: "kor", name: "🏁・" + fancy("KO-Ergebnisse"), cat: "ko", prof: "kores" },
 ];
-const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
+const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
 
 const CATS = Object.fromEntries(Object.entries(CATS0).map(([k, v]) => [k, catName(v)]));
 for (const p of PLAN) p.name = chan(p.name);
