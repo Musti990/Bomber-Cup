@@ -27,7 +27,6 @@ export default async () => {
   await step("Test-Cup", async () => { const F = await import("../lib/flow.mjs"); const t = await F.activeTournament(); if (t?.test) await F.playVirtualMatches(t.channelId, 1); }); // 1 Runde pro Minute – bleibt sicher unter dem Netlify-Zeitlimit
   await step("Rollen-Abgleich", () => syncManagerRoles(members));
   await step("Turnier-Rollen prüfen", () => reconcileCupRoles(members));
-  await step("Vereinsfarben", async () => (await import("../lib/shop.mjs")).syncColorRoles(members));
   // 7-Tage-Aktivitätsregel ist aus (Cups werden von Hand erstellt)
   await step("All-Time (1x pro Tag)", async () => (await import("../lib/alltime.mjs")).dailyAllTime());
   await step("Sperren", () => expireBans());

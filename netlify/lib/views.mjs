@@ -20,12 +20,8 @@ const btn = (label, custom_id, style = 2, extra = {}) => ({ type: 2, style, labe
 const row = (...components) => ({ type: 1, components });
 const ping = (ids) => ids.map((id) => `<@${id}>`).join(" ");
 export const teamLine = (c) => `${flagOf(c)} **${esc(c)}**`;
-/** Hinweis in Freigaben: Team hat im Shop den „Großen IV“ eingelöst */
-export const bigIVNote = (t, clubs) => {
-  const iv = clubs.filter((x) => t.bigIV?.includes(x)), bo = clubs.filter((x) => t.boost?.includes(x));
-  return (iv.length ? `\n-# 📏 Großer IV: ${iv.map((x) => esc(x)).join(" und ")} ${iv.length === 1 ? "darf" : "dürfen"} je 1 IV bis **1,90 m** einsetzen` : "")
-    + (bo.length ? `\n-# 🟣 Große Verstärkung: ${bo.map((x) => esc(x)).join(" und ")} ${bo.length === 1 ? "darf" : "dürfen"} mit dem ganzen Team **lila Verstärkung** benutzen` : "");
-};
+/** (Shop entfernt – keine Zusatz-Hinweise mehr) */
+export const bigIVNote = () => "";
 const pad = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s.padEnd(n));
 
 /** Öffentliche Adresse eines Team-Logos (gespeichert im Bot, ausgeliefert über /api/logo) */
@@ -314,7 +310,6 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   const times = t.times, drawAt = times.draw ?? times.close, shut = t.status === "anmeldung" && regClosed(t);
   const head = [
     `## ${esc(t.name)}`,
-    ...(t.ticketOnly ? ["🎫 **Sonderturnier** – Teilnahme nur mit **Sonderturnier-Ticket** aus dem Shop. Das Ticket wird beim Check-in eingelöst."] : []),
     `${shut ? `🔒 **Anmeldeschluss** · Gruppenauslosung um ${hhmm(drawAt)}` : STATUS[t.status]}\n⏰ **Anpfiff** <t:${unix(times.kickoff)}:F> · <t:${unix(times.kickoff)}:R>\n👥 **${playing.length}/${closed ? playing.length : target} Mannschaften** · 20 Min pro Runde`,
   ];
   const teamsText =

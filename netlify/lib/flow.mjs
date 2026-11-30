@@ -202,9 +202,6 @@ export async function releaseClub(name, { transferToCo = false, reason = "" } = 
     for (const x of result.cos || []) await setNick(x.id, x.orig ?? null);
   }
   if (!result.transferred && result.cos?.length) await enqueue(result.cos.map((x) => ({ u: x.id, add: [cfg.roles.spieler], rem: [cfg.roles.manager], why: "Mannschaft aufgelöst – Co-VM entfernt" })));
-  if (!result.transferred && result.colorRole) await (await import("./shop.mjs")).deleteColorRole(result.colorRole);
-  if (!result.transferred) await (await import("./shop.mjs")).parkTreasury(name, result.data); // Kasse bleibt beim Verein
-  (await import("./shop.mjs")).refreshShopPanel().catch(() => {});
   await Promise.all([refreshRegPanel(), refreshOverview()]);
   return result;
 }
@@ -362,11 +359,6 @@ export async function doCheckinEnd(channelId) {
     r.events = T.advance(t);
     return r;
   });
-  // Shop: „Großer IV“ für diesen Cup einlösen
-  try {
-    const r = await (await import("./shop.mjs")).redeemCupItems(t);
-    if (r.bigIV.length || r.boost.length) ({ value: t } = await mutate(tKey(channelId), (x) => { x.bigIV = r.bigIV; x.boost = r.boost; }));
-  } catch (e) { console.error("Großer IV:", e); }
   // Rollen: Nachrücker rein, Nicht-Eingecheckte raus
   const ops = [];
   for (const x of result.replaced) {
@@ -479,7 +471,6 @@ export async function postVideoRequest(t, v, m) {
   const ch = resultChannelOf(cfg, m);
   if (!ch) return;
   const msg = await sendMessage(ch, V.videoPost(v, t.members[v.to] || []));
-  if (t.bigIV?.includes(v.to)) await sendMessage(ch, { content: `📏 Hinweis: **${V.esc(v.to)}** hat für diesen Cup den **Großen IV** aus dem Shop – 1 Innenverteidiger darf bis **1,90 m** groß sein.` });
   if (msg) await mutate(tKey(t.channelId), (x) => { const y = x.videos.find((z) => z.id === v.id); if (y) { y.msg = msg.id; y.ch = ch; } });
 }
 export async function videoSubmitted(t, v) {
@@ -728,7 +719,6 @@ async function finishCup(t, cfg) {
     try { const AT = await import("./alltime.mjs"); await AT.addWin(t.champion); /* Anzeige: am nächsten Morgen (1x pro Tag) */ } catch (e) { console.error("All-Time:", e); }
     await refreshTeamStats().catch(() => {});
     await TR.refreshTrophyPanel();
-    try { await (await import("./shop.mjs")).payoutCup(t); await mutate(tKey(t.channelId), (x) => { x.coinsPaid = true; }); } catch (e) { console.error("Vereinskasse:", e); }
   }
   const f = t.matches.find((m) => m.final && m.round === t.koRound);
   const finalLine = `${f.home} ${f.h}:${f.a}${f.pen ? ` (${f.pen[0]}:${f.pen[1]} i.E.)` : ""} ${f.away}`;

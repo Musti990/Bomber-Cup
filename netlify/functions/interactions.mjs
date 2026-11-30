@@ -15,7 +15,6 @@ import * as EA from "../lib/ea.mjs";
 import * as AP from "../lib/adminpanel.mjs";
 import * as SUP from "../lib/support.mjs";
 import * as AU from "../lib/audit.mjs";
-import * as SH from "../lib/shop.mjs";
 import * as L from "../lib/i18n.mjs";
 import { parseVienna, parseTime, toMinutes, nextOccurrence, dateKey, shortDate, todayKey, daysBetween, minutesToHHMM } from "../lib/time.mjs";
 
@@ -94,7 +93,6 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  if (key === "shop" || key === "feedback") return SH.refreshShopPanel();
   if (key === "bewerbung") return SUP.refreshApplyPanel();
   const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
@@ -573,7 +571,7 @@ async function setup(i, context, cfg) {
     });
   }
   if (sub.name === "panels") {
-    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await SUP.refreshApplyPanel(); await F.refreshAdminPanel(); await SH.refreshShopPanel(); return "✅ Panels in Regelwerk, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste, Support und Staff-Bewerbung gepostet bzw. aktualisiert."; });
+    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await SUP.refreshApplyPanel(); await F.refreshAdminPanel(); return "✅ Panels in Regelwerk, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste, Support und Staff-Bewerbung gepostet bzw. aktualisiert."; });
   }
   if (sub.name === "status") return background(i, context, async () => {
     // Prüfen, ob die verknüpften Kanäle noch existieren (gelöschte Kanäle erscheinen in Discord als „#unbekannt“)
@@ -723,14 +721,6 @@ async function admin(i, context, cfg) {
       return `✅ ${flagOf(name)} **${V.esc(name)}** wurde aus der Liste entfernt${users.length ? " und benachrichtigt" : ""}.`;
     });
   }
-  if (sub.name === "coins") {
-    return background(i, context, async () => {
-      const name = Object.keys(await getClubs()).find((c) => c.toLowerCase() === String(o.verein).trim().toLowerCase());
-      if (!name) throw new Error("Diesen Verein gibt es nicht. Bitte genau wie in der Übersicht schreiben.");
-      const now = await SH.adminCoins(name, Number(o.betrag), o.grund?.trim() || "");
-      return `💰 ${flagOf(name)} **${V.esc(name)}** ${o.betrag >= 0 ? "+" : ""}${o.betrag} 🪙 → Kasse: **${now}** 🪙`;
-    });
-  }
   if (sub.name === "testcup-start") {
     return background(i, context, async () => {
       const size = Number(o.teams || 12);
@@ -831,8 +821,6 @@ async function component(i, context) {
     }, { update: true });
   }
 
-  // --- Shop ---
-  if (id.startsWith("shop_")) return shopComponent(i, context, id, uid);
   // --- Support-Tickets ---
   if (id.startsWith("tk_")) return ticketComponent(i, context, cfg, id, uid);
   // --- Staff-Bewerbungen ---
@@ -950,7 +938,7 @@ async function component(i, context) {
     const mine = F.clubOfMember(clubs, uid);
     if (!mine) return reply(i, { content: hasRole(i, cfg.roles.manager) ? "Du hast noch keine Mannschaft – registriere dich in Team-registrieren." : "Das können nur Mitglieder mit der Rolle **Manager**.", embeds: [], components: [] });
     const teamStats = ((await get("stats")) || {}).clubs || {};
-    const detail = (c, note) => ({ ...V.teamDetail(c.club, c.data, c.role, daysBetween(SH.lastActiveKey(c.data, todayKey), todayKey()), teamStats[c.club]), content: note || "" });
+    const detail = (c, note) => ({ ...V.teamDetail(c.club, c.data, c.role, daysBetween(c.data.lastPlayed || todayKey(), todayKey()), teamStats[c.club]), content: note || "" });
     if (id === "team_open") return reply(i, detail(mine));
     if (mine.role === "lead") {
       if (id === "team_gl_quit") {
@@ -1063,7 +1051,6 @@ async function component(i, context) {
       if (b) return eph(`❌ ${flagOf(mine.club)} **${V.esc(mine.club)}** kann sich nicht anmelden: <@${b.user}> ${banText(b)}.`);
     }
     if (id === "cup_join" && !(await F.rulesAccepted(uid))) return eph(`📜 Bitte akzeptiere zuerst das Regelwerk${cfg.channels.rules ? ` in <#${cfg.channels.rules}>` : ""} – danach kannst du deine Mannschaft anmelden.`);
-    if (id === "cup_join" && (await get(tKey(i.channel_id)))?.ticketOnly && !(mine.data.tickets > 0)) return eph(`🎫 Das ist ein **Sonderturnier** – zum Anmelden braucht ${flagOf(mine.club)} **${V.esc(mine.club)}** ein **Sonderturnier-Ticket** aus dem Shop${cfg.channels.shop ? ` in <#${cfg.channels.shop}>` : ""} (${SH.ITEMS.ticket.price.toLocaleString("de-DE")} 🪙).`);
     const { value: t, result } = await mutate(tKey(i.channel_id), (t) => {
       if (id === "cup_join") { const pos = T.register(t, mine.club); const f = T.fmtOf(t.reg.length); return f && pos > f ? `${flagOf(mine.club)} **${V.esc(mine.club)}** ist angemeldet – **Warteliste Platz ${pos - f}**.` : `${flagOf(mine.club)} **${V.esc(mine.club)}** ist angemeldet – Platz ${pos}.`; }
       if (id === "cup_leave") { T.unregister(t, mine.club); return "Deine Mannschaft wurde abgemeldet."; }
@@ -1242,12 +1229,9 @@ async function modal(i, context) {
     const mine = F.clubOfUser(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     const t0 = await resolveTournament(i);
-    const extra = mine.data.extraVideos || 0; // im Shop gekaufte Extra-Videos
-    const { value: t, result } = await mutate(tKey(t0.channelId), (t) => T.requestVideo(t, mine.club, VIDEO_LIMIT + extra, VIDEO_WINDOW_MIN, min));
-    const usedExtra = VIDEO_LIMIT + extra - result.left > VIDEO_LIMIT; // diese Anforderung ging über die normalen hinaus
-    if (usedExtra) await mutate("clubs", (cl) => { if (cl[mine.club]?.extraVideos > 0) cl[mine.club].extraVideos--; }, { initial: {} });
+    const { value: t, result } = await mutate(tKey(t0.channelId), (t) => T.requestVideo(t, mine.club, VIDEO_LIMIT, VIDEO_WINDOW_MIN, min));
     later(context, () => F.postVideoRequest(t, result.v, result.m));
-    return eph(`✅ Größenvideo bei ${flagOf(result.v.to)} **${V.esc(result.v.to)}** angefordert (${min}. Spielminute).${usedExtra ? " 📏 Dafür wurde ein **Extra-Größenvideo** aus dem Shop verbraucht." : ""} Noch **${result.left}** Anforderungen übrig.`);
+    return eph(`✅ Größenvideo bei ${flagOf(result.v.to)} **${V.esc(result.v.to)}** angefordert (${min}. Spielminute). Noch **${result.left}** Anforderungen übrig.`);
   }
 
   if (id === "team_stream_m") {
@@ -1297,31 +1281,6 @@ async function modal(i, context) {
     });
   }
   return eph("Unbekanntes Formular.");
-}
-
-// ---------- Shop ----------
-async function shopComponent(i, context, id, uid) {
-  const mine = F.clubOfUser(await getClubs(), uid);
-  if (id === "shop_me") {
-    if (!mine) return eph("Du gehörst zu keinem Verein – registrier eine Mannschaft oder lass dich als Co-VM eintragen.");
-    return { type: 4, data: { flags: 64, ...SH.balanceView(mine.club, mine.data) } };
-  }
-  if (!mine || mine.role !== "manager") return eph("Im Shop kaufen darf nur der **Manager** eines Vereins.");
-  const coins = mine.data.coins || 0;
-  if (id.startsWith("shop_buy:")) {
-    const item = id.split(":")[1], it = SH.ITEMS[item];
-    if (!it) return eph("Unbekannter Artikel.");
-    if (coins < it.price) return eph(`Dafür reicht eure Kasse nicht: **${coins.toLocaleString("de-DE")}** von **${it.price.toLocaleString("de-DE")}** 🪙.`);
-    if (item === "abzeichen" && mine.data.badge) return eph("Ihr habt das 👑 König-Abzeichen schon.");
-    return { type: 4, data: { flags: 64, content: `${it.emoji} **${it.label}** für **${it.price}** 🪙 kaufen?\n-# ${it.text}\nKasse danach: ${coins - it.price} 🪙`, components: [{ type: 1, components: [{ type: 2, style: 2, label: "Abbrechen", custom_id: "shop_no" }, { type: 2, style: 3, label: "Kaufen", custom_id: `shop_ok:${item}` }] }] } };
-  }
-  if (id === "shop_no") return reply(i, { content: "Abgebrochen.", components: [] });
-  if (id === "shop_ok:abzeichen") return background(i, context, async () => { await SH.buyBadge(mine.club, uid, "👑"); await SH.refreshShopPanel(); return "👑 **König-Abzeichen** gekauft – eure Spitznamen enden jetzt mit 👑."; }, { update: true });
-  if (id === "shop_ok:ticket") return background(i, context, async () => { const n = await SH.buyTicket(mine.club, uid); await SH.refreshShopPanel(); return `🎫 **Sonderturnier-Ticket** gekauft (${n}× auf Lager). Ihr könnt euch damit beim nächsten Sonderturnier wie dem Cash Cup anmelden – eingelöst wird es beim Check-in.`; }, { update: true });
-  if (id === "shop_ok:boost") return background(i, context, async () => { const n = await SH.buyBoost(mine.club, uid); await SH.refreshShopPanel(); return `🟣 **Große Verstärkung** gekauft (${n}× auf Lager). Sie wird beim nächsten Cup, in dem ihr eincheckt, automatisch eingelöst: Das ganze Team darf dann **lila Verstärkung** benutzen.`; }, { update: true });
-  if (id === "shop_ok:iv") return background(i, context, async () => { const n = await SH.buyIV(mine.club, uid); await SH.refreshShopPanel(); return `📏 **Großer IV** gekauft (${n}× auf Lager). Er wird beim nächsten Cup, in dem ihr eincheckt, automatisch eingelöst: 1 Innenverteidiger darf dann bis **1,90 m** groß sein.`; }, { update: true });
-  if (id === "shop_ok:urlaub") return background(i, context, async () => { const until = await SH.buyVacation(mine.club, uid); await SH.refreshShopPanel(); return `🛡️ Urlaubsschutz gekauft – die 7-Tage-Regel pausiert bis <t:${Math.floor(until / 1000)}:f>.`; }, { update: true });
-  return eph("Unbekannte Aktion.");
 }
 
 // ---------- Support-Tickets ----------

@@ -52,8 +52,7 @@ export async function dailyInactivity(now = Date.now()) {
   if (!run) return;
   const clubs = await getClubs();
   for (const [name, c] of Object.entries(clubs)) {
-    const { lastActiveKey } = await import("./shop.mjs");
-    const days = daysBetween(lastActiveKey(c, todayKey), today); // Urlaubsschutz verschiebt den Start nach hinten
+    const days = daysBetween(c.lastPlayed || today, today);
     const users = [c.manager, ...coIds(c)].filter(Boolean);
     if (days >= INACTIVE_DAYS) {
       await releaseClub(name, { reason: `${INACTIVE_DAYS} Tage keinen Cup gespielt` });
