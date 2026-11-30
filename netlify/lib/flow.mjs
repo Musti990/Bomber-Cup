@@ -742,11 +742,12 @@ async function finishCup(t, cfg) {
   await refreshKOResultPanel(await get(tKey(t.channelId)));
   await refreshSignup(t);
   if (hofCh) {
-    const names = await displayNames(t.podium.map((c) => (t.members[c] || [])[0]).filter(Boolean));
-    const { hallOfFameImage } = await import("./image.mjs"); // erst hier laden, damit der Bot auch ohne Bild-Modul startet
-    const img = await hallOfFameImage({
-      podium: t.podium.map((c) => ({ club: c, mgr: names[(t.members[c] || [])[0]] || "" })),
-      title: t.name, sub: `${t.fmt}er-Format · Finale: ${finalLine}`, seed: Date.now() % 1000,
+    // Cup-Nummer: der Cup steht schon in der Chronik (addWin oben) → höchste Nummer; Test-Cup: die nächste
+    const cupNr = await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + (t.test ? 1 : 0)).catch(() => null);
+    const { hofPodiumImage } = await import("./hofpodium.mjs"); // erst hier laden, damit der Bot auch ohne Bild-Modul startet
+    const img = await hofPodiumImage({
+      podium: t.podium.map((c) => ({ club: c })), cupNr: cupNr || null,
+      title: t.name, sub: `Finale: ${finalLine}`,
     }).catch((e) => { console.error("Siegerbild:", e); return null; });
     const text = V.hofText(t, t.members, titleNo, finalLine);
     if (img) await sendWithFile(hofCh, text, "hall-of-fame.png", img); else await sendMessage(hofCh, text);
