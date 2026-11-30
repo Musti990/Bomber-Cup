@@ -291,8 +291,9 @@ const STATUS = {
   geloescht: "🗑️ **Turnier abgebrochen**",
 };
 
+/** 📝 Anmeldung (Bomber-Aufbau): Lunte statt Kästchen, Fahrplan untereinander, Startfeld ohne Nummern, Nachrücker. */
 export function signupPanel(t, clubs = {}, prio = new Set()) {
-  const n = t.reg.length, f = fmtOf(n);
+  const n = t.reg.length, f = fmtOf(n), next = nextFmt(n);
   const closed = t.status !== "anmeldung";
   if (closed && t.premium) prio = new Set(t.premium);
   const real0 = t.reg.filter((c) => !isFreilos(c)), free = t.reg.filter(isFreilos);
@@ -300,41 +301,51 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   const ordered = [...real.slice(0, f || n), ...free, ...real.slice(f || n)];
   const playing = closed ? (t.playing.length ? t.playing : t.reg) : f ? ordered.slice(0, f) : ordered;
   const wait = closed ? t.wait : f ? ordered.slice(f).filter((c) => !isFreilos(c)) : [];
-  const num = (k) => `\`${String(k + 1).padStart(2, "0")}\``;
-  const who = (c) => (clubs[c]?.manager ? ` | <@${clubs[c].manager}>` : "");
-  const tl = (c, k, waitList) => isFreilos(c)
-    ? `${num(k)} 🎟️ **Freilos**`
-    : `${num(k)} ${flagOf(c)} **${esc(c)}**${prio.has(c) ? " 💎" : ""}${who(c)}${streamTag(clubs[c])}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
+  const who = (c) => (clubs[c]?.manager ? ` — <@${clubs[c].manager}>` : "");
+  const tl = (c, waitList) => isFreilos(c)
+    ? "🎟️ **Freilos**"
+    : `${prio.has(c) ? "💎 " : ""}${flagOf(c)} **${esc(c)}**${who(c)}${streamTag(clubs[c])}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
   const freeCount = playing.filter(isFreilos).length;
-  const target = f || MIN_TEAMS;
   const times = t.times, drawAt = times.draw ?? times.close, shut = t.status === "anmeldung" && regClosed(t);
-  const head = [
-    `## ${esc(t.name)}`,
-    `${shut ? `🔒 **Anmeldeschluss** · Gruppenauslosung um ${hhmm(drawAt)}` : STATUS[t.status]}\n⏰ **Anpfiff** <t:${unix(times.kickoff)}:F> · <t:${unix(times.kickoff)}:R>\n👥 **${playing.length}/${closed ? playing.length : target} Mannschaften** · 20 Min pro Runde`,
-  ];
-  const teamsText =
-    `### 👥 Mannschaften (${playing.length}${f && !closed ? "/" + f : ""})${freeCount ? ` · davon ${freeCount} Freilos` : ""}\n` +
-    (playing.length ? playing.map((c, k) => tl(c, k)).join("\n") : "_Noch keine Anmeldungen_") +
-    (wait.length ? `\n\n**⏳ Warteliste**\n${wait.map((c, k) => tl(c, k, true)).join("\n")}\n-# Rückt nach, wenn eine Mannschaft nicht eincheckt.` : "") +
+  // --- Kopf ---
+  const state = shut ? `🔒 **Anmeldeschluss** · Gruppenauslosung um ${hhmm(drawAt)}` : t.status === "anmeldung" ? `🟢 **Anmeldung offen** – bis ${hhmm(times.close)}` : STATUS[t.status];
+  const head = `## 💣 ${esc(t.name)}\n${state}\n🧨 **Zündung:** <t:${unix(times.kickoff)}:F> · <t:${unix(times.kickoff)}:R>`;
+  // --- Format + Lunte ---
+  const fuse = (part) => { const k = Math.max(0, Math.min(18, Math.round(part * 18))); return `🧨${"━".repeat(k)}${"┄".repeat(18 - k)}💥`; };
+  let format;
+  if (!f) {
+    format = `### 🎯 Turnier-Format\n⚠️ **Noch kein Format** – mindestens ${MIN_TEAMS} Teams nötig.\n${fuse(n / MIN_TEAMS)}\n**${n} von ${MIN_TEAMS}** · noch ${MIN_TEAMS - n} bis der Cup stattfindet`;
+  } else {
+    const d = closed && t.rule ? t.rule : koRule(f, t?.koChoice || 0);
+    const size = closed ? playing.length || f : f;
+    format = `### 🎯 Turnier-Format\n**${size} Teams · ${d.g.length} Gruppen à 6 · danach ${KO_NAME[d.ko]}**\nWeiter: ${koRuleText(d)}`;
+    if (!closed) format += next ? `\n${fuse((n - f) / (next - f))}\n**${n} angemeldet** · ${f}er-Feld steht · noch ${next - n} bis zum ${next}er-Feld` : `\n${fuse(1)}\nMaximales Feld erreicht – weitere Teams kommen auf die Nachrückerliste`;
+  }
+  // --- Fahrplan ---
+  const plan = `### 🕘 Fahrplan\n\`${hhmm(times.close)}\` Anmelde- & Abmeldeschluss\n\`${hhmm(drawAt)}\` Gruppenauslosung · Check-in startet\n\`${hhmm(times.checkinEnd)}\` Check-in-Ende\n\`${hhmm(times.kickoff)}\` Anpfiff · Spieltage: ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")}\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`;
+  // --- Startfeld + Nachrücker ---
+  const teams =
+    `### 💣 Startfeld · ${playing.length}${freeCount ? ` (davon ${freeCount} Freilos)` : ""}\n` +
+    (playing.length ? playing.map((c) => tl(c)).join("\n") : "_Noch keine Anmeldungen_") +
+    (wait.length ? `\n\n### ⏳ Nachrücker · ${wait.length}\n${wait.map((c) => tl(c, true)).join("\n")}\n-# Rücken nach, wenn ein Team beim Check-in fehlt` : "") +
     (freeCount ? "\n-# 🎟️ Wer gegen ein Freilos spielt, gewinnt automatisch 3:0. Freilose kommen nie weiter." : "") +
-    (playing.concat(wait).some((c) => prio.has(c)) ? "\n-# 💎 Premium-Teams haben bei der Anmeldung Vorrang." : "");
+    (playing.concat(wait).some((c) => prio.has(c)) ? "\n-# 💎 Premium-Teams stehen vorne" : "");
   const buttons = [];
-  if (t.status === "anmeldung" && !shut) buttons.push(row(btn("Anmelden", "cup_join", 1, { emoji: { name: "⭐" } }), btn("Abmelden", "cup_leave")));
-  if (t.status === "checkin" && t.wait.length) buttons.push(row(btn("Warteliste: Einchecken", "cup_waitci", 3, { emoji: { name: "✅" } })));
+  if (t.status === "anmeldung" && !shut) buttons.push(row(btn("Ich bin dabei", "cup_join", 1, { emoji: { name: "💣" } }), btn("Abmelden", "cup_leave")));
+  if (t.status === "checkin" && t.wait.length) buttons.push(row(btn("Nachrücker: Einchecken", "cup_waitci", 3, { emoji: { name: "✅" } })));
   return {
     flags: V2,
     components: [box(
       gallery(`${site()}/banner-anmeldung.jpg`),
-      txt(head.join("\n")),
+      txt(head),
       line(),
-      txt(formatBlock(closed ? t.playing.length || n : n, closed, t).replace(/^\*\*🏟️ Format: (\d+)er\*\*/, "### 🏟️ Turnierplan: $1er-Format").replace(/^\*\*⚠️ Noch kein Format\*\*/, "### ⚠️ Noch kein Format")),
+      txt(format),
       line(),
-      txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmelde- & Abmeldeschluss · ${hhmm(drawAt)} Gruppenauslosung · ${hhmm(drawAt)}–${hhmm(times.checkinEnd)} Check-in · ${hhmm(times.kickoff)} Anpfiff\n**Spieltage:** ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")} · danach K.-o.-Runde\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`),
+      txt(plan),
       line(),
-      txt(teamsText.slice(0, 3000)),
+      txt(teams.slice(0, 3000)),
       ...(buttons.length ? [line(false), ...buttons] : []),
       langButtons("signup"),
-      txt("-# Bomber Cup Bot"),
     )],
   };
 }
