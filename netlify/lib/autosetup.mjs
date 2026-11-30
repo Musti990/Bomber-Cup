@@ -167,7 +167,10 @@ async function moveRoleToTop(roleId) {
   const me = await discord(`/guilds/${G()}/members/${process.env.DISCORD_APP_ID}`);
   const botTop = Math.max(0, ...all.filter((r) => me?.roles?.includes(r.id)).map((r) => r.position));
   if (!botTop) return;
-  await discord(`/guilds/${G()}/roles`, "PATCH", [{ id: roleId, position: botTop - 1 }]);
+  // alle Rollen unter dem Bot neu durchnummerieren: die Rolle zuerst, der Rest in alter Reihenfolge darunter
+  const below = all.filter((r) => r.position < botTop && r.position > 0 && r.id !== roleId && !r.managed).sort((x, y) => y.position - x.position);
+  const order = [roleId, ...below.map((r) => r.id)];
+  await discord(`/guilds/${G()}/roles`, "PATCH", order.map((id, k) => ({ id, position: botTop - 1 - k })));
 }
 
 /** Rollen verknüpfen bzw. anlegen */
