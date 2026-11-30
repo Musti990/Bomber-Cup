@@ -322,7 +322,8 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
     if (!closed) format += next ? `\n${fuse((n - f) / (next - f))}\n**${n} angemeldet** · ${f}er-Feld steht · noch ${next - n} bis zum ${next}er-Feld` : `\n${fuse(1)}\nMaximales Feld erreicht – weitere Teams kommen auf die Nachrückerliste`;
   }
   // --- Fahrplan ---
-  const plan = `### 🕘 Fahrplan\n\`${hhmm(times.close)}\` Anmelde- & Abmeldeschluss\n\`${hhmm(drawAt)}\` Gruppenauslosung · Check-in startet\n\`${hhmm(times.checkinEnd)}\` Check-in-Ende\n\`${hhmm(times.kickoff)}\` Anpfiff · Spieltage: ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")}\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`;
+  // Uhrzeiten fett (in `Code-Schrift` zeigt Discord <t:…> nicht als Uhrzeit an)
+  const plan = `### 🕘 Fahrplan\n🔒 **${hhmm(times.close)}** · Anmelde- & Abmeldeschluss\n🎲 **${hhmm(drawAt)}** · Gruppenauslosung · Check-in startet\n✅ **${hhmm(times.checkinEnd)}** · Check-in-Ende\n💥 **${hhmm(times.kickoff)}** · Anpfiff\n⚽ **Spieltage:** ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")}\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`;
   // --- Startfeld + Nachrücker ---
   const teams =
     `### 💣 Startfeld · ${playing.length}${freeCount ? ` (davon ${freeCount} Freilos)` : ""}\n` +
