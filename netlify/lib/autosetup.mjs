@@ -149,7 +149,7 @@ export async function setupRoles() {
 }
 
 /** Hauptfunktion: plant alles und stellt die Aufträge in die Warteschlange */
-export async function setupAll({ create = true, perms = true, kickoff = "20:00" } = {}) {
+export async function setupAll({ create = true, perms = true, kickoff = "21:00" } = {}) {
   const roles = await setupRoles();
   const all = (await discord(`/guilds/${G()}/channels`)) || [];
   const text = all.filter((c) => c.type === 0 || c.type === 5);
@@ -174,7 +174,7 @@ export async function setupAll({ create = true, perms = true, kickoff = "20:00" 
   }
   if (perms) for (const p of PLAN) if (found[p.key]) jobs.push({ k: "perm", ch: found[p.key], prof: p.prof });
   // Wochenplan für gefundene Tageskanäle
-  const ko = parseTime(kickoff) || "20:00";
+  const ko = parseTime(kickoff) || "21:00";
   jobs.push({ k: "panels" });
   await mutate("setupjobs", (q) => { q.list = jobs; q.kickoff = ko; q.cats = {}; q.done = 0; q.total = jobs.length; }, { initial: {} });
   let lock = null;
@@ -226,7 +226,7 @@ export async function processSetupJobs(budgetMs = 8000) {
       const c = await discord(`/guilds/${G()}/channels`, "POST", { name: job.name, type: 0, parent_id: q.cats?.[job.cat] || undefined, permission_overwrites: overwrites(job.prof, cfg.roles || {}) });
       ok = !!c;
       if (c && !job.day) await mutate("config", (x) => { x.channels[job.key] = c.id; });
-      if (c && job.day) await setDay(job.day, c.id, q.kickoff || "20:00");
+      if (c && job.day) await setDay(job.day, c.id, q.kickoff || "21:00");
     }
     if ((job.k === "perm" || job.k === "rename") && !(await isOwnChannel(job.ch))) { await mutate("setupjobs", (x) => { x.list.shift(); x.done = (x.done || 0) + 1; }); continue; } // Sicher-Modus
     if (job.k === "perm") {
@@ -255,7 +255,7 @@ export async function processSetupJobs(budgetMs = 8000) {
 }
 
 async function setDay(day, ch, kickoff) {
-  const k = parseTime(kickoff) || "20:00";
+  const k = parseTime(kickoff) || "21:00";
   const post = toMinutes(k) - 60 > toMinutes("12:00") ? "12:00" : "08:00";
   await mutate("zeitplan", (p) => { const old = p[day]; if (old?.channelId === ch) return; /* schon eingestellt → Anpfiff, Uhrzeit und Name bleiben */ p[day] = { channelId: ch, kickoff: k, post, name: "Bomber Cup", lastPosted: old?.channelId === ch ? old.lastPosted ?? null : null }; }, { initial: {} });
 }

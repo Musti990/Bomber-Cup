@@ -27,14 +27,17 @@ export function createTournament({ channelId, name, day, date, times }) {
 }
 
 // ---------- Anmeldung ----------
-export function register(t, clubName) {
-  if (t.status !== "anmeldung") throw new Error("Die Anmeldung ist geschlossen.");
+/** Anmelde-/Abmeldeschluss erreicht? (Auslosung kann später sein) */
+export const regClosed = (t, now = Date.now()) => t.status !== "anmeldung" || (!!t.times?.close && now >= t.times.close);
+
+export function register(t, clubName, { force = false } = {}) {
+  if (t.status !== "anmeldung" || (!force && regClosed(t))) throw new Error("Die Anmeldung ist geschlossen.");
   if (t.reg.includes(clubName)) throw new Error("Deine Mannschaft ist bereits angemeldet.");
   t.reg.push(clubName);
   return t.reg.length;
 }
-export function unregister(t, clubName) {
-  if (t.status !== "anmeldung") throw new Error("Abmelden geht nur, solange die Anmeldung offen ist.");
+export function unregister(t, clubName, { force = false } = {}) {
+  if (t.status !== "anmeldung" || (!force && regClosed(t))) throw new Error("Abmelden geht nur, solange die Anmeldung offen ist.");
   if (!t.reg.includes(clubName)) throw new Error("Deine Mannschaft ist nicht angemeldet.");
   t.reg = t.reg.filter((c) => c !== clubName);
 }

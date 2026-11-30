@@ -1,7 +1,7 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO } from "./co.mjs";
 import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
-import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf } from "./tournament.mjs";
+import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
 
@@ -265,12 +265,12 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
     ? `${num(k)} 🎟️ **Freilos**`
     : `${num(k)} ${flagOf(c)} **${esc(c)}**${prio.has(c) ? " 💎" : ""}${who(c)}${streamTag(clubs[c])}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
   const freeCount = playing.filter(isFreilos).length;
-  const target = f || 8;
-  const times = t.times;
+  const target = f || MIN_TEAMS;
+  const times = t.times, drawAt = times.draw ?? times.close, shut = t.status === "anmeldung" && regClosed(t);
   const head = [
     `## ${esc(t.name)}`,
     ...(t.ticketOnly ? ["🎫 **Sonderturnier** – Teilnahme nur mit **Sonderturnier-Ticket** aus dem Shop. Das Ticket wird beim Check-in eingelöst."] : []),
-    `${STATUS[t.status]}\n⏰ **Anpfiff** <t:${unix(times.kickoff)}:F> · <t:${unix(times.kickoff)}:R>\n👥 **${playing.length}/${closed ? playing.length : target} Mannschaften** · 20 Min pro Runde`,
+    `${shut ? `🔒 **Anmeldeschluss** · Gruppenauslosung um ${hhmm(drawAt)}` : STATUS[t.status]}\n⏰ **Anpfiff** <t:${unix(times.kickoff)}:F> · <t:${unix(times.kickoff)}:R>\n👥 **${playing.length}/${closed ? playing.length : target} Mannschaften** · 20 Min pro Runde`,
   ];
   const teamsText =
     `### 👥 Mannschaften (${playing.length}${f && !closed ? "/" + f : ""})${freeCount ? ` · davon ${freeCount} Freilos` : ""}\n` +
@@ -279,7 +279,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
     (freeCount ? "\n-# 🎟️ Wer gegen ein Freilos spielt, gewinnt automatisch 3:0. Freilose kommen nie weiter." : "") +
     (playing.concat(wait).some((c) => prio.has(c)) ? "\n-# 💎 Premium-Teams haben bei der Anmeldung Vorrang." : "");
   const buttons = [];
-  if (t.status === "anmeldung") buttons.push(row(btn("Anmelden", "cup_join", 1, { emoji: { name: "⭐" } }), btn("Abmelden", "cup_leave")));
+  if (t.status === "anmeldung" && !shut) buttons.push(row(btn("Anmelden", "cup_join", 1, { emoji: { name: "⭐" } }), btn("Abmelden", "cup_leave")));
   if (t.status === "checkin" && t.wait.length) buttons.push(row(btn("Warteliste: Einchecken", "cup_waitci", 3, { emoji: { name: "✅" } })));
   return {
     flags: V2,
@@ -289,7 +289,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
       line(),
       txt(formatBlock(closed ? t.playing.length || n : n, closed, t).replace(/^\*\*🏟️ Format: (\d+)er\*\*/, "### 🏟️ Turnierplan: $1er-Format").replace(/^\*\*⚠️ Noch kein Format\*\*/, "### ⚠️ Noch kein Format")),
       line(),
-      txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmeldeschluss · ${hhmm(times.close)} Auslosung · ${hhmm(times.checkinEnd)} Check-in-Ende · ${hhmm(times.kickoff)} Anpfiff`),
+      txt(`### ⏰ Ablauf\n${hhmm(times.close)} Anmelde- & Abmeldeschluss · ${hhmm(drawAt)} Gruppenauslosung · ${hhmm(drawAt)}–${hhmm(times.checkinEnd)} Check-in · ${hhmm(times.kickoff)} Anpfiff`),
       line(),
       txt(teamsText.slice(0, 3000)),
       ...(buttons.length ? [line(false), ...buttons] : []),

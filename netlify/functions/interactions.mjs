@@ -220,7 +220,7 @@ async function adminPanelClick(i, context, cfg) {
       if (id === "adm:close" && t.status !== "anmeldung") return eph("Die Anmeldung ist schon geschlossen.");
       if (id === "adm:ciend" && t.status !== "checkin") return eph("Gerade läuft kein Check-in.");
       const now = Date.now() - 1000;
-      await mutate(tKey(t.channelId), (x) => { if (id === "adm:close") x.times.close = Math.min(x.times.close, now); else { x.times.checkinEnd = Math.min(x.times.checkinEnd, now); x.times.kickoff = Math.min(x.times.kickoff, now); } });
+      await mutate(tKey(t.channelId), (x) => { if (id === "adm:close") { x.times.close = Math.min(x.times.close, now); x.times.draw = Math.min(x.times.draw ?? now, now); } else { x.times.checkinEnd = Math.min(x.times.checkinEnd, now); x.times.kickoff = Math.min(x.times.kickoff, now); } });
       return eph(id === "adm:close" ? "⏩ **Anmeldeschluss gesetzt** – in der nächsten Minute wird ausgelost und der Check-in startet." : "✅ **Check-in endet jetzt** – in der nächsten Minute werden die Gruppen gepostet, danach wird **Spieltag 1** freigegeben.");
     }
     case "adm:cancel": return eph("⚠️ **Cup wirklich abbrechen?** Alle Turnier-Rollen werden entfernt, Ergebnisse zählen nicht.", { components: [{ type: 1, components: [{ type: 2, style: 2, label: "Nein", custom_id: "adm:nop" }, { type: 2, style: 4, label: "Ja, abbrechen", custom_id: "adm:cancelok" }] }] });
@@ -235,7 +235,7 @@ async function adminPanelClick(i, context, cfg) {
     case "adm:addpick": {
       const name = i.data.values?.[0];
       return background(i, context, async () => {
-        const { value: t } = await mutate(tKey(ch), (x) => { if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
+        const { value: t } = await mutate(tKey(ch), (x) => { if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name, { force: true }); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
         await F.refreshSignup(t);
         return `✅ **${V.esc(name)}** ist jetzt auf der Liste${t.status === "checkin" ? " und eingecheckt" : ""}.`;
       }, { update: true });
@@ -478,7 +478,7 @@ async function setup(i, context, cfg) {
   }
   if (sub.name === "alles") {
     return background(i, context, async () => {
-      const r = await AS.setupAll({ create: o.fehlende_erstellen ?? true, perms: o.rechte_setzen ?? true, kickoff: o.anpfiff ?? "20:00" });
+      const r = await AS.setupAll({ create: o.fehlende_erstellen ?? true, perms: o.rechte_setzen ?? true, kickoff: o.anpfiff ?? "21:00" });
       await AS.processSetupJobs(5000); // kurz halten: Netlify beendet Funktionen nach ca. 10 s – der Rest läuft im Minuten-Timer weiter
       const pr = await AS.setupProgress();
       const name = (k) => (k.startsWith("day") ? DAYS[Number(k.slice(3)) - 1] : CHANNEL_TYPES[k] || k);
@@ -546,7 +546,7 @@ async function schedule(i, context) {
   o.kanal = o.kanal || i.channel_id; // ohne Auswahl: aktueller Kanal
   if (sub.name === "setzen") {
     const kickoff = parseTime(o.anpfiff), post = parseTime(o.posten ?? "12:00");
-    if (!kickoff) return eph("Anpfiff bitte so angeben: `20:00`");
+    if (!kickoff) return eph("Anpfiff bitte so angeben: `21:00`");
     if (!post) return eph("Posting-Zeit bitte so angeben: `12:00`");
     if (toMinutes(post) > toMinutes(kickoff) - 62) return eph(`Die Liste muss vor dem Anmeldeschluss (${minutesToHHMM(toMinutes(kickoff) - 60)}) gepostet werden.`);
     const entry = { channelId: o.kanal, kickoff, post, name: (o.name ?? "Bomber Cup").trim(), advance: false };
@@ -560,8 +560,8 @@ async function schedule(i, context) {
   if (sub.name === "woche") {
     const m = String(o.start || "").trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
     if (!m) return eph("Startdatum bitte so angeben: `29.10.2026`");
-    const kickoff = parseTime(o.anpfiff ?? "20:00"), post = parseTime(o.posten ?? "23:00");
-    if (!kickoff || !post) return eph("Uhrzeiten bitte so angeben: `20:00`");
+    const kickoff = parseTime(o.anpfiff ?? "21:00"), post = parseTime(o.posten ?? "23:00");
+    if (!kickoff || !post) return eph("Uhrzeiten bitte so angeben: `21:00`");
     if (toMinutes(post) <= toMinutes(kickoff)) return eph("Die neue Liste muss **nach** dem Anpfiff gepostet werden (z. B. 23:00), sonst kollidiert sie mit dem laufenden Cup.");
     return background(i, context, async () => {
       const lines = await F.setupWeek({ startY: Number(m[3]), startMo: Number(m[2]), startD: Number(m[1]), kickoff, post, name: (o.name ?? "Bomber Cup").trim() });
@@ -589,7 +589,7 @@ async function schedule(i, context) {
 async function manualCup(i, context) {
   const o = opts(i.data.options);
   const kickoff = parseVienna(o.anpfiff);
-  if (!kickoff) return eph("Anpfiff bitte so angeben: `31.10.2026 20:00`");
+  if (!kickoff) return eph("Anpfiff bitte so angeben: `31.10.2026 21:00`");
   if (kickoff - 60 * 60000 < Date.now() + 2 * 60000) return eph("Der Anmeldeschluss (60 Min. vor Anpfiff) muss in der Zukunft liegen.");
   return background(i, context, async () => {
     const cfg0 = await getConfig();
@@ -656,7 +656,7 @@ async function admin(i, context, cfg) {
       const t0 = await get(tKey(ch));
       if (!t0) throw new Error(o.tag ? `Für ${DAYS[o.tag - 1]} gibt es gerade keine Anmeldeliste.` : "In diesem Kanal gibt es keine Anmeldeliste – gib den Tag an, z. B. `tag: Montag`.");
       const { value: t } = await mutate(tKey(ch), (t) => {
-        if (t.status === "anmeldung") return T.unregister(t, name);
+        if (t.status === "anmeldung") return T.unregister(t, name, { force: true });
         if (t.status === "checkin" && t.wait?.includes(name)) { t.wait = t.wait.filter((c) => c !== name); t.waitChecked = (t.waitChecked || []).filter((c) => c !== name); return; }
         throw new Error(t.status === "checkin" ? "Nach der Auslosung kann nur noch die Warteliste bearbeitet werden. Spielt das Team schon mit, lass es nicht einchecken – es wird dann automatisch ersetzt." : "Die Anmeldung ist schon vorbei.");
       });

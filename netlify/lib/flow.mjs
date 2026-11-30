@@ -244,7 +244,9 @@ export async function refreshSignup(t) {
 }
 
 /** Zeiten aus dem Anpfiff: Anmeldeschluss/Auslosung 60 Min. vorher, Check-in-Ende 5 Min. vorher */
-export const timesFromKickoff = (kickoff) => ({ close: kickoff - 60 * 60000, checkinEnd: kickoff - 5 * 60000, kickoff });
+// Bomber-Ablauf (bei Anpfiff 21:00): 18:30 Anmelde- und Abmeldeschluss · 19:00 Gruppenauslosung, Check-in startet · 20:00 Check-in-Ende · 21:00 Anpfiff
+export const timesFromKickoff = (kickoff) => ({ close: kickoff - 150 * 60000, draw: kickoff - 120 * 60000, checkinEnd: kickoff - 60 * 60000, kickoff });
+export const drawTime = (t) => t.times.draw ?? t.times.close;
 
 /** Wochenplan: zur Posting-Zeit die Liste des Tages posten */
 export async function runSchedule(now = Date.now()) {
@@ -665,7 +667,14 @@ export async function cancelTournament(channelId) {
 
 /** Zeitgesteuerte Schritte eines Turniers (vom Timer jede Minute aufgerufen) */
 export async function runTimers(t, now = Date.now()) {
-  if (t.status === "anmeldung" && now >= t.times.close) return doDraw(t.channelId);
+  if (t.status === "anmeldung" && now >= drawTime(t)) return doDraw(t.channelId);
+  // Anmeldeschluss erreicht, Auslosung kommt später → Anmelde-Post einmal auf „geschlossen“ umstellen
+  if (t.status === "anmeldung" && now >= t.times.close && !t.closedShown) {
+    const { value } = await mutate(tKey(t.channelId), (x) => { x.closedShown = true; });
+    await refreshSignup(value);
+    botLog(`🔒 **Anmeldeschluss** in <#${t.channelId}> – Auslosung um <t:${Math.floor(drawTime(t) / 1000)}:t>`);
+    return;
+  }
   if (t.status === "checkin" && t.autoCheckin) await mutate(tKey(t.channelId), (x) => { for (const n of x.reg) if (!x.checked.includes(n)) { try { T.checkIn(x, n); } catch { /* schon drin */ } } });
   if (t.status === "checkin" && now >= t.times.checkinEnd) return doCheckinEnd(t.channelId);
   if (t.status === "gruppen" && !t.kickoffDone && now >= t.times.kickoff) return doKickoff(t.channelId);
@@ -764,7 +773,7 @@ export async function fastForwardTestCup(channelId) {
   const { value } = await mutate(tKey(channelId), (x) => {
     if (!x.test) throw new Error("Hier läuft kein Test-Cup.");
     x.autoCheckin = true;
-    x.times = { ...x.times, close: Math.min(x.times.close, now), checkinEnd: Math.min(x.times.checkinEnd, now), kickoff: Math.min(x.times.kickoff, now) };
+    x.times = { ...x.times, close: Math.min(x.times.close, now), draw: Math.min(x.times.draw ?? now, now), checkinEnd: Math.min(x.times.checkinEnd, now), kickoff: Math.min(x.times.kickoff, now) };
   });
   return value;
 }

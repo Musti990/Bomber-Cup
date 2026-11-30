@@ -39,7 +39,7 @@ const COMMANDS = [
     name: "cup-turnier", description: "Neuen Cup erstellen – Liste kommt in den Anmelde-Kanal (Turnierleitung)",
     options: [
       { type: 3, name: "name", description: "Name des Turniers", required: true, max_length: 60 },
-      { type: 3, name: "anpfiff", description: "Anpfiff, z. B. 31.10.2026 20:00", required: true },
+      { type: 3, name: "anpfiff", description: "Anpfiff, z. B. 31.10.2026 21:00", required: true },
     ],
   },
   { name: "cup-ergebnis", description: "Ergebnis deines Spiels melden" },

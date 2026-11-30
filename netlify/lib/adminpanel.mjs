@@ -70,7 +70,7 @@ export function koPick(cur = 0, t = null) {
 const modal = (id, title, fields) => ({ type: 9, data: { custom_id: id, title, components: fields.map((f) => row({ type: 4, style: f.long ? 2 : 1, required: f.req !== false, ...f, long: undefined, req: undefined })) } });
 export const newCupModal = () => modal("admm:new", "Neuer Cup", [
   { custom_id: "name", label: "Name des Cups", min_length: 3, max_length: 60, placeholder: "z. B. Bomber Cup #1" },
-  { custom_id: "anpfiff", label: "Anpfiff (TT.MM.JJJJ HH:MM)", min_length: 10, max_length: 16, placeholder: "28.11.2026 20:00" },
+  { custom_id: "anpfiff", label: "Anpfiff (TT.MM.JJJJ HH:MM)", min_length: 10, max_length: 16, placeholder: "28.11.2026 21:00" },
 ]);
 export const resultModal = () => modal("admm:result", "Ergebnis festlegen", [
   { custom_id: "spiel", label: "Spiel-Nr. (siehe Offene Spiele)", max_length: 4, placeholder: "z. B. 7" },
