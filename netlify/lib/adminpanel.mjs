@@ -142,7 +142,7 @@ export function panelPick() {
   const o = (label, value, emoji) => ({ label, value, emoji: { name: emoji } });
   return { content: "📌 **Welches Panel soll neu gepostet werden?**\n-# Es erscheint unten in seinem Kanal, das alte wird gelöscht. Anderer Kanal: dort `/cup-einrichten kanal typ: …` ausführen.", components: [row({ type: 3, custom_id: "adm:postpick", placeholder: "Panel wählen…", options: [
     o("Regelwerk", "rules", "📜"), o("Rollenauswahl", "roles", "🎭"), o("Team registrieren", "reg", "✍️"), o("Meine Mannschaft", "team", "🛡️"),
-    o("Mannschaftsübersicht", "over", "👥"), o("Sperrliste", "ban", "🚫"), o("Support (Tickets)", "support", "🎫"),
+    o("Mannschaftsübersicht", "over", "👥"), o("Spieler-Sperren", "ban", "🚫"), o("Team-Sperren", "banteam", "⛔"), o("Support (Tickets)", "support", "🎫"),
     o("Live-Spielplan", "live", "📺"), o("EA-Verknüpfungen (EA-Status)", "eastatus", "📡"), o("Admin-Panel", "adminpanel", "🛠️"),
   ] })] };
 }

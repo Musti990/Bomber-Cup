@@ -93,7 +93,7 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
+  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
   const t = await F.activeTournament();
@@ -114,7 +114,7 @@ function auditEntry(i, cfg) {
   if (i.type !== 3 && i.type !== 5) return null;
   const id = i.data.custom_id || "";
   let ok = false;
-  if (id.startsWith("ban_")) ok = isStaff(i, cfg);
+  if (id.startsWith("ban_") || id.startsWith("bant_")) ok = isStaff(i, cfg);
   else if (id.startsWith("reset_ok:")) ok = isAdmin(i, cfg);
   else if (id.startsWith("tk_")) ok = SUP.isTicketStaff(i.member, cfg);
   return ok ? AU.describeComponent(i) : null;
@@ -1050,6 +1050,8 @@ async function component(i, context) {
     if (id !== "cup_leave") {
       const b = await B.findBan(F.membersOf(await getClubs(), mine.club));
       if (b) return eph(`❌ ${flagOf(mine.club)} **${V.esc(mine.club)}** kann sich nicht anmelden: <@${b.user}> ${banText(b)}.`);
+      const tb = await B.teamBanOf(mine.club);
+      if (tb) return eph(`⛔ ${flagOf(mine.club)} **${V.esc(mine.club)}** kann sich nicht anmelden: Das Team ${banText(tb)}.`);
     }
     if (id === "cup_join" && !(await F.rulesAccepted(uid))) return eph(`📜 Bitte akzeptiere zuerst das Regelwerk${cfg.channels.rules ? ` in <#${cfg.channels.rules}>` : ""} – danach kannst du deine Mannschaft anmelden.`);
     const { value: t, result } = await mutate(tKey(i.channel_id), (t) => {
@@ -1094,8 +1096,27 @@ async function component(i, context) {
     }
     if (id.startsWith("ban_note:")) return V.banNoteModal(id.slice("ban_note:".length));
     if (id.startsWith("ban_ok:")) return doBan(i, context, id.slice("ban_ok:".length), "");
-    if (id === "ban_lift") { const bans = await B.getActiveBans(); return reply(i, bans.length ? V.banLiftPicker(bans) : { content: "Aktuell ist niemand gesperrt.", components: [] }); }
+    if (id === "ban_lift") { const bans = await B.getPlayerBans(); return reply(i, bans.length ? V.banLiftPicker(bans) : { content: "Aktuell ist niemand gesperrt.", components: [] }); }
     if (id === "ban_lift_pick") { const u = i.data.values[0]; later(context, () => B.lift(u, uid)); return reply(i, { content: `✅ Sperre von <@${u}> wird aufgehoben.`, components: [] }); }
+  }
+
+  // --- Team-Sperren (eigener Kanal) ---
+  if (id.startsWith("bant_")) {
+    if (!isStaff(i, cfg)) return reply(i, { content: "❌ Sperren können nur die **Turnierleitung** und **Mods**.", components: [] });
+    if (id === "bant_start") {
+      const names = Object.keys(await getClubs()).sort((a, b) => a.localeCompare(b, "de"));
+      if (!names.length) return eph("Es gibt noch keine Teams.");
+      return names.length <= 25 ? reply(i, V.banTeamPick(names)) : V.banTeamSearchModal(); // viele Teams: per Name suchen
+    }
+    if (id === "bant_lift") { const bans = await B.getTeamBans(); return reply(i, bans.length ? V.banTeamLiftPicker(bans) : { content: "Aktuell ist kein Team gesperrt.", components: [] }); }
+    if (id === "bant_lift_pick") { const c = i.data.values[0]; later(context, () => B.liftTeam(c, uid)); return reply(i, { content: `✅ Team-Sperre von **${V.esc(c)}** wird aufgehoben.`, components: [] }); }
+    if (id === "bant_team") { const c = i.data.values[0]; await set(`bantpend:${uid}`, { club: c, at: Date.now() }); return reply(i, V.banTeamStep2(c)); }
+    const club = (await get(`bantpend:${uid}`))?.club;
+    if (!club) return reply(i, { content: "⏱️ Bitte nochmal von vorne: **Team sperren**.", components: [] });
+    if (id === "bant_r") return reply(i, V.banTeamStep3(club, Number(i.data.values[0])));
+    if (id.startsWith("bant_d:")) return reply(i, V.banTeamStep4(club, Number(id.split(":")[1]), Number(i.data.values[0])));
+    if (id.startsWith("bant_note:")) { const [, r, d] = id.split(":"); return V.banTeamNoteModal(r, d); }
+    if (id.startsWith("bant_ok:")) { const [, r, d] = id.split(":"); return doTeamBan(i, context, club, r, d, ""); }
   }
 
   // --- Größenvideo ---
@@ -1208,6 +1229,21 @@ async function modal(i, context) {
     }, { update: isEphemeralMsg(i) });
   }
 
+  if (id === "bant_search") {
+    if (!isStaff(i, cfg)) return eph("❌ Sperren können nur die **Turnierleitung** und **Mods**.");
+    const q = String(v.q || "").trim().toLowerCase();
+    const names = Object.keys(await getClubs()).filter((n) => n.toLowerCase().includes(q)).sort((a, b) => a.localeCompare(b, "de"));
+    if (!names.length) return eph(`Kein Team gefunden für „${V.esc(v.q || "")}“.`);
+    if (names.length === 1) { await set(`bantpend:${uid}`, { club: names[0], at: Date.now() }); return { type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...V.banTeamStep2(names[0]) } }; }
+    return { type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...V.banTeamPick(names), content: `**Schritt 1 · Welches Team?** ${names.length > 25 ? "(die ersten 25 Treffer – genauer suchen für weniger)" : ""}` } };
+  }
+  if (id.startsWith("bant_m:")) {
+    if (!isStaff(i, cfg)) return eph("❌ Sperren können nur die **Turnierleitung** und **Mods**.");
+    const club = (await get(`bantpend:${uid}`))?.club;
+    if (!club) return eph("⏱️ Bitte nochmal von vorne: **Team sperren**.");
+    const [, r, d] = id.split(":");
+    return doTeamBan(i, context, club, r, d, v.note?.trim() || "");
+  }
   if (id.startsWith("ban_m:")) {
     if (!isStaff(i, cfg)) return reply(i, { content: "❌ Sperren können nur die **Turnierleitung** und **Mods**.", components: [] });
     return doBan(i, context, id.slice("ban_m:".length), v.note?.trim() || "");
@@ -1335,6 +1371,12 @@ async function ticketComponent(i, context, cfg, id, uid) {
   return eph("Unbekannte Aktion.");
 }
 
+
+async function doTeamBan(i, context, club, r, d, note) {
+  const by = uidOf(i);
+  later(context, async () => { await B.banTeam(club, Number(r), Number(d), by, note); await del(`bantpend:${by}`).catch(() => {}); });
+  return reply(i, { content: `⛔ Team ${flagOf(club)} **${V.esc(club)}** ist ${d === "0" ? "**unbefristet** gesperrt (bis die Turnierleitung aufhebt)" : `für **${banDur(d)}** gesperrt`}. Die Liste in Team-Sperren wird aktualisiert, VM, Co-VM und Gruppenleiter bekommen eine Nachricht.`, components: [] });
+}
 
 async function doBan(i, context, rest, note) {
   const [u, r, d, both] = rest.split(":");

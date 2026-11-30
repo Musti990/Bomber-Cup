@@ -620,7 +620,7 @@ export function hofText(t, members, titleNo, finalLine, cupNr = null) {
 
 // ---------- Sperrliste ----------
 export function banPanel(bans, clubs) {
-  const clubOf = (u) => Object.entries(clubs).find(([, c]) => c.manager === u || isCo(c, u))?.[0];
+  const clubOf = (u) => Object.entries(clubs).find(([, c]) => c.manager === u || isCo(c, u) || leadIds(c).includes(u))?.[0];
   const lines = bans.map((b) => {
     const c = clubOf(b.user) || b.club;
     return `🚫 <@${b.user}>${c ? ` · ${flagOf(c)} **${esc(c)}**` : ""}\n${BAN_REASONS[b.reason]} · ${banIsPerm(b) ? "🔒 **unbefristet** (bis auf Weiteres)" : `bis <t:${unix(b.until)}:f> (<t:${unix(b.until)}:R>)`}`;
@@ -628,19 +628,63 @@ export function banPanel(bans, clubs) {
   return {
     embeds: [{
       color: COLOR,
-      title: "⛔ GESPERRT · BOMBER CUP",
+      title: "🚫 GESPERRTE SPIELER · BOMBER CUP",
       description:
-        "Wer den Cup-Abend sprengt – nicht erscheint, mitten im Turnier abhaut oder sich danebenbenimmt – landet hier.\n\n" +
+        "Wer den Cup-Abend sprengt – nicht erscheint, mitten im Turnier abhaut oder sich danebenbenimmt – landet hier.\n" +
+        "-# Solange ein gesperrter Spieler VM, Co-VM oder Gruppenleiter eines Teams ist, kann sich das Team nicht anmelden.\n\n" +
         "**Sperrgründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
         "\n\n" +
-        `**Auf der Bank (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Niemand gesperrt – weiter so!_"),
-      footer: { text: "Aktualisiert sich automatisch · Sperren: Turnierleitung & Mods" },
+        `**Auf der Bank (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Kein Spieler gesperrt – weiter so!_"),
+      footer: { text: "Aktualisiert sich automatisch · Ganze Teams: Kanal Team-Sperren" },
     }],
-    components: [row(btn("Person sperren", "ban_start", 4, { emoji: { name: "🚫" } }), btn("Sperre aufheben", "ban_lift", 2, { disabled: !bans.length }))],
+    components: [row(btn("Spieler sperren", "ban_start", 4, { emoji: { name: "🚫" } }), btn("Sperre aufheben", "ban_lift", 2, { disabled: !bans.length }))],
   };
 }
 
-export const banStep1 = () => ({ content: "**Schritt 1 · Wen sperren?** Wähle die Person (Manager oder Co-VM).", embeds: [], components: [row({ type: 5, custom_id: "ban_user", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 })] });
+/** ⛔ Liste der gesperrten Teams (eigener Kanal „Team-Sperren“) */
+export function banTeamPanel(bans) {
+  const lines = bans.map((b) => `⛔ ${flagOf(b.club)} **${esc(b.club)}**\n${BAN_REASONS[b.reason]} · ${banIsPerm(b) ? "🔒 **unbefristet** (bis auf Weiteres)" : `bis <t:${unix(b.until)}:f> (<t:${unix(b.until)}:R>)`}`);
+  return {
+    embeds: [{
+      color: 0xe02424,
+      title: "⛔ GESPERRTE TEAMS · BOMBER CUP",
+      description:
+        "Ganze Mannschaften, die gesperrt sind – sie können sich in dieser Zeit **zu keinem Cup anmelden**.\n\n" +
+        "**Sperrgründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
+        "\n\n" +
+        `**Gesperrte Teams (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Kein Team gesperrt – weiter so!_"),
+      footer: { text: "Aktualisiert sich automatisch · Einzelne Spieler: Kanal Spieler-Sperren" },
+    }],
+    components: [row(btn("Team sperren", "bant_start", 4, { emoji: { name: "⛔" } }), btn("Team-Sperre aufheben", "bant_lift", 2, { disabled: !bans.length }))],
+  };
+}
+
+// Team sperren – Schritte (das gewählte Team merkt sich der Bot pro Person, daher steht es nicht in den IDs)
+export const banTeamPick = (names) => ({
+  content: "**Schritt 1 · Welches Team sperren?**", embeds: [],
+  components: [row({ type: 3, custom_id: "bant_team", placeholder: "Team auswählen", options: names.slice(0, 25).map((n) => ({ label: n.slice(0, 100), value: n.slice(0, 100) })) })],
+});
+export const banTeamSearchModal = () => ({ type: 9, data: { custom_id: "bant_search", title: "Team sperren", components: [row({ type: 4, custom_id: "q", label: "Teamname (oder ein Teil davon)", style: 1, required: true, max_length: 40 })] } });
+export const banTeamStep2 = (club) => ({
+  content: `**Schritt 2 · Grund** für ${flagOf(club)} **${esc(club)}**`, embeds: [],
+  components: [row({ type: 3, custom_id: "bant_r", placeholder: "Grund auswählen", options: BAN_REASONS.map((r, i) => ({ label: r.slice(0, 100), value: String(i) })) })],
+});
+export const banTeamStep3 = (club, r) => ({
+  content: `**Schritt 3 · Dauer** für ${flagOf(club)} **${esc(club)}** – ${BAN_REASONS[r]}`, embeds: [],
+  components: [row({ type: 3, custom_id: `bant_d:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d), default: d === BAN_DEFAULT_DAYS })) })],
+});
+export const banTeamStep4 = (club, r, d) => ({
+  content: `**Bestätigen:** Team ${flagOf(club)} **${esc(club)}** ${d === 0 ? "**unbefristet** (bis zur Aufhebung)" : `für **${banDur(d)}**`} sperren – ${BAN_REASONS[r]}\n-# VM, Co-VM und Gruppenleiter bekommen eine Nachricht.`,
+  embeds: [],
+  components: [row(btn("Team sperren", `bant_ok:${r}:${d}`, 4, { emoji: { name: "⛔" } }), btn("Mit Notiz sperren", `bant_note:${r}:${d}`, 2))],
+});
+export const banTeamNoteModal = (r, d) => ({ type: 9, data: { custom_id: `bant_m:${r}:${d}`, title: "Team-Sperre mit Notiz", components: [row({ type: 4, custom_id: "note", label: "Notiz (nur für die Turnierleitung)", style: 2, required: true, max_length: 300 })] } });
+export const banTeamLiftPicker = (bans) => ({
+  content: "**Welche Team-Sperre aufheben?**", embeds: [],
+  components: [row({ type: 3, custom_id: "bant_lift_pick", placeholder: "Gesperrtes Team auswählen", options: bans.slice(0, 25).map((b) => ({ label: `${b.club} – ${banIsPerm(b) ? "unbefristet" : `bis ${new Date(b.until).toLocaleDateString("de-AT")}`}`.slice(0, 100), description: BAN_REASONS[b.reason].slice(0, 100), value: String(b.club).slice(0, 100) })) })],
+});
+
+export const banStep1 = () => ({ content: "**Schritt 1 · Welchen Spieler sperren?** Wähle die Person.\n-# Ganze Mannschaft sperren: Kanal **Team-Sperren**.", embeds: [], components: [row({ type: 5, custom_id: "ban_user", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 })] });
 
 export const banStep2 = (u) => ({
   content: `**Schritt 2 · Grund** für <@${u}>`, embeds: [],
@@ -653,12 +697,11 @@ export const banStep3 = (u, r) => ({
 });
 
 export const banStep4 = (u, r, d, partners = []) => ({
-  content: `**Bestätigen:** <@${u}> ${d === 0 ? "**unbefristet** (bis zur Aufhebung)" : `für **${banDur(d)}**`} sperren – ${BAN_REASONS[r]}${partners.length ? `\n-# ${partners.map((p) => `<@${p}>`).join(", ")} ${partners.length > 1 ? "gehören" : "gehört"} zur selben Mannschaft und ${partners.length > 1 ? "können" : "kann"} mitgesperrt werden.` : ""}`,
+  content: `**Bestätigen:** <@${u}> ${d === 0 ? "**unbefristet** (bis zur Aufhebung)" : `für **${banDur(d)}**`} sperren – ${BAN_REASONS[r]}${partners.length ? "\n-# Die ganze Mannschaft sperren? Das geht im Kanal **Team-Sperren**." : ""}`,
   embeds: [],
   components: [row(
     btn("Sperren", `ban_ok:${u}:${r}:${d}:1`, 4),
-    ...(partners.length ? [btn(partners.length > 1 ? "Ganze Mannschaft sperren" : "Beide sperren", `ban_ok:${u}:${r}:${d}:2`, 4)] : []),
-    btn("Mit Notiz sperren", `ban_note:${u}:${r}:${d}:${partners.length ? 2 : 1}`, 2),
+    btn("Mit Notiz sperren", `ban_note:${u}:${r}:${d}:1`, 2),
   )],
 });
 
