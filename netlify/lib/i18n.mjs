@@ -241,7 +241,7 @@ const P = [
   ["Schließen kann nur die Person selbst oder das Staff-Team.", "Only the person or the staff team can close it.", "Sadece kişinin kendisi veya ekip kapatabilir."],
   ["🔒 **Ticket wirklich schließen?** Der Kanal wird gelöscht, der Verlauf wird nicht gespeichert.", "🔒 **Really close the ticket?** The channel is deleted, the history is not saved.", "🔒 **Ticket'ı gerçekten kapatmak mı?** Kanal silinir, geçmiş kaydedilmez."],
   ["Du willst das Team von der Bomber Cup unterstützen? Wähle eine Position und füll das kurze Formular aus.", "Want to support the Bomber Cup team? Choose a position and fill out the short form.", "Bomber Cup ekibine destek olmak mı istiyorsun? Bir pozisyon seç ve kısa formu doldur."],
-  ["Die Admins melden sich bei dir im Benachrichtigungs-Kanal.", "The admins will get back to you in the notifications channel.", "Yöneticiler bildirim kanalında sana dönecek."],
+  ["Die Admins melden sich per Direktnachricht vom Bot bei dir.", "The admins will get back to you via a direct message from the bot.", "Yöneticiler bottan özel mesajla sana dönecek."],
   ["🔒 **Bewerbungen sind gerade geschlossen.** Schau später nochmal vorbei.", "🔒 **Applications are closed right now.** Check back later.", "🔒 **Başvurular şu an kapalı.** Daha sonra tekrar bak."],
   ["Hilft bei Streit, Regelverstößen und Sperren.", "Helps with disputes, rule violations and bans.", "Anlaşmazlıklar, kural ihlalleri ve yasaklarda yardım eder."],
   ["Beantwortet Tickets und hilft Mitgliedern weiter.", "Answers tickets and helps members.", "Ticket'ları yanıtlar ve üyelere yardım eder."],

@@ -163,6 +163,7 @@ async function createTeam(i, uid, name, ea, logo, eaGuess = "") {
   if (result === "eavergeben") return "Dieser EA-Club ist schon bei einem anderen Team eingetragen.";
   if (logo) await set(`logo:${name}`, { ...logo, v: v0 });
   (await import("../lib/botlog.mjs")).botLog(`🛡️ **Neues Team** „${name}“ von <@${uid}>${ea ? ` · EA: ${ea.name}` : " · ohne EA"}${logo ? " · mit Logo" : ""}`);
+  await (await import("../lib/teamlog.mjs")).teamLog(uid, `🛡️ **Neues Team:** ${flagOf(name)} **${V.esc(name)}** · Manager <@${uid}>${ea ? ` · EA-Club: ${V.esc(ea.name || "?")}` : " · ohne EA-Club"}`);
   await setNick(uid, nickFor(baseNameOf(i.member), "manager", name));
   await F.refreshRegPanel(); await F.refreshOverview();
   return { content: `🛡️ **Willkommen, Manager von ${V.esc(name)}!**\n🔗 EA-Club: ${ea ? `**${V.esc(ea.name || "?")}** ✅ verknüpft` : `⚠️ EA war gerade nicht erreichbar – später unter *Meine Mannschaft → EA-Club ändern* verknüpfen`}\n${logo ? "🖼️ Logo gespeichert" : "🖼️ Kein Logo – nachholen mit `/cup-logo bild:`"}\nDeine Mannschaft findest du in ${cfg.channels.team ? `<#${cfg.channels.team}>` : "Meine-Mannschaft"}.`, embeds: logo ? [{ color: COLOR, title: name, thumbnail: { url: V.logoUrl(name, v0) } }] : [], components: [] };
@@ -267,6 +268,7 @@ async function adminPanelClick(i, context, cfg) {
       return background(i, context, async () => {
         const { value: t } = await mutate(tKey(ch), (x) => { if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name, { force: true }); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
         await F.refreshSignup(t);
+        await (await import("../lib/teamlog.mjs")).teamLog(uidOf(i), `✅ **Angemeldet (durch Turnierleitung <@${uidOf(i)}>):** ${flagOf(name)} **${V.esc(name)}** · ${V.esc(t.name)} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`);
         return `✅ **${V.esc(name)}** ist jetzt auf der Liste${t.status === "checkin" ? " und eingecheckt" : ""}.`;
       }, { update: true });
     }
@@ -709,6 +711,7 @@ async function admin(i, context, cfg) {
         throw new Error(t.status === "checkin" ? "Nach der Auslosung kann nur noch die Warteliste bearbeitet werden. Spielt das Team schon mit, lass es nicht einchecken – es wird dann automatisch ersetzt." : "Die Anmeldung ist schon vorbei.");
       });
       await F.refreshSignup(t);
+      await (await import("../lib/teamlog.mjs")).teamLog(uidOf(i), `❌ **Abgemeldet (durch Turnierleitung <@${uidOf(i)}>):** ${flagOf(name)} **${V.esc(name)}** · ${V.esc(t.name)} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`);
       const users = F.membersOf(await getClubs(), name);
       if (users.length) await (await import("../lib/notify.mjs")).notify(users, { embeds: [{ color: COLOR, title: `${flagOf(name)} Von der Anmeldung entfernt`, description: `Eure Mannschaft **${name}** wurde von der Turnierleitung aus der Liste für **${t.name}** entfernt.${o.grund ? `\n**Grund:** ${o.grund}` : ""}` }] });
       return `✅ ${flagOf(name)} **${V.esc(name)}** wurde aus der Liste entfernt${users.length ? " und benachrichtigt" : ""}.`;
@@ -1020,6 +1023,11 @@ async function component(i, context) {
       const r = T.checkIn(t, mine.club); return r === "warteliste" ? "✅ Auf der Warteliste eingecheckt – du rückst nach, falls eine Mannschaft nicht eincheckt." : "✅ Eingecheckt.";
     }, { missing: "In diesem Kanal gibt es gerade keine Anmeldung." });
     later(context, () => F.refreshSignup(t));
+    if (id !== "cup_waitci") {
+      const f = T.fmtOf(t.reg.length), pos = t.reg.indexOf(mine.club) + 1;
+      const where = id === "cup_join" ? (f && pos > f ? ` · Warteliste Platz ${pos - f}` : ` · Platz ${pos}`) : "";
+      later(context, async () => (await import("../lib/teamlog.mjs")).teamLog(uid, `${id === "cup_join" ? "✅ **Angemeldet:**" : "❌ **Abgemeldet:**"} ${flagOf(mine.club)} **${V.esc(mine.club)}** · <@${uid}> · ${V.esc(t.name)}${where} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`));
+    }
     return eph(result);
   }
 
@@ -1152,7 +1160,7 @@ async function modal(i, context) {
     if (!SUP.POSITIONS[pos]) return eph("Unbekannte Position.");
     return background(i, context, async () => {
       const a = await SUP.submitApplication(uid, pos, v);
-      return `✅ Deine Bewerbung als **${SUP.POSITIONS[pos].label}** (#${a.id}) ist eingegangen. Die Antwort bekommst du im Benachrichtigungs-Kanal.`;
+      return `✅ Deine Bewerbung als **${SUP.POSITIONS[pos].label}** (#${a.id}) ist eingegangen. Die Antwort bekommst du per Direktnachricht vom Bot.`;
     }, { update: isEphemeralMsg(i) });
   }
   if (id.startsWith("ap_no_m:")) {

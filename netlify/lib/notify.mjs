@@ -1,7 +1,7 @@
-// Benachrichtigungen: Personen im Kanal „Benachrichtigungen“ markieren statt Direktnachrichten.
-// Jede Nachricht wird nach 1 Stunde automatisch gelöscht.
+// Benachrichtigungen an Mitglieder: per Direktnachricht vom Bot (der Kanal „Benachrichtigungen“ ist entfernt).
+// Hat jemand Direktnachrichten gesperrt, kommt die Nachricht nicht an – das blockiert nichts.
 import { get, mutate, getConfig } from "./store.mjs";
-import { sendMessage, deleteMessage } from "./discord.mjs";
+import { sendMessage, deleteMessage, discord } from "./discord.mjs";
 
 export const NOTIFY_TTL_MS = 60 * 60 * 1000;
 
@@ -9,12 +9,14 @@ export const NOTIFY_TTL_MS = 60 * 60 * 1000;
 export async function notify(users, payload) {
   const ids = [].concat(users).filter(Boolean);
   if (!ids.length) return null;
-  const cfg = await getConfig();
-  const ch = cfg.channels.notify;
-  if (!ch) return null;
-  const msg = await sendMessage(ch, { ...payload, content: ids.map((u) => `<@${u}>`).join(" "), allowed_mentions: { users: ids } });
-  if (msg) await mutate("autodelete", (l) => { l.push({ ch, id: msg.id, at: Date.now() + NOTIFY_TTL_MS }); }, { initial: [] });
-  return msg;
+  let last = null;
+  for (const u of [...new Set(ids)]) {
+    try {
+      const dm = await discord("/users/@me/channels", "POST", { recipient_id: u });
+      if (dm?.id) last = (await sendMessage(dm.id, { ...payload, allowed_mentions: { parse: [] } })) || last;
+    } catch { /* DMs gesperrt – egal */ }
+  }
+  return last;
 }
 
 /** Vom Timer: abgelaufene Benachrichtigungen löschen */

@@ -65,7 +65,7 @@ const COMMANDS = [
       ] },
       { type: 1, name: "abmelden", description: "Eine Mannschaft aus der Anmeldeliste dieses Kanals entfernen", options: [
         { type: 3, name: "verein", description: "Vereinsname genau wie in der Liste", required: true },
-        { type: 3, name: "grund", description: "Grund (bekommt das Team als Benachrichtigung)", required: false, max_length: 200 },
+        { type: 3, name: "grund", description: "Grund (bekommt das Team per Direktnachricht)", required: false, max_length: 200 },
       ] },
       { type: 1, name: "freilos-hinzufügen", description: "Ein Freilos in die Anmeldeliste dieses Kanals setzen" },
       { type: 1, name: "freilos-entfernen", description: "Ein Freilos aus der Anmeldeliste dieses Kanals entfernen" },

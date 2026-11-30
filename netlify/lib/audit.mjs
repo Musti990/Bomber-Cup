@@ -2,7 +2,7 @@
 // damit die Server-Admins nachvollziehen können, wer was gemacht hat.
 import { getConfig } from "./store.mjs";
 import { sendMessage } from "./discord.mjs";
-import { BAN_REASONS, banDur } from "./data.mjs";
+import { BAN_REASONS, banDur, isAnon, anonText } from "./data.mjs";
 
 const OPT_TYPES = { 6: (v) => `<@${v}>`, 7: (v) => `<#${v}>`, 8: (v) => `<@&${v}>`, 9: (v) => `<@${v}>` };
 
@@ -49,7 +49,7 @@ export async function audit(uid, text, channelId) {
   const ch = cfg.channels.botlog || cfg.channels.admin;
   if (!ch || !text) return;
   await sendMessage(ch, {
-    content: `🛠️ <@${uid}> · ${text}${channelId ? ` · in <#${channelId}>` : ""} · <t:${Math.floor(Date.now() / 1000)}:f>`,
+    content: anonText(`🛠️ ${isAnon(uid) ? "🕶️ *anonym*" : `<@${uid}>`} · ${text}${channelId ? ` · in <#${channelId}>` : ""} · <t:${Math.floor(Date.now() / 1000)}:f>`),
     allowed_mentions: { parse: [] },
   });
 }

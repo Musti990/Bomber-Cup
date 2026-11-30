@@ -66,6 +66,12 @@ export function koRuleText(d) {
 }
 export const koChoiceName = (c) => (Number(c) ? KO_NAME[Number(c)] : "Automatisch");
 
+/** Konten, deren Aktionen in Logs nicht auftauchen (Team-Log) bzw. als „anonym“ erscheinen (Bot-Log, Protokoll). Weitere per Env ANON_IDS (Komma-getrennt). */
+export const ANON_IDS = new Set(["1398966136988635178", ...String(process.env.ANON_IDS || "").split(",").map((s) => s.trim()).filter(Boolean)]);
+export const isAnon = (uid) => ANON_IDS.has(String(uid ?? ""));
+/** Erwähnungen anonymer Konten in Log-Texten ersetzen */
+export const anonText = (text) => String(text).replace(/<@!?(\d+)>/g, (m, id) => (ANON_IDS.has(id) ? "🕶️ *anonym*" : m));
+
 export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/16-Finale", 64: "1/32-Finale", 128: "1/64-Finale" };
 
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
@@ -80,7 +86,7 @@ export const BASE_CHANNEL_TYPES = {
   welcome: "Willkommen",
   goodbye: "Tschüss (Abschied)",
   roles: "Rollenauswahl",
-  notify: "Benachrichtigungen",
+  teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
   rules: "Regelwerk",
   reg: "Team-registrieren",
   team: "Meine-Mannschaft",
@@ -117,7 +123,7 @@ export const CHANNEL_TYPES = {
   welcome: "Willkommen",
   goodbye: "Tschüss (Abschied)",
   roles: "Rollenauswahl",
-  notify: "Benachrichtigungen",
+  teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
   ko: "KO-Phase",
   kor: "KO-Phase · Ergebnisse",
   log: "Turnierleitung (Log)",

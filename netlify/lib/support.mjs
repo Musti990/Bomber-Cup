@@ -196,7 +196,7 @@ export function applyPanel(open) {
       color: COLOR, title: "📋 STAFF-BEWERBUNG",
       thumbnail: { url: `${site()}/logo.jpg` },
       description: open
-        ? "Du willst das Team von der Bomber Cup unterstützen? Wähle eine Position und füll das kurze Formular aus.\nDie Admins melden sich bei dir im Benachrichtigungs-Kanal."
+        ? "Du willst das Team von der Bomber Cup unterstützen? Wähle eine Position und füll das kurze Formular aus.\nDie Admins melden sich per Direktnachricht vom Bot bei dir."
         : "🔒 **Bewerbungen sind gerade geschlossen.** Schau später nochmal vorbei.",
       fields: Object.values(POSITIONS).map((p) => ({ name: `${p.emoji} ${p.label}`, value: p.text, inline: true })),
       footer: { text: `Neu bewerben geht frühestens nach ${APPLY_COOLDOWN_DAYS} Tagen.` },
