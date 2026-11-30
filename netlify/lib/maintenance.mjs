@@ -138,6 +138,59 @@ export async function cupRoleDiff(members, { includePending = false } = {}) {
  * 👋 Abschied: wer den Server verlassen hat, bekommt eine „Tschüss“-Karte im Abschieds-Kanal
  * (falls nicht verknüpft: im Willkommens-Kanal). Namen/Profilbilder werden dafür jede Minute gemerkt.
  */
+/** Tschüss-Nachricht: kurz, im gleichen Stil wie das Willkommen */
+export function goodbyePost(name, withCard = true) {
+  return { embeds: [{ color: COLOR, title: "👋 Tschüss!", description: `**${name}** hat den Bomber Cup verlassen – mach's gut!`, image: withCard ? { url: "attachment://tschuess.png" } : undefined }] };
+}
+
+/**
+ * Bereits gepostete Willkommens- und Tschüss-Nachrichten des Bots auf den aktuellen Text umstellen
+ * (das Bild bleibt erhalten). Rückgabe: { welcome, goodbye } = Anzahl geänderter Nachrichten.
+ */
+export async function updatePostedGreetings(max = 200) {
+  const cfg = await getConfig();
+  const { discord } = await import("./discord.mjs");
+  const me = process.env.DISCORD_APP_ID;
+  const fetchAll = async (ch) => {
+    const out = []; let before = null;
+    while (out.length < max) {
+      const batch = await discord(`/channels/${ch}/messages?limit=100${before ? `&before=${before}` : ""}`);
+      if (!Array.isArray(batch) || !batch.length) break;
+      out.push(...batch); before = batch[batch.length - 1].id;
+      if (batch.length < 100) break;
+    }
+    return out.filter((m) => m.author?.id === me && m.embeds?.length);
+  };
+  const keep = (m) => (m.attachments || []).map((a) => ({ id: a.id }));
+  const res = { welcome: 0, goodbye: 0 };
+  if (cfg.channels.welcome) {
+    for (const m of await fetchAll(cfg.channels.welcome)) {
+      const uid = (m.content || "").match(/<@!?(\d+)>/)?.[1];
+      const e = m.embeds[0];
+      if (!uid || !/willkommen/i.test(e?.title || "") || e.title === "👋 Willkommen beim Bomber Cup!") continue;
+      const post = welcomePost(uid, cfg.channels);
+      const file = m.attachments?.[0]?.filename;
+      if (file) post.embeds[0].image = { url: `attachment://${file}` };
+      const ok = await discord(`/channels/${cfg.channels.welcome}/messages/${m.id}`, "PATCH", { content: post.content, embeds: post.embeds, attachments: keep(m), allowed_mentions: { parse: [] } });
+      if (ok) res.welcome++;
+    }
+  }
+  const bye = cfg.channels.goodbye;
+  if (bye) {
+    for (const m of await fetchAll(bye)) {
+      const e = m.embeds[0];
+      const name = (e?.description || "").match(/^👋 \*\*(.+?)\*\* hat uns verlassen/)?.[1];
+      if (!name) continue;
+      const file = m.attachments?.[0]?.filename;
+      const post = goodbyePost(name, !!file);
+      if (file) post.embeds[0].image = { url: `attachment://${file}` };
+      const ok = await discord(`/channels/${bye}/messages/${m.id}`, "PATCH", { embeds: post.embeds, attachments: keep(m) });
+      if (ok) res.goodbye++;
+    }
+  }
+  return res;
+}
+
 export async function goodbyeLeftMembers(members) {
   const cfg = await getConfig();
   const ch = cfg.channels.goodbye || cfg.channels.welcome;
@@ -154,7 +207,7 @@ export async function goodbyeLeftMembers(members) {
   for (const id of left) {
     const u = { id, ...prev[id] };
     const card = await goodbyeCard(u, count).catch((e) => { console.error("Abschiedskarte:", e); return null; });
-    const post = { embeds: [{ color: COLOR, description: `👋 **${u.global_name || u.username}** hat uns verlassen. Mach's gut!`, image: card ? { url: "attachment://tschuess.png" } : undefined }] };
+    const post = goodbyePost(u.global_name || u.username, !!card);
     if (card) await sendWithFile(ch, post, "tschuess.png", card);
     else await sendMessage(ch, post);
   }
