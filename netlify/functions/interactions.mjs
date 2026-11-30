@@ -8,7 +8,7 @@ import * as V from "../lib/views.mjs";
 import * as F from "../lib/flow.mjs";
 import { CLUBS, LEAGUES, GROUP_NAMES, ROUND_ROLES, CHANNEL_TYPES, BASE_CHANNEL_TYPES, DAYS, COLOR, VIDEO_LIMIT, VIDEO_WINDOW_MIN, flagOf, BAN_REASONS, banDur, banUntilText, koChoiceName } from "../lib/data.mjs";
 import * as B from "../lib/bans.mjs";
-import { baseNameOf, nickFor, setNick } from "../lib/names.mjs";
+import { baseNameOf, nickFor, setNick, cleanPersonName } from "../lib/names.mjs";
 import * as AS from "../lib/autosetup.mjs";
 import * as EAF from "../lib/eaflow.mjs";
 import * as EA from "../lib/ea.mjs";
@@ -146,14 +146,14 @@ async function uploadLogo(i, context) {
 }
 
 // ---------- Team anlegen / EA setzen ----------
-async function createTeam(i, uid, name, ea, logo, eaGuess = "") {
+async function createTeam(i, uid, name, ea, logo, eaGuess = "", vmName = null) {
   const cfg = await getConfig();
   const v0 = Date.now().toString(36);
   const { result } = await mutate("clubs", (cl) => {
     if (F.clubOfUser(cl, uid)) return "schon";
     if (Object.keys(cl).some((k) => k.toLowerCase() === name.toLowerCase())) return "vergeben";
     if (ea && Object.values(cl).some((c) => String(c.eaId) === String(ea.id))) return "eavergeben";
-    cl[name] = { manager: uid, cos: [], ea: ea?.name || eaGuess, eaId: ea?.id || null, eaName: ea?.name || null, eaVerified: !!ea, eaLookup: { at: Date.now(), ok: !!ea }, since: Date.now(), lastPlayed: todayKey(), cups: 0, titles: 0, managerBase: baseNameOf(i.member), managerOrigNick: i.member?.nick ?? null, custom: true, ...(logo ? { logoV: v0 } : {}) };
+    cl[name] = { manager: uid, managerName: vmName || null, cos: [], ea: ea?.name || eaGuess, eaId: ea?.id || null, eaName: ea?.name || null, eaVerified: !!ea, eaLookup: { at: Date.now(), ok: !!ea }, since: Date.now(), lastPlayed: todayKey(), cups: 0, titles: 0, managerBase: baseNameOf(i.member), managerOrigNick: i.member?.nick ?? null, custom: true, ...(logo ? { logoV: v0 } : {}) };
     return "ok";
   }, { initial: {} });
   if (result === "vergeben") return `Den Namen **${V.esc(name)}** gibt es schon – bitte einen anderen wählen.`;
@@ -162,7 +162,7 @@ async function createTeam(i, uid, name, ea, logo, eaGuess = "") {
   if (logo) await set(`logo:${name}`, { ...logo, v: v0 });
   (await import("../lib/botlog.mjs")).botLog(`🛡️ **Neues Team** „${name}“ von <@${uid}>${ea ? ` · EA: ${ea.name}` : " · ohne EA"}${logo ? " · mit Logo" : ""}`);
   await (await import("../lib/teamlog.mjs")).teamLog(uid, `🛡️ **Neues Team:** ${flagOf(name)} **${V.esc(name)}** · Manager <@${uid}>${ea ? ` · EA-Club: ${V.esc(ea.name || "?")}` : " · ohne EA-Club"}`);
-  await setNick(uid, nickFor(baseNameOf(i.member), "manager", name));
+  await setNick(uid, nickFor(vmName || baseNameOf(i.member), "manager", name));
   await F.refreshRegPanel(); await F.refreshOverview();
   return { content: `🛡️ **Willkommen, Manager von ${V.esc(name)}!**\n🔗 EA-Club: ${ea ? `**${V.esc(ea.name || "?")}** ✅ verknüpft` : `⚠️ EA war gerade nicht erreichbar – später unter *Meine Mannschaft → EA-Club ändern* verknüpfen`}\n${logo ? "🖼️ Logo gespeichert" : "🖼️ Kein Logo – nachholen mit `/cup-logo bild:`"}\nDeine Mannschaft findest du in ${cfg.channels.team ? `<#${cfg.channels.team}>` : "Meine-Mannschaft"}.`, embeds: logo ? [{ color: COLOR, title: name, thumbnail: { url: V.logoUrl(name, v0) } }] : [], components: [] };
 }
@@ -817,7 +817,7 @@ async function component(i, context) {
       const d = await get(`regdraft:${uid}`);
       if (!d) return "Die Registrierung ist abgelaufen – bitte nochmal auf *Mannschaft registrieren* klicken.";
       await del(`regdraft:${uid}`).catch(() => {});
-      return createTeam(i, uid, d.name, ea, d.logo);
+      return createTeam(i, uid, d.name, ea, d.logo, "", d.vmName || null);
     }, { update: true });
   }
 
@@ -942,9 +942,9 @@ async function component(i, context) {
     if (id === "team_open") return reply(i, detail(mine));
     if (mine.role === "lead") {
       if (id === "team_gl_quit") {
-        await mutate("clubs", (cl) => { if (cl[mine.club]) removeLead(cl[mine.club], uid); }, { initial: {} });
+        const { result: gone } = await mutate("clubs", (cl) => (cl[mine.club] ? removeLead(cl[mine.club], uid) : null), { initial: {} });
         if (cfg.roles.gruppenleiter) await enqueue([{ u: uid, rem: [cfg.roles.gruppenleiter], why: "Als Gruppenleiter ausgetreten" }]);
-        later(context, () => F.refreshOverview());
+        later(context, async () => { await setNick(uid, gone?.orig ?? null); await F.refreshOverview(); });
         return reply(i, { content: `Du bist als Gruppenleiter von ${flagOf(mine.club)} **${V.esc(mine.club)}** ausgetreten.`, embeds: [], components: [] });
       }
       return reply(i, { content: "Als **Gruppenleiter** darfst du einchecken und Ergebnisse eintragen – alles andere macht der VM.", embeds: [], components: [] });
@@ -975,6 +975,11 @@ async function component(i, context) {
       if (F.clubOfMember(clubs, target)) return reply(i, { ...V.leadSelect(), content: "Dieses Mitglied gehört schon zu einer Mannschaft." });
       const tb = await B.findBan([target]);
       if (tb) return reply(i, { ...V.leadSelect(), content: `<@${target}> ${banText(tb)} und kann gerade kein Gruppenleiter werden.` });
+      await set(`coorig:${target}`, { nick: i.data.resolved?.members?.[target]?.nick ?? null, at: Date.now() });
+      return V.personNameModal("gl", target);
+    }
+    if (id === "team_gl_pick_old") {
+      const target = i.data.values?.[0];
       const { value, result: added } = await mutate("clubs", (cl) => { const c = cl[mine.club]; if (c?.manager !== uid || leadIds(c).length >= MAX_LEADS) return false; addLead(c, { id: target, since: Date.now() }); return true; }, { initial: {} });
       if (!added) return reply(i, detail({ ...mine, data: value[mine.club] || mine.data }, `Ihr habt schon ${MAX_LEADS} Gruppenleiter – mehr gehen nicht.`));
       if (cfg.roles.gruppenleiter) await enqueue([{ u: target, add: [cfg.roles.gruppenleiter], why: `Gruppenleiter von ${mine.club}` }]);
@@ -987,7 +992,8 @@ async function component(i, context) {
       if (!ids.length) return reply(i, detail(mine));
       if (id === "team_gl_rem" && ids.length > 1) return reply(i, V.leadRemoveSelect(ids));
       const who = id === "team_gl_rem_pick" ? i.data.values?.[0] : ids[0];
-      const { value } = await mutate("clubs", (cl) => { if (cl[mine.club]) removeLead(cl[mine.club], who); }, { initial: {} });
+      const { value, result: gone } = await mutate("clubs", (cl) => (cl[mine.club] ? removeLead(cl[mine.club], who) : null), { initial: {} });
+      later(context, () => setNick(who, gone?.orig ?? null));
       if (cfg.roles.gruppenleiter) await enqueue([{ u: who, rem: [cfg.roles.gruppenleiter], why: "Als Gruppenleiter entfernt" }]);
       later(context, () => F.refreshOverview());
       return reply(i, detail({ ...mine, data: value[mine.club] }, `<@${who}> ist kein Gruppenleiter mehr.`));
@@ -1005,6 +1011,11 @@ async function component(i, context) {
       if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, "Ihr habt schon einen Co-VM – mehr geht nicht."));
       const tb = await B.findBan([target]);
       if (tb) return reply(i, { ...V.coSelect(), content: `<@${target}> ${banText(tb)} und kann gerade kein Co-VM werden.` });
+      await set(`coorig:${target}`, { nick: i.data.resolved?.members?.[target]?.nick ?? null, at: Date.now() });
+      return V.personNameModal("co", target);
+    }
+    if (id === "team_co_pick_old") {
+      const target = i.data.values?.[0], user = i.data.resolved?.users?.[target];
       const tm = i.data.resolved?.members?.[target];
       const coBase = baseNameOf(tm, user);
       const { value, result: added } = await mutate("clubs", (cl) => {
@@ -1164,6 +1175,9 @@ async function modal(i, context) {
     if (!hasRole(i, cfg.roles.manager)) return reply(i, { content: "Nur Mitglieder mit der Rolle **Manager** können registrieren.", components: [] });
     const name = String(v.name || "").replace(/\s+/g, " ").trim();
     const eaName = String(v.ea || "").trim();
+    const vm = cleanPersonName(v.vmname);
+    if (vm.error) return eph(`❌ ${vm.error}`);
+    const vmName = vm.name;
     if (name.length < 3) return eph("Der Teamname braucht mindestens 3 Zeichen.");
     if (/^freilos/i.test(name) || /[<>@#`*_~|]/.test(name)) return eph("Dieser Teamname ist nicht erlaubt (keine Sonderzeichen wie @ # * < >).");
     if (eaName.length < 2) return eph("Bitte den **EA-Clubnamen** eintragen – genau wie in EA FC.");
@@ -1184,14 +1198,14 @@ async function modal(i, context) {
       const pick = (l) => l.filter((c) => !taken.has(c.id));
       if (res) {
         const exact = pick(res.exact), all = pick(res.list);
-        if (exact.length === 1 || (!exact.length && all.length === 1)) return createTeam(i, uid, name, exact[0] || all[0], logo);
+        if (exact.length === 1 || (!exact.length && all.length === 1)) return createTeam(i, uid, name, exact[0] || all[0], logo, "", vmName);
         if (!all.length) return `❌ EA hat keinen freien Club **${V.esc(eaName)}** gefunden. Bitte den Namen **genau wie in EA FC** schreiben (Groß/Klein egal) und nochmal registrieren.`;
         // mehrere Treffer → auswählen lassen
-        await set(`regdraft:${uid}`, { name, logo, at: Date.now() });
+        await set(`regdraft:${uid}`, { name, logo, vmName, at: Date.now() });
         return V.eaPick("reg_eapick", exact.length ? exact : all, `🔎 EA hat **${(exact.length ? exact : all).length}** Clubs zu „${V.esc(eaName)}“ gefunden. **Welcher ist deiner?**`);
       }
       // EA nicht erreichbar → Team trotzdem anlegen, ohne Verknüpfung
-      return createTeam(i, uid, name, null, logo, eaName);
+      return createTeam(i, uid, name, null, logo, eaName, vmName);
     });
   }
 
@@ -1234,6 +1248,30 @@ async function modal(i, context) {
     return eph(`✅ Größenvideo bei ${flagOf(result.v.to)} **${V.esc(result.v.to)}** angefordert (${min}. Spielminute). Noch **${result.left}** Anforderungen übrig.`);
   }
 
+  if (id.startsWith("team_co_nm:") || id.startsWith("team_gl_nm:")) {
+    const co = id.startsWith("team_co_nm:"), target = id.split(":")[1];
+    const nm = cleanPersonName(v.nm);
+    if (nm.error) return eph(`❌ ${nm.error}`);
+    const clubs = await getClubs(), mine = F.clubOfUser(clubs, uid);
+    if (!mine || mine.role !== "manager") return eph(co ? "Einen Co-VM kann nur der VM eintragen." : "Gruppenleiter kann nur der VM eintragen.");
+    if (F.clubOfMember(clubs, target)) return eph("Dieses Mitglied gehört schon zu einer Mannschaft.");
+    const orig = (await get(`coorig:${target}`))?.nick ?? null;
+    const { value, result: added } = await mutate("clubs", (cl) => {
+      const c = cl[mine.club];
+      if (c?.manager !== uid) return false;
+      if (co) { if (coIds(c).length >= MAX_CO) return false; addCo(c, { id: target, base: nm.name, orig }); }
+      else { if (leadIds(c).length >= MAX_LEADS) return false; addLead(c, { id: target, since: Date.now(), name: nm.name, orig }); }
+      return true;
+    }, { initial: {} });
+    if (!added) return eph(co ? "Ihr habt schon einen Co-VM – mehr geht nicht." : `Ihr habt schon ${MAX_LEADS} Gruppenleiter – mehr gehen nicht.`);
+    if (co) await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]);
+    else if (cfg.roles.gruppenleiter) await enqueue([{ u: target, add: [cfg.roles.gruppenleiter], why: `Gruppenleiter von ${mine.club}` }]);
+    const nick = nickFor(nm.name, co ? "co" : "lead", mine.club);
+    later(context, async () => { await setNick(target, nick); await F.refreshOverview(); });
+    const teamStats = ((await get("stats")) || {}).clubs || {};
+    const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**` };
+    return { type: 4, data: { flags: 64, ...d } };
+  }
   if (id === "team_stream_m") {
     const { parseStream } = await import("../lib/stream.mjs");
     const r = parseStream(v.stream);

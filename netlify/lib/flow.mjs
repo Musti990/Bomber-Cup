@@ -196,7 +196,7 @@ export async function releaseClub(name, { transferToCo = false, reason = "" } = 
   // Spitznamen anpassen bzw. zurücksetzen
   if (result.transferred) {
     await setNick(result.old.id, result.old.orig);
-    if (result.base) await setNick(result.now, nickFor(result.base, "manager", name, result.badge));
+    if (result.base) await setNick(result.now, nickFor(result.base, "manager", name));
   } else {
     if (result.manager) await setNick(result.manager, result.managerOrig);
     for (const x of result.cos || []) await setNick(x.id, x.orig ?? null);

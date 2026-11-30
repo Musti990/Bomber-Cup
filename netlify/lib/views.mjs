@@ -37,10 +37,10 @@ Jeder Name gibt es nur einmal. Du wirst automatisch **Manager**.
 👕 **${n}** ${n === 1 ? "Mannschaft" : "Mannschaften"} registriert`,
     how: `### So geht's
 1️⃣ Auf **Mannschaft registrieren** klicken
-2️⃣ **Teamname**, **EA-Clubname** und **Logo** eintragen
+2️⃣ **Teamname**, **deinen Namen**, **EA-Clubname** und **Logo** eintragen – daraus wird dein Spitzname **VM | Name | Team**
 3️⃣ Der Bot sucht deinen Club direkt bei EA – gibt es mehrere, wählst du deinen aus`,
     btn: "Mannschaft registrieren", foot: "Pro Manager eine Mannschaft",
-    m: { title: "Eigene Mannschaft gründen", name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 2 MB"] },
+    m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 2 MB"] },
   },
   en: {
     head: (n) => `## Register your team
@@ -49,10 +49,10 @@ Every name exists only once. You automatically become the **manager**.
 👕 **${n}** ${n === 1 ? "team" : "teams"} registered`,
     how: `### How it works
 1️⃣ Click **Register team**
-2️⃣ Enter your **team name**, **EA club name** and **logo**
+2️⃣ Enter your **team name**, **your name**, **EA club name** and **logo** – your nickname becomes **VM | Name | Team**
 3️⃣ The bot looks up your club directly at EA – if there are several, you pick yours`,
     btn: "Register team", foot: "One team per manager",
-    m: { title: "Create your own team", name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 2 MB"] },
+    m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 2 MB"] },
   },
   tr: {
     head: (n) => `## Takımını kaydet
@@ -61,10 +61,10 @@ Her isim sadece bir kez kullanılabilir. Otomatik olarak **menajer** olursun.
 👕 **${n}** takım kayıtlı`,
     how: `### Nasıl yapılır
 1️⃣ **Takım kaydet**'e tıkla
-2️⃣ **Takım adını**, **EA kulüp adını** ve **logoyu** gir
+2️⃣ **Takım adını**, **adını**, **EA kulüp adını** ve **logoyu** gir – takma adın **VM | Ad | Takım** olur
 3️⃣ Bot kulübünü doğrudan EA'da arar – birden fazla varsa kendi kulübünü seçersin`,
     btn: "Takım kaydet", foot: "Her menajer için bir takım",
-    m: { title: "Kendi takımını kur", name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 2 MB"] },
+    m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 2 MB"] },
   },
 };
 
@@ -95,6 +95,7 @@ export function regModal(lang = "de") {
       custom_id: "reg_new", title: M.title,
       components: [
         label(M.name[0], M.name[1], { type: 4, custom_id: "name", style: 1, required: true, min_length: 3, max_length: 30, placeholder: M.name[2] }),
+        label(M.me[0], M.me[1], { type: 4, custom_id: "vmname", style: 1, required: true, min_length: 2, max_length: 20, placeholder: M.me[2] }),
         label(M.ea[0], M.ea[1], { type: 4, custom_id: "ea", style: 1, required: true, min_length: 2, max_length: 40, placeholder: M.ea[2] }),
         label(M.logo[0], M.logo[1], { type: 19, custom_id: "logo", min_values: 1, max_values: 1, required: true }),
       ],
@@ -190,6 +191,12 @@ export function coSelect() {
     embeds: [],
     components: [row({ type: 5, custom_id: "team_co_pick", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 }), row(btn("Zurück", "team_open"))],
   };
+}
+
+/** Nach der Auswahl: Name für den Spitznamen abfragen (CO-VM | Name | Team bzw. GL | Name | Team) */
+export function personNameModal(kind, target) {
+  const co = kind === "co";
+  return { type: 9, data: { custom_id: `team_${co ? "co" : "gl"}_nm:${target}`, title: co ? "Name des Co-VM" : "Name des Gruppenleiters", components: [row({ type: 4, custom_id: "nm", label: co ? "Name (wird zu: CO-VM | Name | Team)" : "Name (wird zu: GL | Name | Team)", style: 1, required: true, min_length: 2, max_length: 20, placeholder: "z. B. Musti" })] } };
 }
 
 export function leadSelect() {
