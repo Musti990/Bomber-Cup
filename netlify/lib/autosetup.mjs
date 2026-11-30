@@ -304,7 +304,7 @@ export async function processSetupJobs(budgetMs = 8000) {
       await (await import("./flow.mjs")).refreshAdminPanel();
       await (await import("./alltime.mjs")).ensureAllTime().catch((e) => console.error("All-Time:", e)); // sonst nur 1x pro Tag
       await (await import("./flow.mjs")).refreshStreams().catch((e) => console.error("Streams:", e));
-      { const GI = await import("./groupinfo.mjs"); await GI.refreshGroupInfo().catch((e) => console.error("Gruppen-Info:", e)); await GI.refreshTLPanel().catch((e) => console.error("Turnierleitung-Panel:", e)); }
+      { const GI = await import("./groupinfo.mjs"); await GI.refreshTLPanel().catch((e) => console.error("Turnierleitung-Panel:", e)); }
       await (await import("./playerstats.mjs")).refreshPlayerBoards().catch((e) => console.error("Statistiken:", e));
     }
     await mutate("setupjobs", (x) => {
@@ -349,7 +349,7 @@ export async function resetBot(scope = "setup") {
   const cfg = await getConfig();
   const panels = (await get("panels")) || {};
   const ch = cfg.channels || {};
-  const msgs = [[ch.reg, panels.reg], [ch.team, panels.team], [ch.rules, panels.rules], [ch.roles, panels.roles], [ch.ban, panels.ban], [ch.banteam, panels.banteam], [ch.log, panels.tlmsg], ...Object.entries(panels.ginfo || {}).map(([g, id]) => [ch["i" + g], id]), [ch.trophy, panels.trophy], [ch.support, panels.ticket], ...(panels.over || []).map((id) => [ch.over, id])];
+  const msgs = [[ch.reg, panels.reg], [ch.team, panels.team], [ch.rules, panels.rules], [ch.roles, panels.roles], [ch.ban, panels.ban], [ch.banteam, panels.banteam], [ch.log, panels.tlmsg], [ch.trophy, panels.trophy], [ch.support, panels.ticket], ...(panels.over || []).map((id) => [ch.over, id])];
   let deleted = 0;
   for (const [c, id] of msgs) if (c && id && (await deleteMessage(c, id))) deleted++;
   for (const k of ["config", "panels", "zeitplan", "setupjobs"]) await del(k);
