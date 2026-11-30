@@ -695,17 +695,11 @@ export function welcomePost(uid, ch) {
     allowed_mentions: { users: [uid] },
     embeds: [{
       color: COLOR,
-      title: "⭐ Willkommen bei der Bomber Cup – dein Weg zum Titel beginnt jetzt!",
-      thumbnail: { url: `${site()}/logo.jpg` },
+      title: "👋 Willkommen beim Bomber Cup!",
       description:
         `Schön, dass du da bist, <@${uid}>!\n\n` +
-        "Die Vereine stehen bereit, das Flutlicht ist an – jetzt beginnt dein Weg durch die Bomber Cup. Erkunde den Server, werde Teil der Community und kämpfe mit deiner Mannschaft um den Titel.\n\n" +
-        `Dein erster Schritt: Lies das ${link("rules", "Regelwerk")} und wähle danach in ${link("roles", "der Rollenauswahl")} deine Rolle.`,
-      fields: [
-        { name: "👔 Als Manager", value: "Übernimm einen von 128 Vereinen, melde deine Mannschaft zu den Cups an, ernenne deinen Co-VM und führe deinen Klub bis ins Finale." },
-        { name: "⚽ Als Spieler", value: "Verfolge Anmeldelisten, Live-Spielplan, Ergebnisse und die Hall of Fame – und sei bei jedem Cup-Abend dabei." },
-        { name: "🏆 Bereit für die Königsklasse?", value: "Viel Erfolg dir und deinem Team – vielleicht steht am Ende dein Verein in der Hall of Fame!\n\n**Dein Verein. Dein Team. Dein Weg zum Titel.**" },
-      ],
+        `📜 Die Regeln findest du in ${link("rules", "Regelwerk")}.\n` +
+        `🎭 Deine Rolle wählst du in ${link("roles", "Rollenauswahl")}.`,
     }],
   };
 }
