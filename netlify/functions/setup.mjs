@@ -2,6 +2,8 @@
 import { BASE_CHANNEL_TYPES, GROUP_NAMES } from "../lib/data.mjs";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"].map((name, i) => ({ name, value: i + 1 }));
+const INTERN = ["teamlog", "adminchat", "admin", "adminpanel", "botlog", "modlog", "eaabort", "eastatus"];
+const isKoKey = (k) => /^k[or]\d+$/.test(k) || INTERN.includes(k); // Staff- und KO-Runden-Kanäle
 const tag = { type: 4, name: "tag", description: "Wochentag", required: true, choices: DAYS };
 
 const COMMANDS = [
@@ -15,7 +17,12 @@ const COMMANDS = [
       { type: 1, name: "schrift", description: "Alle Kanalnamen des Servers in die fette Schrift umstellen (𝐁𝐞𝐢𝐬𝐩𝐢𝐞𝐥)" },
       { type: 1, name: "rechte", description: "Nur die Rechte aller verknüpften Kanäle neu setzen" },
       { type: 1, name: "kanal", description: "Einen Kanal verknüpfen", options: [
-        { type: 3, name: "typ", description: "Welcher Kanal?", required: true, choices: Object.entries(BASE_CHANNEL_TYPES).map(([value, name]) => ({ name, value })) },
+        { type: 3, name: "typ", description: "Welcher Kanal?", required: true, choices: Object.entries(BASE_CHANNEL_TYPES).filter(([k]) => !isKoKey(k)).map(([value, name]) => ({ name, value })) },
+        { type: 7, name: "kanal", description: "Leer lassen = der Kanal, in dem du gerade schreibst", required: false, channel_types: [0, 5] },
+      ] },
+      // Discord erlaubt max. 25 Auswahlen – Staff- und KO-Runden-Kanäle deshalb extra
+      { type: 1, name: "kanal-intern", description: "Staff-Kanal oder KO-Runden-Kanal verknüpfen", options: [
+        { type: 3, name: "typ", description: "Welcher Kanal?", required: true, choices: Object.entries(BASE_CHANNEL_TYPES).filter(([k]) => isKoKey(k)).map(([value, name]) => ({ name, value })) },
         { type: 7, name: "kanal", description: "Leer lassen = der Kanal, in dem du gerade schreibst", required: false, channel_types: [0, 5] },
       ] },
       { type: 1, name: "gruppe", description: "Gruppenkanal oder Ergebniskanal einer Gruppe verknüpfen", options: [

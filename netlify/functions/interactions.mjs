@@ -491,7 +491,7 @@ async function command(i, context) {
 async function setup(i, context, cfg) {
   const sub = i.data.options[0], o = opts(sub.options);
   o.kanal = o.kanal || i.channel_id; // ohne Auswahl: aktueller Kanal
-  if (sub.name === "kanal") {
+  if (sub.name === "kanal" || sub.name === "kanal-intern") {
     const ch = o.kanal || i.channel_id; // ohne Auswahl: der Kanal, in dem der Befehl ausgeführt wird
     await mutate("config", (c) => { c.channels = c.channels || {}; c.channels[o.typ] = ch; }, { initial: { channels: {}, roles: { groups: {}, rounds: {} } } });
     later(context, () => refreshLinkedPanel(o.typ));
