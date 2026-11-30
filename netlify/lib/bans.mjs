@@ -3,7 +3,7 @@ import { isCo } from "./co.mjs";
 import { get, mutate, getConfig, getClubs } from "./store.mjs";
 import { sendMessage, upsertMessage } from "./discord.mjs";
 import { notify } from "./notify.mjs";
-import { BAN_REASONS, COLOR, flagOf } from "./data.mjs";
+import { BAN_REASONS, BAN_PERM_UNTIL, COLOR, flagOf, banDur, banUntilText } from "./data.mjs";
 import * as V from "./views.mjs";
 
 const unix = (ms) => Math.floor(ms / 1000);
@@ -27,25 +27,25 @@ export async function refreshBanPanel() {
 /** Personen sperren */
 export async function ban(users, reason, days, byId, note = "") {
   const cfg = await getConfig(), clubs = await getClubs();
-  const now = Date.now(), until = now + days * 86400000;
+  const now = Date.now(), perm = days === 0, until = perm ? BAN_PERM_UNTIL : now + days * 86400000;
   const clubOf = (u) => Object.entries(clubs).find(([, c]) => c.manager === u || isCo(c, u))?.[0] || null;
   await mutate("bans", (list) => {
     for (const u of users) {
       const old = list.find((b) => b.user === u && b.until > now);
-      if (old) Object.assign(old, { reason, days, start: now, until, by: byId, note, club: clubOf(u) });
-      else list.push({ id: `${now}-${u}`, user: u, club: clubOf(u), reason, days, start: now, until, by: byId, note });
+      if (old) Object.assign(old, { reason, days, perm, start: now, until, by: byId, note, club: clubOf(u) });
+      else list.push({ id: `${now}-${u}`, user: u, club: clubOf(u), reason, days, perm, start: now, until, by: byId, note });
     }
   }, { initial: [] });
   for (const u of users) {
-    await notify(u, { embeds: [{ color: COLOR, title: "🚫 Du wurdest gesperrt", description: `Du bist für **${days} ${days === 1 ? "Tag" : "Tage"}** gesperrt – bis <t:${unix(until)}:F>.\n**Grund:** ${BAN_REASONS[reason]}\n\nIn dieser Zeit kann deine Mannschaft an keinem Cup teilnehmen. Fragen bitte an die Turnierleitung.` }] });
+    await notify(u, { embeds: [{ color: COLOR, title: "🚫 Du wurdest gesperrt", description: `${perm ? "Du bist **unbefristet** gesperrt – bis die Turnierleitung die Sperre aufhebt." : `Du bist für **${banDur(days)}** gesperrt – ${banUntilText({ until }, "F")}.`}\n**Grund:** ${BAN_REASONS[reason]}\n\nIn dieser Zeit kann deine Mannschaft an keinem Cup teilnehmen. Fragen bitte an die Turnierleitung.` }] });
   }
-  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `🚫 ${users.map((u) => `<@${u}>`).join(" ")} gesperrt für **${days} ${days === 1 ? "Tag" : "Tage"}** von <@${byId}> – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}` });
+  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `🚫 ${users.map((u) => `<@${u}>`).join(" ")} gesperrt ${perm ? "**unbefristet**" : `für **${banDur(days)}**`} von <@${byId}> – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}` });
   await refreshBanPanel();
 }
 
 export async function lift(user, byId) {
   const cfg = await getConfig();
-  const { result } = await mutate("bans", (list) => { const b = list.find((x) => x.user === user && x.until > Date.now()); if (!b) return false; b.until = Date.now() - 1; b.liftedBy = byId; return true; }, { initial: [] });
+  const { result } = await mutate("bans", (list) => { const b = list.find((x) => x.user === user && x.until > Date.now()); if (!b) return false; b.until = Date.now() - 1; b.perm = false; b.liftedBy = byId; return true; }, { initial: [] });
   if (!result) return false;
   if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `✅ Sperre von <@${user}> aufgehoben von <@${byId}>.` });
   await notify(user, { embeds: [{ color: COLOR, title: "✅ Sperre aufgehoben", description: "Deine Sperre wurde von der Turnierleitung aufgehoben. Ihr könnt euch wieder zu Cups anmelden." }] });

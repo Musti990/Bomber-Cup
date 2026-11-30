@@ -126,8 +126,14 @@ export const BAN_REASONS = [
   "Beleidigungen, Respektlosigkeit oder unsportliches Verhalten",
   "Sonstiger schwerer Regelverstoß",
 ];
-export const BAN_DAYS = [1, 3, 7, 14, 30];
+export const BAN_DAYS = [1, 3, 7, 14, 28, 0]; // 28 = 4 Wochen · 0 = unbefristet (bis die Turnierleitung aufhebt)
 export const BAN_DEFAULT_DAYS = 7;
+export const BAN_PERM_UNTIL = 32503680000000; // Jahr 3000 – „unbefristet“
+/** Dauer als Text: 1 Tag · 3 Tage · 4 Wochen · unbefristet */
+export const banDur = (d) => { d = Number(d); return d === 0 ? "unbefristet" : d === 28 ? "4 Wochen" : `${d} ${d === 1 ? "Tag" : "Tage"}`; };
+export const banIsPerm = (b) => !!b && (b.perm === true || (b.days === 0 && b.until >= BAN_PERM_UNTIL));
+/** „bis <Datum>“ oder „bis auf Weiteres“ */
+export const banUntilText = (b, style = "f") => banIsPerm(b) ? "bis auf Weiteres" : `bis <t:${Math.floor(b.until / 1000)}:${style}>`;
 
 export const VIDEO_LIMIT = 3; // Größenvideo-Anforderungen pro Mannschaft und Turnier
 export const VIDEO_WINDOW_MIN = 40; // nur bis zur 40. Spielminute (Spieluhr in FC 27)

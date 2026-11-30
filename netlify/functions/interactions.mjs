@@ -6,7 +6,7 @@ import { enqueue, processQueue } from "../lib/roles.mjs";
 import * as T from "../lib/tournament.mjs";
 import * as V from "../lib/views.mjs";
 import * as F from "../lib/flow.mjs";
-import { CLUBS, LEAGUES, GROUP_NAMES, ROUND_ROLES, CHANNEL_TYPES, BASE_CHANNEL_TYPES, DAYS, COLOR, VIDEO_LIMIT, VIDEO_WINDOW_MIN, flagOf } from "../lib/data.mjs";
+import { CLUBS, LEAGUES, GROUP_NAMES, ROUND_ROLES, CHANNEL_TYPES, BASE_CHANNEL_TYPES, DAYS, COLOR, VIDEO_LIMIT, VIDEO_WINDOW_MIN, flagOf, BAN_REASONS, banDur, banUntilText } from "../lib/data.mjs";
 import * as B from "../lib/bans.mjs";
 import { baseNameOf, nickFor, setNick } from "../lib/names.mjs";
 import * as AS from "../lib/autosetup.mjs";
@@ -35,7 +35,7 @@ function isAdmin(i, cfg) {
   return (BigInt(i.member?.permissions ?? "0") & 8n) === 8n;
 }
 const isStaff = (i, cfg) => isAdmin(i, cfg) || hasRole(i, cfg.roles.moderator);
-const banText = (b) => `ist bis <t:${Math.floor(b.until / 1000)}:F> gesperrt (${["Eingecheckt, aber nicht erschienen","Während laufendem Turnierbetrieb rausgegangen","Gruppen- oder K.-o.-Phase ohne Abmeldung verlassen","Beleidigungen, Respektlosigkeit oder unsportliches Verhalten","Sonstiger schwerer Regelverstoß"][b.reason]})`;
+const banText = (b) => `ist ${banUntilText(b, "F")} gesperrt (${BAN_REASONS[b.reason]})`;
 
 /** Private Antworten (nur für den Klickenden), Formulare und Updates privater Fenster in seine Sprache übersetzen */
 async function personal(i, res) {
@@ -1265,5 +1265,5 @@ async function doBan(i, context, rest, note) {
     if (mine) users.push(...F.membersOf(clubs, mine.club).filter((x) => x !== u));
   }
   later(context, () => B.ban(users, Number(r), Number(d), uidOf(i), note));
-  return reply(i, { content: `✅ ${users.map((x) => `<@${x}>`).join(", ").replace(/, ([^,]*)$/, " und $1")} ${users.length > 1 ? "sind" : "ist"} für **${d} ${d === "1" ? "Tag" : "Tage"}** gesperrt. Die Sperrliste wird aktualisiert, und die Betroffenen werden im Benachrichtigungs-Kanal markiert.`, components: [] });
+  return reply(i, { content: `✅ ${users.map((x) => `<@${x}>`).join(", ").replace(/, ([^,]*)$/, " und $1")} ${users.length > 1 ? "sind" : "ist"} ${d === "0" ? "**unbefristet** gesperrt (bis die Turnierleitung aufhebt)" : `für **${banDur(d)}** gesperrt`}. Die Sperrliste wird aktualisiert, und die Betroffenen werden im Benachrichtigungs-Kanal markiert.`, components: [] });
 }

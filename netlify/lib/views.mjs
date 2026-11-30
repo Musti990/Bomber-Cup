@@ -1,6 +1,6 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO } from "./co.mjs";
-import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
+import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
 import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
@@ -481,7 +481,7 @@ export function banPanel(bans, clubs) {
   const clubOf = (u) => Object.entries(clubs).find(([, c]) => c.manager === u || isCo(c, u))?.[0];
   const lines = bans.map((b) => {
     const c = clubOf(b.user) || b.club;
-    return `🚫 <@${b.user}>${c ? ` · ${flagOf(c)} **${esc(c)}**` : ""}\n${BAN_REASONS[b.reason]} · bis <t:${unix(b.until)}:f> (<t:${unix(b.until)}:R>)`;
+    return `🚫 <@${b.user}>${c ? ` · ${flagOf(c)} **${esc(c)}**` : ""}\n${BAN_REASONS[b.reason]} · ${banIsPerm(b) ? "🔒 **unbefristet** (bis auf Weiteres)" : `bis <t:${unix(b.until)}:f> (<t:${unix(b.until)}:R>)`}`;
   });
   return {
     embeds: [{
@@ -490,7 +490,7 @@ export function banPanel(bans, clubs) {
       description:
         "Hier landen Mannschaften, die den Turnierabend kaputt machen, nicht auftauchen oder den Ablauf unnötig bremsen.\n\n" +
         "**Gründe**\n" + BAN_REASONS.map((r) => `• ${r}`).join("\n") +
-        "\n\n**Dauer**\n• Standardsperre 7 Tage\n• Abgelaufene Sperren werden automatisch entfernt\n\n" +
+        "\n\n**Dauer**\n• Standardsperre 7 Tage\n• Möglich: 1, 3, 7, 14 Tage, 4 Wochen oder unbefristet\n• Unbefristete Sperren gelten, bis die Turnierleitung sie aufhebt\n• Abgelaufene Sperren werden automatisch entfernt\n\n" +
         `**Aktuell gesperrt (${bans.length})**\n` + (lines.length ? lines.join("\n\n") : "_Aktuell ist niemand gesperrt._"),
       footer: { text: "Aktualisiert sich automatisch · Sperren: Turnierleitung & Mods" },
     }],
@@ -507,11 +507,11 @@ export const banStep2 = (u) => ({
 
 export const banStep3 = (u, r) => ({
   content: `**Schritt 3 · Dauer** für <@${u}> – ${BAN_REASONS[r]}`, embeds: [],
-  components: [row({ type: 3, custom_id: `ban_d:${u}:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: `${d} ${d === 1 ? "Tag" : "Tage"}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, value: String(d), default: d === BAN_DEFAULT_DAYS })) })],
+  components: [row({ type: 3, custom_id: `ban_d:${u}:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d), default: d === BAN_DEFAULT_DAYS })) })],
 });
 
 export const banStep4 = (u, r, d, partners = []) => ({
-  content: `**Bestätigen:** <@${u}> für **${d} ${d === 1 ? "Tag" : "Tage"}** sperren – ${BAN_REASONS[r]}${partners.length ? `\n-# ${partners.map((p) => `<@${p}>`).join(", ")} ${partners.length > 1 ? "gehören" : "gehört"} zur selben Mannschaft und ${partners.length > 1 ? "können" : "kann"} mitgesperrt werden.` : ""}`,
+  content: `**Bestätigen:** <@${u}> ${d === 0 ? "**unbefristet** (bis zur Aufhebung)" : `für **${banDur(d)}**`} sperren – ${BAN_REASONS[r]}${partners.length ? `\n-# ${partners.map((p) => `<@${p}>`).join(", ")} ${partners.length > 1 ? "gehören" : "gehört"} zur selben Mannschaft und ${partners.length > 1 ? "können" : "kann"} mitgesperrt werden.` : ""}`,
   embeds: [],
   components: [row(
     btn("Sperren", `ban_ok:${u}:${r}:${d}:1`, 4),
@@ -524,7 +524,7 @@ export const banNoteModal = (rest) => ({ type: 9, data: { custom_id: `ban_m:${re
 
 export const banLiftPicker = (bans) => ({
   content: "**Welche Sperre aufheben?**", embeds: [],
-  components: [row({ type: 3, custom_id: "ban_lift_pick", placeholder: "Gesperrte Person auswählen", options: bans.slice(0, 25).map((b) => ({ label: `${b.club || "ohne Mannschaft"} – bis ${new Date(b.until).toLocaleDateString("de-AT")}`.slice(0, 100), description: BAN_REASONS[b.reason].slice(0, 100), value: b.user })) })],
+  components: [row({ type: 3, custom_id: "ban_lift_pick", placeholder: "Gesperrte Person auswählen", options: bans.slice(0, 25).map((b) => ({ label: `${b.club || "ohne Mannschaft"} – ${banIsPerm(b) ? "unbefristet" : `bis ${new Date(b.until).toLocaleDateString("de-AT")}`}`.slice(0, 100), description: BAN_REASONS[b.reason].slice(0, 100), value: b.user })) })],
 });
 
 // ---------- Ergebniskanal pro Gruppe ----------

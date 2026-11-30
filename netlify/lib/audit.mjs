@@ -2,7 +2,7 @@
 // damit die Server-Admins nachvollziehen können, wer was gemacht hat.
 import { getConfig } from "./store.mjs";
 import { sendMessage } from "./discord.mjs";
-import { BAN_REASONS } from "./data.mjs";
+import { BAN_REASONS, banDur } from "./data.mjs";
 
 const OPT_TYPES = { 6: (v) => `<@${v}>`, 7: (v) => `<#${v}>`, 8: (v) => `<@&${v}>`, 9: (v) => `<@${v}>` };
 
@@ -26,7 +26,7 @@ export function describeComponent(i) {
   if (id.startsWith("ban_ok:") || id.startsWith("ban_m:")) {
     const [u, r, d, both] = id.split(":").slice(1);
     const note = id.startsWith("ban_m:") ? modalText(i, "note") : "";
-    return `🚫 sperrt <@${u}>${both === "2" ? " (und Partner)" : ""} für **${d} ${d === "1" ? "Tag" : "Tage"}** · Grund: ${BAN_REASONS[Number(r)] ?? r}${note ? ` · Notiz: ${note.slice(0, 200)}` : ""}`;
+    return `🚫 sperrt <@${u}>${both === "2" ? " (und Partner)" : ""} ${d === "0" ? "**unbefristet**" : `für **${banDur(d)}**`} · Grund: ${BAN_REASONS[Number(r)] ?? r}${note ? ` · Notiz: ${note.slice(0, 200)}` : ""}`;
   }
   if (id === "ban_lift_pick") return `🔓 hebt die Sperre von <@${v[0]}> auf`;
   if (id.startsWith("reset_ok:")) return `♻️ setzt zurück: **${{ stats: "Statistik", setup: "Einrichtung", all: "ALLES" }[id.split(":")[1]] || id}**`;
