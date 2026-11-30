@@ -1078,6 +1078,20 @@ async function component(i, context) {
 
   // --- Ergebnis ---
   if (id === "res_open") return resultOpen(i);
+  if (id === "ea_find") {
+    const mine = F.clubOfUser(await getClubs(), uid);
+    if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
+    const t = await resolveTournament(i);
+    const open = T.openMatchesOf(t, mine.club).filter((m) => !m.ff);
+    if (!open.length) return eph("Deine Mannschaft hat gerade kein offenes Spiel.");
+    return background(i, context, async () => {
+      const EAF2 = await import("../lib/eaflow.mjs");
+      // ältestes offenes Spiel zuerst (Nachtragen), dann das aktuelle
+      const out = [];
+      for (const m of open.sort((a, b) => a.round - b.round || a.id - b.id)) { const r = await EAF2.findEaResultFor(t.channelId, m.id); out.push(r.text); if (r.ok) break; }
+      return out.join("\n");
+    });
+  }
   if (id.startsWith("res_ok:")) {
     const mine = F.clubOfUser(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");

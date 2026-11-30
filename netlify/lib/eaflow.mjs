@@ -17,7 +17,7 @@ const WAIT_AFTER_FINAL = 20 * 60000; // spätestens 20 Min. nach dem Finale wird
 const RETRY_NOT_FOUND = 6 * 3600000, RETRY_ERROR = 30 * 60000;
 
 export const eaEnabled = () => process.env.EA_AUTO !== "0";
-export const eaResults = () => process.env.EA_RESULTS !== "0"; // Ergebnisse automatisch von EA
+export const eaResults = () => process.env.EA_RESULTS === "1"; // automatische Ergebnisse AUS – Bomber: per Knopf „Ergebnis von EA holen“
 const sKey = (channelId) => `tott:${channelId}`;
 const emptyState = (t) => ({ cup: t.createdAt, since: {}, links: {}, tries: {}, used: [], players: {}, finishSeen: null, posted: false });
 
@@ -281,4 +281,63 @@ export async function latestTournament(channelId) {
   if (own && (own.kickoffDone || own.status === "fertig")) return own;
   const all = (await allTournaments()).filter((t) => t.kickoffDone || t.status === "fertig");
   return all.sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+}
+
+// ---------- 🔎 Ergebnis per Knopf von EA holen ----------
+// Statt automatisch: Ein Team drückt nach dem Spiel „Ergebnis von EA holen“ → der Bot sucht das Spiel der beiden
+// EA-Clubs seit der Freigabe und trägt das Ergebnis ein. Abgebrochene Spiele (Quit / zu kurz) zählen nicht.
+const lastSearch = new Map(); // Spiel-ID → Zeitpunkt (gegen Dauerklicken)
+export async function findEaResultFor(channelId, matchId) {
+  let t = await get(tKey(channelId));
+  const m = t?.matches.find((z) => z.id === matchId);
+  if (!m) return { ok: false, text: "Dieses Spiel gibt es nicht mehr." };
+  if (m.status === "fertig") return { ok: true, text: `✅ Spiel #${m.id} ist schon eingetragen: ${flagOf(m.home)} **${m.home}** ${m.h}:${m.a} **${m.away}** ${flagOf(m.away)}` };
+  const wait = 20000 - (Date.now() - (lastSearch.get(m.id) || 0));
+  if (wait > 0) return { ok: false, text: `⏳ Gerade erst gesucht – bitte in ${Math.ceil(wait / 1000)} Sekunden nochmal drücken.` };
+  lastSearch.set(m.id, Date.now());
+  let clubs = await getClubs();
+  for (const c of [m.home, m.away]) if (clubs[c] && !clubs[c].eaId) await linkEaClub(c).catch(() => {});
+  clubs = await getClubs();
+  const H = clubs[m.home]?.eaId, A = clubs[m.away]?.eaId;
+  if (!H || !A) return { ok: false, text: `🔗 ${[!H && m.home, !A && m.away].filter(Boolean).map((c) => `**${c}**`).join(" und ")} ${!H && !A ? "sind" : "ist"} nicht mit einem EA-Club verknüpft – bitte das Ergebnis über **Ergebnis eintragen** melden.` };
+  let s = await loadState(t);
+  if (!s) ({ value: s } = await mutateState(t, () => {}));
+  const fixed = m.phase === "gruppe" && T.fixedSchedule(t);
+  const since = s.since?.[m.id] ?? (fixed ? T.roundStart(t, m.round) : t.times.kickoff) - SINCE_MARGIN;
+  let ms;
+  try { ms = await EA.recentMatches(H, 10); } catch (e) { return { ok: false, text: "📡 EA antwortet gerade nicht – bitte in einer Minute nochmal drücken oder das Ergebnis eintragen." }; }
+  const list = EA.findMatchBetween(ms, H, A, since, s.used || [], { all: true }).sort((x, y) => Number(x.timestamp) - Number(y.timestamp));
+  const cfg = await getConfig();
+  let em = null, aborted = 0;
+  for (const cand of list) {
+    const ab = EA.abortInfo(cand), cid = EA.matchIdOf(cand);
+    if (!ab.aborted) { em = cand; break; }
+    aborted++;
+    if (!(s.used || []).includes(cid)) {
+      ({ value: s } = await mutateState(t, (x) => { if (!x.used.includes(cid)) x.used.push(cid); x.aborted = { ...(x.aborted || {}), [cid]: m.id }; }));
+      const staffCh = cfg.channels.eaabort || cfg.channels.log;
+      if (staffCh) await sendMessage(staffCh, { content: `⚠️ **Abgebrochenes Spiel (nicht gewertet):** ${flagOf(m.home)} **${m.home}** ${EA.goalsOf(cand, H)}:${EA.goalsOf(cand, A)} **${m.away}** ${flagOf(m.away)} · Spiel #${m.id} – ${ab.why}.`, allowed_mentions: { parse: [] } });
+    }
+  }
+  if (!em) return { ok: false, text: aborted ? "⚠️ Bei EA gibt es nur ein **abgebrochenes** Spiel (Quit oder zu kurz) – das zählt nicht. Bitte neu spielen." : "🔎 Bei EA ist noch kein Spiel zwischen euch zu finden. EA braucht nach dem Abpfiff oft **1–3 Minuten** – bitte gleich nochmal drücken. Klappt es nicht, über **Ergebnis eintragen** melden." };
+  const h = EA.goalsOf(em, H), a = EA.goalsOf(em, A), eid = EA.matchIdOf(em);
+  if (m.phase === "ko" && h === a) return { ok: false, text: `📡 Laut EA: ${flagOf(m.home)} **${m.home}** ${h}:${a} **${m.away}** ${flagOf(m.away)} – unentschieden. Elfmeter stehen nicht bei EA → bitte über **Ergebnis eintragen** mit Elfmeterergebnis melden.` };
+  let res;
+  try {
+    ({ value: t, result: res } = await mutate(tKey(t.channelId), (x) => {
+      const mm = x.matches.find((z) => z.id === m.id);
+      if (!mm || mm.status === "fertig") return null;
+      T.adminSet(x, m.id, h, a, null);
+      return { events: T.advance(x) };
+    }));
+  } catch (e) { return { ok: false, text: `❌ ${e.message}` }; }
+  if (!res) return { ok: true, text: "✅ Das Spiel wurde inzwischen schon eingetragen." };
+  const players = EA.playersOf(em, [{ club: m.home, eaId: H, oppEaId: A }, { club: m.away, eaId: A, oppEaId: H }]);
+  await mutateState(t, (x) => { if (x.links[m.id] || x.used.includes(eid)) return; x.links[m.id] = eid; x.used.push(eid); for (const p of players) addPlayer(x.players, p); });
+  const done = t.matches.find((z) => z.id === m.id);
+  done.auto = true;
+  await afterResult(t, done, res.events, true);
+  const info = EA.abortInfo(em);
+  await eaStatusPost(`✅ **EA-Ergebnis per Knopf · Spiel #${m.id}** (${m.phase === "gruppe" ? `Gruppe ${m.group}, Spieltag ${m.round}` : "K.-o."})\n📊 ${m.home} **${h}:${a}** ${m.away}${info.min != null ? ` · ${info.min} Min.` : ""}\n${statLine(players, m.home, m.away)}`);
+  return { ok: true, text: `✅ **Ergebnis von EA übernommen:** ${flagOf(m.home)} **${m.home}** ${h}:${a} **${m.away}** ${flagOf(m.away)}${info.overtime && m.phase === "gruppe" ? "\n-# ⚠️ Laut EA wurde über 90 Minuten hinaus gespielt – Tore aus der Verlängerung zählen mit." : ""}` };
 }

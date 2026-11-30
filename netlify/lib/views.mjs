@@ -351,7 +351,7 @@ export function groupPlan(t, g, resultChannel) {
   const fallback = t.status === "gruppen" && !resultChannel; // ohne Ergebniskanal bleiben die Buttons hier
   return {
     embeds: [{ color: COLOR, title: `📋 Gruppe ${g.name} · Spielplan`, description: desc.slice(0, 4096) }],
-    components: fallback ? [row(btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
+    components: fallback ? [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
   };
 }
 
@@ -444,7 +444,7 @@ export function koRoundPost(t, members, roleIds, resultChannel) {
     content: `${roles.filter(Boolean).map((r) => `<@&${r}>`).join(" ")} 🟢 **FREIGABE · ${fin ? "Finale & Spiel um Platz 3" : name}** – ihr dürft jetzt spielen!${fin ? " Beide Spiele laufen gleichzeitig." : ""}\n${freigabeWindow()}`,
     allowed_mentions: { roles: roles.filter(Boolean), users: userIds },
     embeds: [{ color: COLOR, title: fin ? "🏆 Finale & Spiel um Platz 3" : `⚔️ ${name}`, description: desc + (resultChannel ? `\n\n📋 Ergebnisse und Größenvideos: <#${resultChannel}>` : "") + "\n\n-# Unentschieden? Dann Elfmeterschießen mit angeben.", footer: FOOTER }],
-    components: resultChannel ? [] : [row(btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
+    components: resultChannel ? [] : [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis melden", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))],
   };
 }
 
@@ -539,12 +539,13 @@ export function resultPanel(t, g) {
       title: `📋 Gruppe ${g.name} · Ergebnisse & Größenvideos`,
       description:
         "Hier tragt ihr eure Ergebnisse ein und könnt vom Gegner ein **Größenvideo** anfordern.\n\n" +
+        "• **🔎 Gespielt – Ergebnis von EA holen:** nach dem Abpfiff drücken – der Bot sucht euer Spiel bei EA und trägt das Ergebnis ein.\n" +
         "• **Ergebnis eintragen:** eine Mannschaft trägt ein, der Gegner hat **2 Minuten** zum Bestätigen – sonst gilt das Ergebnis. Bei unterschiedlichen Ergebnissen wird die Turnierleitung markiert.\n" +
         `• **Größenvideo anfordern:** nur in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, maximal ${VIDEO_LIMIT}× pro Mannschaft und Turnier, 1× pro Spiel. Der Gegner hat bis nach Ende des Spiels Zeit, das Video hier im Kanal zu posten.\n\n` +
         (t.status === "checkin" ? "_Los geht’s nach dem Check-in._" : r ? `**Spieltag ${r}**\n${ms.length ? ms.map((m) => matchLine(m)).join("\n") : "_spielfrei_"}${(() => { const late = t.matches.filter((m) => m.group === g.name && m.round < r && m.status !== "fertig"); return late.length ? `\n\n**⏳ Noch offen – bitte nachtragen**\n${late.map((m) => matchLine(m)).join("\n")}` : ""; })()}` : "_Die Gruppenphase ist beendet._"),
       footer: { text: "Aktualisiert sich automatisch" },
     }],
-    components: open ? [row(btn("Ergebnis eintragen", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
+    components: open ? [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis eintragen", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
   };
 }
 
@@ -571,12 +572,13 @@ export function koResultPanel(t) {
       title: "📋 K.-o.-Phase · Ergebnisse & Größenvideos",
       description:
         "Hier tragt ihr eure K.-o.-Ergebnisse ein und könnt vom Gegner ein **Größenvideo** anfordern.\n\n" +
+        "• **🔎 Gespielt – Ergebnis von EA holen:** nach dem Abpfiff drücken – der Bot sucht euer Spiel bei EA (bei Unentschieden das Elfmeterschießen selbst eintragen).\n" +
         "• **Ergebnis eintragen:** eine Mannschaft trägt ein, der Gegner hat **2 Minuten** zum Bestätigen. Bei Unentschieden das Elfmeterschießen mit angeben.\n" +
         `• **Größenvideo anfordern:** nur in den ersten ${VIDEO_WINDOW_MIN} Spielminuten, zählt zu euren ${VIDEO_LIMIT} Anforderungen pro Turnier.\n\n` +
         (open ? `**${title}**\n${cur.map((m) => `\`${lbl(m)}\` ${matchLine(m, false)}`).join("\n")}` : t.status === "fertig" ? "_Das Turnier ist beendet._" : t.status === "vorbei" ? "_Diese Runde ist beendet – die nächste Runde steht weiter unten._" : "_Die K.-o.-Phase hat noch nicht begonnen._"),
       footer: { text: "Aktualisiert sich automatisch" },
     }],
-    components: open ? [row(btn("Ergebnis eintragen", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
+    components: open ? [row(btn("Gespielt – Ergebnis von EA holen", "ea_find", 3, { emoji: { name: "🔎" } }), btn("Ergebnis eintragen", "res_open", 1, { emoji: { name: "⚽" } }), btn("Größenvideo anfordern", "vid_req", 2, { emoji: { name: "📏" } }))] : [],
   };
 }
 
