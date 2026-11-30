@@ -31,39 +31,51 @@ export const logoUrl = (team, v = "") => `${site()}/api/logo?t=${encodeURICompon
 // Texte der Registrier-Kartei: Deutsch (Kanal), Englisch + Türkisch (per Knopf, nur für den Klickenden)
 const REG_TXT = {
   de: {
-    head: (n) => `## Mannschaft registrieren
-Gründe deine **eigene Mannschaft** – mit eigenem **Namen** und eigenem **Logo**.
-Jeder Name gibt es nur einmal. Du wirst automatisch **Manager**.
-👕 **${n}** ${n === 1 ? "Mannschaft" : "Mannschaften"} registriert`,
-    how: `### So geht's
-1️⃣ Auf **Mannschaft registrieren** klicken
-2️⃣ **Teamname**, **deinen Namen**, **EA-Clubname** und **Logo** eintragen – daraus wird dein Spitzname **VM | Name | Team**
-3️⃣ Der Bot sucht deinen Club direkt bei EA – gibt es mehrere, wählst du deinen aus`,
-    btn: "Mannschaft registrieren", foot: "Pro Manager eine Mannschaft",
+    head: (n) => `## 🧨 Gründe dein Team
+Dein Name. Dein Logo. Dein Weg durch den Bomber Cup.
+🔥 **${n} ${n === 1 ? "Team ist" : "Teams sind"}** schon dabei`,
+    how: `### 📋 Das brauchst du
+🏷️ **Teamname** – jeder Name nur einmal
+🙋 **Dein Name** – wird zu **VM | Name | Team**
+🎮 **EA-Clubname** – genau wie in EA FC Pro Clubs
+🖼️ **Logo** – PNG oder JPG, max. 2 MB`,
+    after: `### 🏁 Danach
+👔 Du bist automatisch **VM** deines Teams
+👥 In der **Teamzentrale** stellst du **1 Co-VM** und **2 Gruppenleiter** auf
+💣 Dann ab in die **Anmeldung** – Freitag oder Samstag`,
+    btn: "Team gründen", foot: "Pro Person ein Team · Fragen? Ab in den Support",
     m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 2 MB"] },
   },
   en: {
-    head: (n) => `## Register your team
-Create your **own team** – with your own **name** and your own **logo**.
-Every name exists only once. You automatically become the **manager**.
-👕 **${n}** ${n === 1 ? "team" : "teams"} registered`,
-    how: `### How it works
-1️⃣ Click **Register team**
-2️⃣ Enter your **team name**, **your name**, **EA club name** and **logo** – your nickname becomes **VM | Name | Team**
-3️⃣ The bot looks up your club directly at EA – if there are several, you pick yours`,
-    btn: "Register team", foot: "One team per manager",
+    head: (n) => `## 🧨 Found your team
+Your name. Your logo. Your road through the Bomber Cup.
+🔥 **${n} ${n === 1 ? "team is" : "teams are"}** already in`,
+    how: `### 📋 What you need
+🏷️ **Team name** – every name only once
+🙋 **Your name** – becomes **VM | Name | Team**
+🎮 **EA club name** – exactly as in EA FC Pro Clubs
+🖼️ **Logo** – PNG or JPG, max. 2 MB`,
+    after: `### 🏁 After that
+👔 You automatically become the **VM** of your team
+👥 In the **team HQ** you set up **1 co-manager** and **2 group leaders**
+💣 Then off to the **sign-up** – Friday or Saturday`,
+    btn: "Found team", foot: "One team per person · Questions? Head to support",
     m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 2 MB"] },
   },
   tr: {
-    head: (n) => `## Takımını kaydet
-Kendi **adın** ve kendi **logon** ile **kendi takımını** kur.
-Her isim sadece bir kez kullanılabilir. Otomatik olarak **menajer** olursun.
-👕 **${n}** takım kayıtlı`,
-    how: `### Nasıl yapılır
-1️⃣ **Takım kaydet**'e tıkla
-2️⃣ **Takım adını**, **adını**, **EA kulüp adını** ve **logoyu** gir – takma adın **VM | Ad | Takım** olur
-3️⃣ Bot kulübünü doğrudan EA'da arar – birden fazla varsa kendi kulübünü seçersin`,
-    btn: "Takım kaydet", foot: "Her menajer için bir takım",
+    head: (n) => `## 🧨 Takımını kur
+Senin adın. Senin logon. Bomber Cup yolculuğun.
+🔥 **${n} takım** zaten burada`,
+    how: `### 📋 Gerekenler
+🏷️ **Takım adı** – her isim sadece bir kez
+🙋 **Adın** – **VM | Ad | Takım** olur
+🎮 **EA kulüp adı** – EA FC Pro Clubs'taki gibi birebir
+🖼️ **Logo** – PNG veya JPG, en fazla 2 MB`,
+    after: `### 🏁 Sonrasında
+👔 Otomatik olarak takımının **VM**'i olursun
+👥 **Takım merkezinde** **1 yardımcı menajer** ve **2 grup lideri** belirlersin
+💣 Sonra **kayda** – Cuma veya Cumartesi`,
+    btn: "Takım kur", foot: "Kişi başı bir takım · Soruların mı var? Destek kanalına",
     m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 2 MB"] },
   },
 };
@@ -79,7 +91,9 @@ export function regPanel(clubs, lang = "de") {
       line(),
       txt(T.how),
       line(),
-      row(btn(T.btn, lang === "de" ? "reg_start" : `reg_start:${lang}`, 1, { emoji: { name: "👕" } }), ...(lang === "de" ? [btn("English", "reg_lang:en", 2, { emoji: { name: "🇬🇧" } }), btn("Türkçe", "reg_lang:tr", 2, { emoji: { name: "🇹🇷" } })] : [])),
+      txt(T.after),
+      line(),
+      row(btn(T.btn, lang === "de" ? "reg_start" : `reg_start:${lang}`, 1, { emoji: { name: "🧨" } }), ...(lang === "de" ? [btn("English", "reg_lang:en", 2, { emoji: { name: "🇬🇧" } }), btn("Türkçe", "reg_lang:tr", 2, { emoji: { name: "🇹🇷" } })] : [])),
       txt(`-# ${T.foot}`),
     )],
   };
