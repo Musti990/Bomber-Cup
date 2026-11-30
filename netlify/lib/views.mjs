@@ -223,17 +223,47 @@ export function confirmView(text, okId, okLabel) {
 }
 
 // ---------- Mannschaftsübersicht ----------
+/** 🗂️ Mannschaftsübersicht: nach Anfangsbuchstaben gruppiert, je Team Name + 👔 VM + 🤝 Co-VM (anklickbar). Immer 3 Nachrichten, innerhalb der Discord-Grenzen. */
 export function overviewMessages(clubs) {
   const names = Object.keys(clubs).sort((x, y) => x.localeCompare(y, "de"));
-  const head = { color: COLOR, title: "⭐ MANNSCHAFTSÜBERSICHT", description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} registriert`, footer: { text: "Aktualisiert sich automatisch" } };
-  const lines = names.map((c) => `🛡️ **${esc(c)}** · <@${clubs[c].manager}>${coIds(clubs[c]).map((u) => ` + <@${u}>`).join("")}${leadIds(clubs[c]).length ? ` · GL: ${leadIds(clubs[c]).map((u) => `<@${u}>`).join(", ")}` : ""}${streamTag(clubs[c])}`);
-  const chunks = [];
-  for (let k = 0; k < lines.length; k += 25) chunks.push(lines.slice(k, k + 25));
-  const embeds = chunks.map((c, k) => ({ color: COLOR, title: chunks.length > 1 ? `Teil ${k + 1}` : undefined, description: c.join("\n") }));
-  // drei Nachrichten wie bisher (die Übersicht nutzt drei Posts)
-  const msgs = [{ embeds: [head, ...embeds.slice(0, 4)] }, { embeds: embeds.slice(4, 9) }, { embeds: embeds.slice(9, 14) }];
+  const letter = (n) => { const ch = n.normalize("NFD").replace(/[^A-Za-z0-9]/g, "")[0]?.toUpperCase() || "#"; return /[0-9]/.test(ch) ? "0–9" : ch; };
+  const head = {
+    color: COLOR,
+    title: "🗂️ MANNSCHAFTSÜBERSICHT",
+    description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} beim Bomber Cup\n👔 = VM · 🤝 = Co-VM · antippen, um sie anzuschreiben`,
+    footer: { text: "Aktualisiert sich automatisch" },
+  };
+  const blocks = [];
+  for (const n of names) {
+    const L = letter(n), c = clubs[n], co = coIds(c)[0];
+    const team = `🔸 **${esc(n)}**${streamTag(c)}\n┗ 👔 <@${c.manager}> 🤝 ${co ? `<@${co}>` : "–"}`;
+    if (!blocks.length || blocks[blocks.length - 1].L !== L) blocks.push({ L, lines: [] });
+    blocks[blocks.length - 1].lines.push(team);
+  }
+  const embeds = []; let cur = "";
+  const flush = () => { if (cur) embeds.push({ color: COLOR, description: cur }); cur = ""; };
+  for (const b of blocks) {
+    let part = `### ${b.L}\n`;
+    for (const line of b.lines) {
+      if (cur.length + part.length + line.length > 3800) { cur += part; flush(); part = ""; }
+      part += line + "\n";
+    }
+    if (cur.length + part.length > 3800) flush();
+    cur += part;
+  }
+  flush();
+  const msgs = [{ embeds: [head] }, { embeds: [] }, { embeds: [] }];
+  const size = (m) => m.embeds.reduce((s, e) => s + (e.title || "").length + (e.description || "").length + (e.footer?.text || "").length, 0);
+  let mi = 0;
+  for (const e of embeds) {
+    while (mi < 2 && (size(msgs[mi]) + e.description.length > 5600 || msgs[mi].embeds.length >= 10)) mi++;
+    msgs[mi].embeds.push(e);
+  }
+  // Sicherheitsnetz: sehr viele Teams → letzte Nachricht kürzen statt an der Discord-Grenze zu scheitern
+  while (msgs[2].embeds.length > 1 && size(msgs[2]) > 5900) msgs[2].embeds.pop();
+  if (size(msgs[2]) > 5900) msgs[2].embeds = [{ color: COLOR, description: "-# … und weitere Mannschaften" }];
   if (!names.length) msgs[0].embeds.push({ color: COLOR, description: "-# Noch keine Mannschaften registriert." });
-  return msgs.map((m) => (m.embeds.length ? m : { embeds: [{ color: COLOR, description: "\u200b" }] }));
+  return msgs.map((m) => (m.embeds.length ? m : { embeds: [{ color: COLOR, description: "​" }] }));
 }
 
 // ---------- Anmeldeliste ----------
