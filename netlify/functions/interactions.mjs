@@ -102,7 +102,7 @@ async function refreshLinkedPanel(key) {
   const t = await F.activeTournament();
   if (!t) return;
   if (key === "kor" && t.koSize) return F.refreshKOResultPanel(t, true);
-  if (/^r[A-H]$/.test(key) && ["checkin", "gruppen"].includes(t.status) && t.groups.some((g) => g.name === key[1])) return F.refreshResultPanel(t, key[1]);
+  if (/^r[A-N]$/.test(key) && ["checkin", "gruppen"].includes(t.status) && t.groups.some((g) => g.name === key[1])) return F.refreshResultPanel(t, key[1]);
   if (key === "ko" && t.koSize) return F.refreshBracket(t);
 }
 
@@ -297,7 +297,7 @@ async function adminPanelClick(i, context, cfg) {
       }, { update: true });
     }
     case "adm:cleanpick": {
-      const pick = new Set(i.data.values || []), all = pick.has("all"), G8 = ["A", "B", "C", "D", "E", "F", "G", "H"];
+      const pick = new Set(i.data.values || []), all = pick.has("all"), G8 = GROUP_NAMES;
       const c = cfg.channels, chans = [];
       if (all || pick.has("groups")) chans.push(...G8.map((g) => c["g" + g]));
       if (all || pick.has("results")) chans.push(...G8.map((g) => c["r" + g]), c.kor);

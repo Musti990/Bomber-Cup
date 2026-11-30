@@ -101,8 +101,8 @@ export function panelPick() {
 export function cleanPick() {
   const o = (label, value, emoji, description) => ({ label, value, emoji: { name: emoji }, description });
   return { content: "🧹 **Welche Kanäle sollen gesäubert werden?** (Mehrfachauswahl)\n-# Panels und die Posts des laufenden Cups bleiben immer stehen. Nur Nachrichten der letzten 13 Tage lassen sich löschen.", components: [row({ type: 3, custom_id: "adm:cleanpick", placeholder: "Kanäle wählen…", min_values: 1, max_values: 6, options: [
-    o("Gruppenkanäle", "groups", "⚽", "Gruppe A–H"),
-    o("Ergebnis-Kanäle", "results", "📥", "A–H-Ergebnisse + KO-Ergebnisse"),
+    o("Gruppenkanäle", "groups", "⚽", "Gruppe A–N"),
+    o("Ergebnis-Kanäle", "results", "📥", "A–N-Ergebnisse + KO-Ergebnisse"),
     o("K.-o.-Kanal", "ko", "⚔️", "KO-Phase"),
     o("Live-Spielplan", "live", "📺"),
     o("Admin-Panel-Kanal", "admin", "🛠️", "z. B. Reste vom Test-Cup"),

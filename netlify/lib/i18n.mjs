@@ -189,7 +189,7 @@ const P = [
   ["Deine Mannschaft ist heute nicht dabei.", "Your team is not playing today.", "Takımın bugün oynamıyor."],
   ["Es läuft gerade kein Check-in.", "No check-in is running right now.", "Şu an check-in yok."],
   ["Gerade läuft kein Cup.", "No cup is running right now.", "Şu an kupa yok."],
-  [/^⭐ Gruppe ([A-H]) · Check-in$/, "⭐ Group $1 · Check-in", "⭐ Grup $1 · Check-in"],
+  [/^⭐ Gruppe ([A-N]) · Check-in$/, "⭐ Group $1 · Check-in", "⭐ Grup $1 · Check-in"],
   [/^Bitte bis (.+) einchecken\. Wer nicht eincheckt, wird durch die Warteliste ersetzt\./m, "Please check in by $1. Teams that don't check in are replaced from the waiting list.", "Lütfen $1'e kadar check-in yap. Check-in yapmayanların yerine bekleme listesinden takım girer."],
   [/Eingecheckt: (\d+)\/(\d+)/g, "Checked in: $1/$2", "Check-in: $1/$2"],
   ["Einchecken", "Check in", "Check-in yap"],

@@ -49,12 +49,15 @@ async function matchRow(x, m, X, Y, W, t) {
 
 export async function liveImage(t) {
   fonts();
-  const W = 1200, cur = currentMatches(t), d = ruleOf(t);
   const groupsMode = t.status === "checkin" || t.status === "gruppen";
+  // Ab 5 Gruppen zweispaltig, sonst wird das Bild bei bis zu 14 Gruppen viel zu lang
+  const COLS = groupsMode && t.groups.length >= 5 ? 2 : 1;
+  const W = COLS === 2 ? 2200 : 1200, cur = currentMatches(t), d = ruleOf(t);
   const r = t.status === "checkin" ? 1 : t.round;
   // Höhe vorab berechnen
+  const blockH = (g) => { const n = t.matches.filter((m) => m.group === g.name && m.round === r).length; return 56 + n * 62 + 34 + g.teams.length * 40 + 30; };
   let body = 0;
-  if (groupsMode) for (const g of t.groups) { const n = t.matches.filter((m) => m.group === g.name && m.round === r).length; body += 56 + n * 62 + 34 + g.teams.length * 40 + 30; }
+  if (groupsMode) for (let i = 0; i < t.groups.length; i += COLS) body += Math.max(...t.groups.slice(i, i + COLS).map(blockH));
   else body = 56 + cur.length * 62 + 30;
   const H = 300 + body + 70;
   const c = createCanvas(W, H), x = c.getContext("2d");
@@ -80,31 +83,39 @@ export async function liveImage(t) {
     if (done(s)) { x.strokeStyle = GREEN; x.lineWidth = 3; x.beginPath(); x.moveTo(X + 10, Y + 21); x.lineTo(X + 15, Y + 27); x.lineTo(X + 24, Y + 14); x.stroke(); }
   });
   let y = 262;
-  const PX = 60, PW = W - 120;
+  let PX = 60, PW = W - 120;
+  const GAP = 60, colW = (W - 120 - GAP * (COLS - 1)) / COLS;
   const head = (txt) => { x.textAlign = "left"; x.font = '34px "Bebas Neue"'; x.fillStyle = "#fff"; x.fillText(txt, PX, y + 18); x.fillStyle = ACC; x.fillRect(PX, y + 38, 70, 3); y += 56; };
   if (groupsMode) {
-    for (const g of t.groups) {
+    const rowTop = y; let rowMax = 0, top0 = rowTop;
+    for (const [gi, g] of t.groups.entries()) {
+      const col = gi % COLS;
+      if (col === 0) { top0 = gi === 0 ? rowTop : top0 + rowMax; rowMax = 0; }
+      PX = 60 + col * (colW + GAP); PW = colW; y = top0;
+      const sx = (v) => PX + (v - 60) * (PW / 1080); // Spalten der Tabelle an die Breite anpassen
       head(`GRUPPE ${g.name} · SPIELTAG ${r}`);
       for (const m of t.matches.filter((z) => z.group === g.name && z.round === r)) y += (await matchRow(x, m, PX, y, PW, t)) + 8;
       // Tabelle
       y += 6; x.font = "700 13px Montserrat"; x.fillStyle = MUTED; x.textAlign = "left";
       x.fillText("#", PX + 14, y + 10); x.fillText("TEAM", PX + 90, y + 10); x.textAlign = "center";
-      [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TD", 960], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, cx, y + 10)); y += 24;
+      [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TD", 960], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, sx(cx), y + 10)); y += 24;
       for (const [k, row] of standings(t, g.name).entries()) {
         const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top;
         x.fillStyle = k % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)"; rr(x, PX, y, PW, 36, 6); x.fill();
         if (q) { x.fillStyle = GREEN; x.fillRect(PX, y + 4, 4, 28); }
         x.textAlign = "left"; x.font = '24px "Bebas Neue"'; x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(k + 1), PX + 14, y + 19);
         await logoAt(x, row.id, PX + 46, y + 5, 26);
-        fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, 520); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
+        fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, sx(600) - PX - 90); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
         x.textAlign = "center"; x.font = '24px "Bebas Neue"';
         const td = row.t - row.gt;
-        [[row.sp, 700], [row.s, 770], [row.u, 830], [row.n, 890], [(td > 0 ? "+" : "") + td, 960]].forEach(([v, cx]) => { x.fillStyle = out ? MUTED : TEXT; x.fillText(String(v), cx, y + 19); });
-        x.fillStyle = q ? GOLD : out ? MUTED : "#fff"; x.font = '28px "Bebas Neue"'; x.fillText(String(row.p), 1040, y + 19);
+        [[row.sp, 700], [row.s, 770], [row.u, 830], [row.n, 890], [(td > 0 ? "+" : "") + td, 960]].forEach(([v, cx]) => { x.fillStyle = out ? MUTED : TEXT; x.fillText(String(v), sx(cx), y + 19); });
+        x.fillStyle = q ? GOLD : out ? MUTED : "#fff"; x.font = '28px "Bebas Neue"'; x.fillText(String(row.p), sx(1040), y + 19);
         y += 40;
       }
       y += 30;
+      rowMax = Math.max(rowMax, y - top0);
     }
+    y = top0 + rowMax; PX = 60; PW = W - 120;
   } else {
     head(t.status === "fertig" ? "ENDERGEBNISSE" : koRoundName(t).toUpperCase() + (cur.some((m) => m.p3) ? " + SPIEL UM PLATZ 3" : ""));
     const list = t.status === "fertig" ? t.matches.filter((m) => m.phase === "ko" && (m.final || m.p3)) : [...cur].sort((a, b) => a.slot - b.slot);

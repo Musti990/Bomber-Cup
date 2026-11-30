@@ -1,6 +1,6 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO } from "./co.mjs";
-import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
+import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
 import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
@@ -232,7 +232,7 @@ function formatBlock(n, closed, t = null) {
   };
   if (!f) return `**⚠️ Noch kein Format**\nMindestens **${MIN_TEAMS} Mannschaften** nötig, damit der Cup stattfindet.\n${prog(0, MIN_TEAMS)}`;
   const d = closed && t?.rule ? t.rule : koRule(f, t?.koChoice || 0), mixed = new Set(d.g).size > 1;
-  const grid = d.g.map((s, k) => `\`${"ABCDEFGH"[k]}\` ${Array.from({ length: s }, (_, p) => (p < d.top ? SQ.g : p === d.top && d.ex ? SQ.y : SQ.x)).join("")}`);
+  const grid = d.g.map((s, k) => `\`${GROUP_NAMES[k]}\` ${Array.from({ length: s }, (_, p) => (p < d.top ? SQ.g : p === d.top && d.ex ? SQ.y : SQ.x)).join("")}`);
   const rows = [];
   for (let i = 0; i < grid.length; i += 2) rows.push(grid.slice(i, i + 2).join("   "));
   const PL = ["Gruppensieger", "beste Zweite", "beste Dritte", "beste Vierte", "beste Fünfte"];

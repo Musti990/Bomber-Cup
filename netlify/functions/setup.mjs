@@ -1,5 +1,5 @@
 // Einmal im Browser aufrufen: https://DEINE-SEITE.netlify.app/api/setup?key=DEIN_SETUP_KEY
-import { BASE_CHANNEL_TYPES } from "../lib/data.mjs";
+import { BASE_CHANNEL_TYPES, GROUP_NAMES } from "../lib/data.mjs";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"].map((name, i) => ({ name, value: i + 1 }));
 const tag = { type: 4, name: "tag", description: "Wochentag", required: true, choices: DAYS };
@@ -19,7 +19,7 @@ const COMMANDS = [
         { type: 7, name: "kanal", description: "Leer lassen = der Kanal, in dem du gerade schreibst", required: false, channel_types: [0, 5] },
       ] },
       { type: 1, name: "gruppe", description: "Gruppenkanal oder Ergebniskanal einer Gruppe verknüpfen", options: [
-        { type: 3, name: "gruppe", description: "Welche Gruppe?", required: true, choices: ["A", "B", "C", "D", "E", "F", "G", "H"].map((g) => ({ name: "Gruppe " + g, value: g })) },
+        { type: 3, name: "gruppe", description: "Welche Gruppe?", required: true, choices: GROUP_NAMES.map((g) => ({ name: "Gruppe " + g, value: g })) },
         { type: 3, name: "art", description: "Welcher Kanal der Gruppe?", required: true, choices: [{ name: "Gruppenkanal (Check-in & Spielplan)", value: "gruppe" }, { name: "Ergebniskanal", value: "ergebnisse" }] },
         { type: 7, name: "kanal", description: "Leer lassen = der Kanal, in dem du gerade schreibst", required: false, channel_types: [0, 5] },
       ] },

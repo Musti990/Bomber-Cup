@@ -31,13 +31,13 @@ export function shortClub(name) {
 }
 
 /** Formate: Gruppengrößen, wie viele pro Gruppe sicher weiter (top) und wie viele „Beste des nächsten Platzes“ (ex). */
-// Bomber Cup: immer volle 6er-Gruppen (12–48 Teams). Unter 12 Teams wird der Cup abgesagt.
+// Bomber Cup: immer volle 6er-Gruppen A–N (12–84 Teams). Unter 12 Teams wird der Cup abgesagt.
 const six = (n) => Array(n / 6).fill(6);
-export const FORMATS = Object.fromEntries([12, 18, 24, 30, 36, 42, 48].map((n) => [n, { g: six(n) }]));
+export const FORMATS = Object.fromEntries([12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84].map((n) => [n, { g: six(n) }]));
 export const FORMAT_KEYS = Object.keys(FORMATS).map(Number);
 export const MIN_TEAMS = FORMAT_KEYS[0];
 // K.-o.-Größe bei „Automatisch“
-export const KO_SIZE = { 12: 4, 18: 8, 24: 8, 30: 8, 36: 16, 42: 16, 48: 16 };
+export const KO_SIZE = { 12: 4, 18: 8, 24: 8, 30: 8, 36: 16, 42: 16, 48: 16, 54: 16, 60: 16, 66: 16, 72: 16, 78: 16, 84: 16 };
 // Auswahl im Admin-Panel (0 = automatisch)
 export const KO_CHOICES = [0, 4, 8, 16];
 /**
@@ -65,7 +65,7 @@ export const koChoiceName = (c) => (Number(c) ? KO_NAME[Number(c)] : "Automatisc
 
 export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "Viertelfinale", 16: "Achtelfinale" };
 
-export const GROUP_NAMES = ["A", "B", "C", "D", "E", "F", "G", "H"];
+export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
 export const ROUND_ROLES = ["Achtelfinale", "Viertelfinale", "Halbfinale", "Finale", "Spiel um Platz 3"];
 export const BASE_ROLES = ["Turnierleitung", "Manager", "Spieler"];
 

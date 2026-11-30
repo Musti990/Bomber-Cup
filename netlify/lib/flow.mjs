@@ -754,7 +754,7 @@ export async function startTestCup(channelId, uid, size = 12) {
   if (here && !here.test && T.ACTIVE.concat("anmeldung").includes(here.status)) throw new Error("In diesem Kanal läuft eine echte Anmeldung – bitte einen eigenen Test-Kanal nehmen.");
   const clubs = await getClubs();
   const mine = clubOfUser(clubs, uid);
-  const free = Array.from({ length: 40 }, (_, k) => `Test-Team ${k + 1}`).filter((n) => !clubs[n]);
+  const free = Array.from({ length: 90 }, (_, k) => `Test-Team ${k + 1}`).filter((n) => !clubs[n]);
   for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
   const virtual = free.slice(0, size - (mine ? 1 : 0));
   if (virtual.length < size - (mine ? 1 : 0)) throw new Error("Nicht genug freie Vereine für einen Test-Cup.");
