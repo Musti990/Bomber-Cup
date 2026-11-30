@@ -31,7 +31,7 @@ function modalValues(i) { const o = {}; for (const r of i.data.components ?? [])
 
 const hasRole = (i, id) => !!id && (i.member?.roles ?? []).includes(id);
 function isAdmin(i, cfg) {
-  if (hasRole(i, cfg.roles.turnierleitung) || hasRole(i, process.env.ADMIN_ROLE_ID)) return true;
+  if (hasRole(i, cfg.roles.turnierleitung) || hasRole(i, cfg.roles.owner) || hasRole(i, process.env.ADMIN_ROLE_ID)) return true;
   return (BigInt(i.member?.permissions ?? "0") & 8n) === 8n;
 }
 const isStaff = (i, cfg) => isAdmin(i, cfg) || hasRole(i, cfg.roles.moderator);

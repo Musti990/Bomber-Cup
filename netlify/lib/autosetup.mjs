@@ -106,6 +106,11 @@ export function detectKey(rawName) {
 
 /** Rechte je Profil (Bot ist Admin und sieht ohnehin alles) */
 function overwrites(prof, roles) {
+  const base = overwrites0(prof, roles);
+  if (prof === "entry" || !roles.owner) return base;
+  return [...base.filter((o) => o.id !== roles.owner), { id: roles.owner, type: 0, allow: bits(P.VIEW, P.HISTORY, P.SEND, P.FILES), deny: "0" }];
+}
+function overwrites0(prof, roles) {
   const everyone = G();
   const ro = { id: everyone, type: 0, allow: bits(P.VIEW, P.HISTORY), deny: bits(P.SEND) };
   const hide = { id: everyone, type: 0, allow: "0", deny: bits(P.VIEW) };
@@ -156,11 +161,24 @@ export async function lockServer(roles) {
   return res;
 }
 
+/** Rolle so weit nach oben schieben, wie der Bot darf (direkt unter die oberste Bot-Rolle) */
+async function moveRoleToTop(roleId) {
+  const all = (await getRoles()) || [];
+  const me = await discord(`/guilds/${G()}/members/${process.env.DISCORD_APP_ID}`);
+  const botTop = Math.max(0, ...all.filter((r) => me?.roles?.includes(r.id)).map((r) => r.position));
+  if (!botTop) return;
+  await discord(`/guilds/${G()}/roles`, "PATCH", [{ id: roleId, position: botTop - 1 }]);
+}
+
 /** Rollen verknüpfen bzw. anlegen */
 export async function setupRoles() {
   const existing = (await getRoles()) || [];
   const find = async (n0, color) => { const n = roleName(n0); const r = existing.find((x) => x.name.toLowerCase() === n.toLowerCase()); if (r) return r.id; const c = await createRole(n, color); return c?.id ?? null; };
-  const roles = { turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
+  // 👑 Owner: wird nur angelegt (vergeben wird von Hand), steht ganz oben in der Mitgliederliste
+  const ownerExisted = existing.some((x) => x.name.toLowerCase() === roleName("Owner").toLowerCase());
+  const owner = await find("Owner", 0xf1c40f);
+  if (owner && !ownerExisted) await moveRoleToTop(owner).catch(() => {});
+  const roles = { owner, turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
   roles.gruppenleiter = await find("Gruppenleiter", 0x8e44ad);
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
   const rc = { "1/16-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
