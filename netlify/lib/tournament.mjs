@@ -248,10 +248,52 @@ export function report(t, matchId, clubName, h, a, pen) {
 export function adminSet(t, matchId, h, a, pen) {
   const m = t.matches.find((x) => x.id === matchId);
   if (!m) throw new Error(`Spiel #${matchId} gibt es nicht.`);
-  if (!isEditable(t, m)) throw new Error("Dieses Spiel kann nicht mehr geändert werden (die Runde ist schon vorbei).");
+  // Turnierleitung: in der Gruppenphase jedes Gruppenspiel bis zum aktuellen Spieltag (auch schon beendete)
+  const groupFix = m.phase === "gruppe" && t.status === "gruppen" && m.round <= t.round;
+  if (!isEditable(t, m) && !groupFix) throw new Error("Dieses Spiel kann nicht mehr geändert werden (die Runde ist schon vorbei).");
   pen = normalize(m, h, a, pen);
-  Object.assign(m, { h, a, pen, status: "fertig" });
+  if (m.status === "fertig") m.prev = { h: m.h, a: m.a, pen: m.pen || null };
+  Object.assign(m, { h, a, pen, status: "fertig", ff: false });
   return m;
+}
+
+/** Spiele, die die Turnierleitung gerade bearbeiten darf (für die Auswahl im Admin-Panel) */
+export function editableMatches(t, group = null) {
+  if (t.status === "gruppen") return t.matches.filter((m) => m.phase === "gruppe" && m.round <= t.round && (!group || m.group === group));
+  if (t.status === "ko") return t.matches.filter((m) => m.phase === "ko" && m.round === t.koRound);
+  return [];
+}
+
+/**
+ * Nachrücker: Team von der Warteliste ersetzt ein Team im Feld (Check-in oder Gruppenphase).
+ * Bereits gespielte Ergebnisse bleiben stehen und zählen für den Nachrücker. War das alte Team schon „raus“
+ * (nicht eingecheckt, alles 0:3), werden dessen kampflos gewertete Spiele ab dem aktuellen Spieltag wieder geöffnet.
+ */
+export function substitute(t, oldC, newC) {
+  if (!["checkin", "gruppen"].includes(t.status)) throw new Error("Nachrücker gehen nur im Check-in oder in der Gruppenphase.");
+  if (!t.playing.includes(oldC) || isFreilos(oldC)) throw new Error(`${oldC} spielt in diesem Cup nicht mit.`);
+  if (!t.wait.includes(newC)) throw new Error(`${newC} steht nicht (mehr) auf der Warteliste.`);
+  const group = groupOf(t, oldC), wasOut = t.out.includes(oldC);
+  replaceTeam(t, oldC, newC);
+  t.wait = t.wait.filter((x) => x !== newC);
+  t.waitChecked = (t.waitChecked || []).filter((x) => x !== newC);
+  t.checked = t.checked.filter((x) => x !== oldC);
+  if (!t.checked.includes(newC)) t.checked.push(newC);
+  let reopened = 0;
+  if (wasOut) {
+    t.out = t.out.filter((x) => x !== oldC);
+    const from = t.status === "gruppen" ? t.round : 1;
+    for (const m of t.matches) {
+      if (m.phase !== "gruppe" || !m.ff || m.round < from || (m.home !== newC && m.away !== newC)) continue;
+      const opp = m.home === newC ? m.away : m.home;
+      if (t.out.includes(opp) || isFreilos(opp)) continue;
+      Object.assign(m, { h: null, a: null, pen: null, status: "offen", ff: false, reports: {} });
+      delete m.pendingBy; delete m.pendingSince;
+      reopened++;
+    }
+  }
+  (t.subs ||= []).push({ old: oldC, new: newC, group, at: Date.now() });
+  return { group, reopened, wasOut };
 }
 
 // ---------- Fortschritt ----------

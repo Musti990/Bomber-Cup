@@ -311,6 +311,36 @@ export async function refreshGroupCheckin(t, gName) {
   if (g && ch && id) await editMessage(ch, id, V.groupCheckin(t, g, cfg.roles.groups?.[gName]));
 }
 
+/** Nachrücker von der Warteliste einsetzen (Turnierleitung) – Rollen, Hinweise, Bilder */
+export async function substituteTeam(channelId, oldC, newC, byUid) {
+  const cfg = await getConfig(), clubs = await getClubs();
+  const { value: t, result } = await mutate(tKey(channelId), (x) => {
+    const r = T.substitute(x, oldC, newC);
+    x.members[newC] = x.members[newC]?.length ? x.members[newC] : membersOf(clubs, newC);
+    return r;
+  });
+  const g = result.group, role = cfg.roles.groups?.[g];
+  if (role) {
+    const ops = [];
+    for (const u of t.members[oldC] || []) ops.push({ u, rem: [role], why: "Durch Nachrücker ersetzt" });
+    for (const u of t.members[newC] || []) ops.push({ u, add: [role], why: `Nachrücker Gruppe ${g}` });
+    await enqueue(ops);
+  }
+  botLog(`🔁 **Nachrücker** Gruppe ${g}: ${newC} ersetzt ${oldC} (von <@${byUid}>)`);
+  const text = `🔁 **Nachrücker in Gruppe ${g}:** ${flagOf(newC)} **${V.esc(newC)}** ersetzt ${flagOf(oldC)} ${V.esc(oldC)}.${result.reopened ? ` ${result.reopened} kampflos gewertete ${result.reopened === 1 ? "Spiel ist" : "Spiele sind"} wieder offen und ${result.reopened === 1 ? "wird" : "werden"} normal gespielt.` : ""}`;
+  const gch = cfg.channels["g" + g];
+  if (gch) await sendMessage(gch, { content: text, allowed_mentions: { parse: [] } });
+  try {
+    const { notify } = await import("./notify.mjs");
+    await notify(t.members[newC] || [], { embeds: [{ color: COLOR, title: "🔁 Ihr rückt nach!", description: `**${newC}** spielt jetzt in **Gruppe ${g}** mit (${t.name}) und ersetzt ${oldC}. Schaut in euren Gruppenkanal – dort stehen eure Spiele.` }] });
+  } catch (e) { console.error("Nachrücker-Hinweis:", e?.message || e); }
+  await refreshSignup(t);
+  if (t.status === "checkin") await refreshGroupCheckin(t, g);
+  else { await refreshGroupPlan(t, g); await refreshResultPanel(t, g); }
+  await refreshLive(t);
+  return { ...result, text };
+}
+
 export async function doCheckinEnd(channelId) {
   botLog(`✅ **Check-in beendet** in <#${channelId}> – Gruppen werden gepostet`);
   const cfg = await getConfig(), clubs = await getClubs();

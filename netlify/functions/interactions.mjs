@@ -212,6 +212,36 @@ async function adminPanelClick(i, context, cfg) {
   let id = i.data.custom_id; const ch = await cupChannel(cfg);
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
   if (id.startsWith("adm:delok:")) { const enc = id.slice(10); id = "adm:delok"; i = { ...i, data: { ...i.data, custom_id: "adm:delok:" + enc } }; }
+  // 📝 Ergebnis bearbeiten · 🔁 Nachrücker (mehrstufige Auswahl)
+  if (["adm:edit", "adm:editg", "adm:editm", "adm:sub", "adm:subg", "adm:subo"].includes(id) || id.startsWith("adm:subn:") || id.startsWith("adm:subok:")) {
+    const t = await F.currentCup();
+    const upd = (data) => ({ type: 7, data });
+    const val = i.data.values?.[0];
+    if (id === "adm:edit") {
+      if (!t || !["gruppen", "ko"].includes(t.status)) return eph("📝 Ergebnisse bearbeiten geht in der **Gruppenphase** (jedes Gruppenspiel) und in der **K.-o.-Phase** (aktuelle Runde).");
+      return eph("", t.status === "ko" ? AP.editMatchPick(T.editableMatches(t), T.koRoundName(t)) : AP.editGroupPick(t));
+    }
+    if (!t) return upd({ content: "Gerade läuft kein Cup.", components: [] });
+    if (id === "adm:editg") return upd(AP.editMatchPick(T.editableMatches(t, val), `Gruppe ${val}`));
+    if (id === "adm:editm") {
+      const m = T.editableMatches(t).find((x) => x.id === Number(val));
+      if (!m) return upd({ content: "Dieses Spiel kann nicht mehr bearbeitet werden.", components: [] });
+      return AP.editModal(m);
+    }
+    if (id === "adm:sub") {
+      if (!["checkin", "gruppen"].includes(t.status)) return eph("🔁 Nachrücker gehen nur im **Check-in** oder in der **Gruppenphase**.");
+      if (!t.wait?.length) return eph("🔁 Die Warteliste ist leer – es gibt niemanden zum Nachrücken.");
+      return eph("", AP.subOldPick(t));
+    }
+    if (id === "adm:subg") return upd(AP.subOldPick(t, val));
+    if (id === "adm:subo") return upd(AP.subNewPick(t, val));
+    if (id.startsWith("adm:subn:")) { const oldC = t.playing[Number(id.split(":")[2])]; if (!oldC) return upd({ content: "Das Team spielt nicht mehr mit.", components: [] }); return upd(AP.subConfirm(t, oldC, val)); }
+    if (id.startsWith("adm:subok:")) {
+      const [, , pi, wi] = id.split(":"), oldC = t.playing[Number(pi)], newC = t.wait[Number(wi)];
+      if (!oldC || !newC) return upd({ content: "Die Liste hat sich inzwischen geändert – bitte nochmal über *Nachrücker setzen*.", components: [] });
+      return background(i, context, async () => (await F.substituteTeam(t.channelId, oldC, newC, uidOf(i))).text, { update: true });
+    }
+  }
   switch (id) {
     case "adm:new": return AP.newCupModal();
     case "adm:close": case "adm:ciend": {
@@ -348,6 +378,24 @@ async function adminPanelModal(i, context, cfg, v) {
     if (spiel == null || heim == null || gast == null) return eph("Bitte Spiel-Nr. und beide Torzahlen als Zahl eintragen.");
     const opt = [{ name: "spiel", value: spiel }, { name: "heim", value: heim }, { name: "gast", value: gast }, ...(v.elfmeter?.trim() ? [{ name: "elfmeter", value: v.elfmeter.trim() }] : [])];
     return admin(asCmd(i, ch, "cup-admin", "ergebnis", opt), context, cfg);
+  }
+  if (id.startsWith("admm:edit:")) {
+    const mid = Number(id.split(":")[2]);
+    const num = (x) => (/^\d{1,2}$/.test(String(x ?? "").trim()) ? Number(String(x).trim()) : null);
+    const heim = num(v.heim), gast = num(v.gast);
+    if (heim == null || gast == null) return eph("Bitte beide Torzahlen als Zahl eintragen.");
+    const pen = v.elfmeter?.trim() ? T.parseScore(v.elfmeter) : null;
+    if (v.elfmeter?.trim() && !pen) return eph("Elfmeter bitte so angeben: `4:3`");
+    return background(i, context, async () => {
+      const t0 = await F.currentCup();
+      if (!t0) throw new Error("Gerade läuft kein Cup.");
+      const { value: t, result } = await mutate(tKey(t0.channelId), (x) => { const m = T.adminSet(x, mid, heim, gast, pen); return { prev: m.prev && { ...m.prev }, events: T.advance(x) }; });
+      const m = t.matches.find((z) => z.id === mid);
+      await F.afterResult(t, m, result.events, true);
+      const before = result.prev ? `${result.prev.h}:${result.prev.a}` : "–:–";
+      (await import("../lib/botlog.mjs")).botLog(`📝 **Ergebnis bearbeitet** Spiel #${mid} · ${m.home} ${before} → **${m.h}:${m.a}** ${m.away} (von <@${uidOf(i)}>)`);
+      return `📝 **Spiel #${mid} geändert:** ${V.esc(m.home)} ~~${before}~~ → **${m.h}:${m.a}**${m.pen ? ` (${m.pen[0]}:${m.pen[1]} i.E.)` : ""} ${V.esc(m.away)}\n-# Tabelle, Gruppenbild und Live-Spielplan sind aktualisiert.`;
+    });
   }
   if (id === "admm:del") {
     const name = Object.keys(await getClubs()).find((c) => c.toLowerCase() === String(v.team || "").trim().toLowerCase());

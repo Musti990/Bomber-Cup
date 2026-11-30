@@ -39,7 +39,8 @@ export function adminPanel(t, cups = [], koChoice = 0) {
         "",
         "**🏆 Cup** – Neuer Cup · Anmeldeschluss · Check-in beenden · Abbrechen · K.-o.-Modus",
         "**👥 Teams** – Team hinzufügen · abmelden · Freilos + / − · Team auflösen",
-        "**⚽ Spiele** – offene Spiele · Ergebnis festlegen · EA verknüpfen · TOTT posten",
+        "**⚽ Spiele** – offene Spiele · Ergebnis festlegen · Ergebnis bearbeiten · EA verknüpfen · TOTT posten",
+        "**🔁 Nachrücker** – Team von der Warteliste für ein Team im Feld einsetzen",
         "**🚫 Sperren** – sperren · Sperre aufheben",
         "**🧪 Test & Pflege** – Test-Cup · Test-Spiele · Kanäle säubern · Panel einzeln posten · alle Panels · Rechte · Status",
       ].join("\n"),
@@ -48,8 +49,8 @@ export function adminPanel(t, cups = [], koChoice = 0) {
     components: [
       row(b("Neuer Cup", "adm:new", "🆕", 3, !!t && ["anmeldung", "checkin", "gruppen", "ko"].includes(st)), b("Anmeldeschluss", "adm:close", "⏩", 1, st !== "anmeldung"), b("Check-in beenden", "adm:ciend", "✅", 1, st !== "checkin"), b("Cup abbrechen", "adm:cancel", "🛑", 4, !t || st === "fertig"), b("K.-o.-Modus", "adm:ko", "⚔️", 2)),
       row(b("Team hinzufügen", "adm:add", "➕", 2), b("Team abmelden", "adm:rem", "➖", 2), b("Freilos +", "adm:fl+", "🎟️", 2), b("Freilos −", "adm:fl-", "🎟️", 2), b("Team auflösen", "adm:del", "🗑️", 4)),
-      row(b("Offene Spiele", "adm:games", "📋", 2), b("Ergebnis festlegen", "adm:result", "✏️", 1), b("EA verknüpfen", "adm:ea", "🔗", 2), b("TOTT posten", "adm:tott", "⭐", 2)),
-      row(b("Sperren", "ban_start", "🚫", 4), b("Sperre aufheben", "ban_lift", "🔓", 2), b("Test-Cup", "adm:test", "🧪", 2), b("Test-Spiele ausspielen", "adm:testgo", "▶️", 2)),
+      row(b("Offene Spiele", "adm:games", "📋", 2), b("Ergebnis festlegen", "adm:result", "✏️", 1), b("Ergebnis bearbeiten", "adm:edit", "📝", 1, !["gruppen", "ko"].includes(st)), b("EA verknüpfen", "adm:ea", "🔗", 2), b("TOTT posten", "adm:tott", "⭐", 2)),
+      row(b("Nachrücker setzen", "adm:sub", "🔁", 3, !["checkin", "gruppen"].includes(st) || !t?.wait?.length), b("Sperren", "ban_start", "🚫", 4), b("Sperre aufheben", "ban_lift", "🔓", 2), b("Test-Cup", "adm:test", "🧪", 2), b("Test-Spiele ausspielen", "adm:testgo", "▶️", 2)),
       row(b("Kanäle säubern", "adm:clean", "🧹", 2), b("Panel posten", "adm:post", "📌", 2), b("Panels aktualisieren", "adm:panels", "🔄", 2), b("Rechte setzen", "adm:perms", "🔐", 2), b("Status", "adm:status", "📊", 2)),
     ],
   };
@@ -65,6 +66,55 @@ export function koPick(cur = 0, t = null) {
     content: `⚔️ **K.-o.-Modus** – Platz 1 + 2 jeder Gruppe kommen **immer** weiter, freie Plätze bekommen die besten Dritten (wenn nötig Vierten).\nAktuell: **${koChoiceName(cur)}**\n\n${koTable(cur)}${t && ["checkin", "gruppen", "ko"].includes(t.status) ? "\n\n-# Der laufende Cup ist schon ausgelost – eine Änderung gilt ab dem nächsten Cup." : ""}`,
     components: [row({ type: 3, custom_id: "adm:kopick", placeholder: "K.-o.-Modus wählen…", options: KO_CHOICES.map((c) => ({ label: c ? `${KO_NAME[c]} (${c} Teams)` : "Automatisch", value: String(c), description: desc[c], emoji: { name: c ? "⚔️" : "✨" }, default: c === (Number(cur) || 0) })) })],
   };
+}
+
+// ---------- 📝 Ergebnis bearbeiten ----------
+const score = (m) => (m.status === "fertig" ? `${m.h}:${m.a}${m.pen ? ` (${m.pen[0]}:${m.pen[1]} i.E.)` : ""}` : "–:–");
+/** Schritt 1: Gruppe wählen (bei K.-o. direkt die Spiele) */
+export function editGroupPick(t) {
+  const opts = t.groups.map((g) => { const ms = t.matches.filter((m) => m.phase === "gruppe" && m.group === g.name && m.round <= t.round); return { label: `Gruppe ${g.name}`, value: g.name, description: `${ms.filter((m) => m.status === "fertig").length}/${ms.length} Spiele mit Ergebnis`, emoji: { name: "⚽" } }; });
+  return { content: "📝 **Ergebnis bearbeiten** – welche Gruppe?\n-# In der Gruppenphase kann jedes Spiel bis zum aktuellen Spieltag geändert werden. Tabellen und Bilder passen sich sofort an.", components: [row({ type: 3, custom_id: "adm:editg", placeholder: "Gruppe wählen…", options: opts.slice(0, 25) })] };
+}
+/** Schritt 2: Spiel wählen */
+export function editMatchPick(list, title) {
+  if (!list.length) return { content: "Hier gibt es gerade kein Spiel zum Bearbeiten.", components: [] };
+  return { content: `📝 **Ergebnis bearbeiten** – ${title}: welches Spiel?`, components: [row({ type: 3, custom_id: "adm:editm", placeholder: "Spiel wählen…", options: list.slice(0, 25).map((m) => ({ label: `#${m.id} · ${m.home} ${score(m)} ${m.away}`.slice(0, 100), value: String(m.id), description: (m.phase === "gruppe" ? `Spieltag ${m.round}${m.ff ? " · kampflos gewertet" : ""}` : m.final ? "Finale" : m.p3 ? "Spiel um Platz 3" : "K.-o.").slice(0, 100), emoji: { name: m.status === "fertig" ? "✅" : "⏳" } })) })] };
+}
+/** Schritt 3: Formular mit dem aktuellen Ergebnis */
+export function editModal(m) {
+  const f = [
+    { custom_id: "heim", label: `Tore ${m.home}`.slice(0, 45), max_length: 2, placeholder: "2", ...(m.status === "fertig" ? { value: String(m.h) } : {}) },
+    { custom_id: "gast", label: `Tore ${m.away}`.slice(0, 45), max_length: 2, placeholder: "1", ...(m.status === "fertig" ? { value: String(m.a) } : {}) },
+  ];
+  if (m.phase === "ko") f.push({ custom_id: "elfmeter", label: "Elfmeter (nur bei Unentschieden)", max_length: 5, placeholder: "4:3", req: false, ...(m.pen ? { value: `${m.pen[0]}:${m.pen[1]}` } : {}) });
+  return modal(`admm:edit:${m.id}`, `Ergebnis Spiel #${m.id}`, f);
+}
+
+// ---------- 🔁 Nachrücker ----------
+const mark = (t, c) => (t.out?.includes(c) ? "❌ raus (nicht eingecheckt)" : t.status === "checkin" && !t.checked?.includes(c) ? "⏳ noch nicht eingecheckt" : "✅ dabei");
+/** Schritt 1: wer wird ersetzt? (bei mehr als 25 Teams erst die Gruppe) */
+export function subOldPick(t, group = null) {
+  const teams = t.groups.filter((g) => !group || g.name === group).flatMap((g) => g.teams.filter((c) => !/^freilos/i.test(c)).map((c) => ({ c, g: g.name })));
+  if (!group && teams.length > 25) {
+    return { content: "🔁 **Nachrücker setzen** – in welcher Gruppe soll ein Team ersetzt werden?", components: [row({ type: 3, custom_id: "adm:subg", placeholder: "Gruppe wählen…", options: t.groups.slice(0, 25).map((g) => ({ label: `Gruppe ${g.name}`, value: g.name, description: `${g.teams.filter((c) => t.out?.includes(c)).length} raus · ${g.teams.length} Teams`, emoji: { name: "⚽" } })) })] };
+  }
+  // Teams, die raus sind oder nicht eingecheckt haben, zuerst
+  const prio = (x) => (t.out?.includes(x.c) ? 0 : t.status === "checkin" && !t.checked?.includes(x.c) ? 1 : 2);
+  teams.sort((a, b) => prio(a) - prio(b));
+  return { content: "🔁 **Nachrücker setzen** – welches Team wird ersetzt?\n-# Gespielte Ergebnisse bleiben stehen und zählen für den Nachrücker.", components: [row({ type: 3, custom_id: "adm:subo", placeholder: "Team im Feld wählen…", options: teams.slice(0, 25).map((x) => ({ label: `${x.c} · Gruppe ${x.g}`.slice(0, 100), value: x.c.slice(0, 100), description: mark(t, x.c) })) })] };
+}
+/** Schritt 2: wer rückt nach? (Warteliste, 💎 zuerst) */
+export function subNewPick(t, oldC) {
+  const prem = new Set(t.premium || []);
+  const list = [...t.wait.filter((c) => prem.has(c)), ...t.wait.filter((c) => !prem.has(c))];
+  if (!list.length) return { content: "Die Warteliste ist leer.", components: [] };
+  return { content: `🔁 **Wer rückt für ${oldC} nach?**`, components: [row({ type: 3, custom_id: `adm:subn:${t.playing.indexOf(oldC)}`, placeholder: "Team von der Warteliste wählen…", options: list.slice(0, 25).map((c, k) => ({ label: `${prem.has(c) ? "💎 " : ""}${c}`.slice(0, 100), value: c.slice(0, 100), description: `Warteliste Platz ${t.wait.indexOf(c) + 1}${t.waitChecked?.includes(c) ? " · eingecheckt" : ""}` })) })] };
+}
+/** Schritt 3: bestätigen */
+export function subConfirm(t, oldC, newC) {
+  const g = t.groups.find((x) => x.teams.includes(oldC))?.name;
+  const out = t.out?.includes(oldC);
+  return { content: `🔁 **${newC}** ersetzt **${oldC}** in **Gruppe ${g}**?\n-# ${out ? "Kampflos gewertete Spiele ab dem aktuellen Spieltag werden wieder geöffnet und normal gespielt. " : ""}Gespielte Ergebnisse bleiben stehen. Gruppen-Rolle wird getauscht, das neue Team bekommt eine Nachricht.`, components: [row({ type: 2, style: 2, label: "Abbrechen", custom_id: "adm:nop" }, { type: 2, style: 3, label: "Ja, einsetzen", emoji: { name: "🔁" }, custom_id: `adm:subok:${t.playing.indexOf(oldC)}:${t.wait.indexOf(newC)}` })] };
 }
 
 const modal = (id, title, fields) => ({ type: 9, data: { custom_id: id, title, components: fields.map((f) => row({ type: 4, style: f.long ? 2 : 1, required: f.req !== false, ...f, long: undefined, req: undefined })) } });
