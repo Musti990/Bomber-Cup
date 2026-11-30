@@ -700,7 +700,7 @@ export function welcomePost(uid, ch) {
         `Schön, dass du da bist, <@${uid}>!\n\n` +
         `📜 Die Regeln findest du in ${link("rules", "Regelwerk")}.\n` +
         `🎭 Deine Rolle wählst du in ${link("roles", "Rollenauswahl")}.`,
-      image: { url: `${site()}/willkommen.jpg` }, // Banner „Herzlich Willkommen“
+      image: { url: `${site()}/willkommen.jpg?v=1` }, // Banner „Herzlich Willkommen“
     }],
   };
 }

@@ -137,7 +137,7 @@ export async function cupRoleDiff(members, { includePending = false } = {}) {
  */
 /** Tschüss-Nachricht: kurz, im gleichen Stil wie das Willkommen */
 export function goodbyePost(name) {
-  return { embeds: [{ color: COLOR, title: "👋 Tschüss!", description: `**${name}** hat den Bomber Cup verlassen – mach's gut!`, image: { url: `${site()}/tschuess.jpg` } }] }; // Banner „Wir verabschieden uns“
+  return { embeds: [{ color: COLOR, title: "👋 Tschüss!", description: `**${name}** hat den Bomber Cup verlassen – mach's gut!`, image: { url: `${site()}/tschuess.jpg?v=1` } }] }; // Banner „Wir verabschieden uns“
 }
 
 /**
