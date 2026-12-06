@@ -7,6 +7,7 @@ import { sendMessage, upsertMessage } from "./discord.mjs";
 import { notify } from "./notify.mjs";
 import { BAN_REASONS, BAN_PERM_UNTIL, COLOR, flagOf, banDur, banUntilText } from "./data.mjs";
 import * as V from "./views.mjs";
+import { actor } from "./undercover.mjs";
 
 export const isTeamBan = (b) => b?.kind === "team";
 export const activeBans = (bans, now = Date.now()) => (bans || []).filter((b) => b.until > now);
@@ -55,7 +56,7 @@ export async function ban(users, reason, days, byId, note = "") {
   for (const u of users) {
     await notify(u, { embeds: [{ color: COLOR, title: "🚫 Du wurdest gesperrt", description: `${perm ? "Du bist **unbefristet** gesperrt – bis die Turnierleitung die Sperre aufhebt." : `Du bist für **${banDur(days)}** gesperrt – ${banUntilText({ until }, "F")}.`}\n**Grund:** ${BAN_REASONS[reason]}\n\nIn dieser Zeit kann deine Mannschaft an keinem Cup teilnehmen. Fragen bitte an die Turnierleitung.` }] });
   }
-  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `🚫 ${users.map((u) => `<@${u}>`).join(" ")} gesperrt ${perm ? "**unbefristet**" : `für **${banDur(days)}**`} von <@${byId}> – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}` });
+  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `🚫 ${users.map((u) => `<@${u}>`).join(" ")} gesperrt ${perm ? "**unbefristet**" : `für **${banDur(days)}**`} von ${await actor(byId)} – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}` });
   await refreshBanPanel();
 }
 
@@ -71,7 +72,7 @@ export async function banTeam(club, reason, days, byId, note = "") {
   for (const u of people(clubs[club])) {
     await notify(u, { embeds: [{ color: COLOR, title: "⛔ Dein Team wurde gesperrt", description: `${flagOf(club)} **${V.esc(club)}** ist ${perm ? "**unbefristet** gesperrt – bis die Turnierleitung die Sperre aufhebt." : `für **${banDur(days)}** gesperrt – ${banUntilText({ until }, "F")}.`}\n**Grund:** ${BAN_REASONS[reason]}\n\nIn dieser Zeit kann sich euer Team zu keinem Cup anmelden. Fragen bitte an die Turnierleitung.` }] });
   }
-  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `⛔ Team **${club}** gesperrt ${perm ? "**unbefristet**" : `für **${banDur(days)}**`} von <@${byId}> – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}`, allowed_mentions: { parse: [] } });
+  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `⛔ Team **${club}** gesperrt ${perm ? "**unbefristet**" : `für **${banDur(days)}**`} von ${await actor(byId)} – ${BAN_REASONS[reason]}${note ? `\n> Notiz: ${note}` : ""}`, allowed_mentions: { parse: [] } });
   await refreshBanPanel();
 }
 
@@ -79,7 +80,7 @@ export async function lift(user, byId) {
   const cfg = await getConfig();
   const { result } = await mutate("bans", (list) => { const b = list.find((x) => !isTeamBan(x) && x.user === user && x.until > Date.now()); if (!b) return false; b.until = Date.now() - 1; b.perm = false; b.liftedBy = byId; return true; }, { initial: [] });
   if (!result) return false;
-  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `✅ Sperre von <@${user}> aufgehoben von <@${byId}>.` });
+  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `✅ Sperre von <@${user}> aufgehoben von ${await actor(byId)}.` });
   await notify(user, { embeds: [{ color: COLOR, title: "✅ Sperre aufgehoben", description: "Deine Sperre wurde von der Turnierleitung aufgehoben. Ihr könnt euch wieder zu Cups anmelden." }] });
   await refreshBanPanel();
   return true;
@@ -89,7 +90,7 @@ export async function liftTeam(club, byId) {
   const cfg = await getConfig();
   const { result } = await mutate("bans", (list) => { const b = list.find((x) => isTeamBan(x) && x.club === club && x.until > Date.now()); if (!b) return false; b.until = Date.now() - 1; b.perm = false; b.liftedBy = byId; return true; }, { initial: [] });
   if (!result) return false;
-  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `✅ Team-Sperre von **${club}** aufgehoben von <@${byId}>.`, allowed_mentions: { parse: [] } });
+  if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `✅ Team-Sperre von **${club}** aufgehoben von ${await actor(byId)}.`, allowed_mentions: { parse: [] } });
   for (const u of people((await getClubs())[club])) await notify(u, { embeds: [{ color: COLOR, title: "✅ Team-Sperre aufgehoben", description: `Die Sperre von **${V.esc(club)}** wurde aufgehoben. Ihr könnt euch wieder zu Cups anmelden.` }] });
   await refreshBanPanel();
   return true;

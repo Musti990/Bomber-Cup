@@ -6,6 +6,7 @@ import { notify } from "./notify.mjs";
 import { enqueue } from "./roles.mjs";
 import { COLOR } from "./data.mjs";
 import { langButtons } from "./i18n.mjs";
+import { actor } from "./undercover.mjs";
 
 const G = () => process.env.DISCORD_GUILD_ID;
 const P = { VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, FILES: 1n << 15n, HISTORY: 1n << 16n, MANAGE: 1n << 4n };
@@ -168,7 +169,7 @@ export async function claimTicket(channelId, byUid) {
   const { result: tk } = await mutate("tickets", (t) => { const x = t.byCh?.[channelId]; if (!x || x.claimedBy) return null; x.claimedBy = byUid; return x; }, { initial: {} });
   if (!tk) throw new Error("Dieses Ticket wurde schon übernommen.");
   if (tk.msg) await editMessage(channelId, tk.msg, { ...ticketWelcome(tk, cfg), content: undefined, allowed_mentions: { parse: [] } });
-  await sendMessage(channelId, { content: `🙋 <@${byUid}> kümmert sich um dieses Ticket.`, allowed_mentions: { parse: [] } });
+  await sendMessage(channelId, { content: `🙋 ${await actor(byUid)} kümmert sich um dieses Ticket.`, allowed_mentions: { parse: [] } });
 }
 
 export async function addToTicket(channelId, userId) {

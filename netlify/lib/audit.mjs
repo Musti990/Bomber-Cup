@@ -66,6 +66,7 @@ function findComp(list, id) {
 /** Lesbare Beschreibung einer Interaktion: { icon, text } */
 export function describeAny(i) {
   const d = i.data || {};
+  if (i.type === 2 && d.name === "undercover") return null; // der Schalter selbst taucht nie auf
   if (i.type === 2) return { icon: "⌨️", text: `nutzt Befehl ${cut(describeCommand(d).replace(/[`*_~|]/g, "").replace(/@(everyone|here)/g, "@​$1"), 300)}` };
   if (i.type === 4) return null; // Autovervollständigung beim Tippen → nicht loggen
   if (i.type === 3) {
@@ -103,11 +104,11 @@ export async function auditAll(i) {
     const e = describeAny(i);
     if (!e) return;
     const u = i.member?.user || i.user || {};
-    const who = isAnon(u.id) ? "🕶️ *anonym*" : `<@${u.id}> (${cut(clean(u.global_name || u.username || "?"), 32)})`;
+    const who = `<@${u.id}> (${cut(clean(u.global_name || u.username || "?"), 32)})`; // Undercover blockt zentral
     const where = i.channel_id ? ` · in <#${i.channel_id}>` : "";
     const link = i.message?.id && i.guild_id && !((i.message.flags ?? 0) & 64) ? ` · [Nachricht](https://discord.com/channels/${i.guild_id}/${i.channel_id}/${i.message.id})` : "";
     await sendMessage(ch, {
-      content: anonText(`${e.icon} ${who} ${e.text}${where}${link} · <t:${Math.floor(Date.now() / 1000)}:T>`).slice(0, 1990),
+      content: `${e.icon} ${who} ${e.text}${where}${link} · <t:${Math.floor(Date.now() / 1000)}:T>`.slice(0, 1990),
       allowed_mentions: { parse: [] }, flags: 4, // 4 = keine Link-Vorschau
     });
   } catch (err) { console.error("Audit-Log:", err?.message || err); }
@@ -119,7 +120,7 @@ export async function audit(uid, text, channelId) {
   const ch = cfg.channels.botlog || cfg.channels.admin;
   if (!ch || !text) return;
   await sendMessage(ch, {
-    content: anonText(`🛠️ ${isAnon(uid) ? "🕶️ *anonym*" : `<@${uid}>`} · ${text}${channelId ? ` · in <#${channelId}>` : ""} · <t:${Math.floor(Date.now() / 1000)}:f>`),
+    content: `🛠️ <@${uid}> · ${text}${channelId ? ` · in <#${channelId}>` : ""} · <t:${Math.floor(Date.now() / 1000)}:f>`,
     allowed_mentions: { parse: [] },
   });
 }

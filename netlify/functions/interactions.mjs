@@ -111,6 +111,7 @@ function auditEntry(i, cfg) {
   if (i.type === 2) {
     const name = i.data.name;
     if (name === "cup-ergebnis") return null; // normale Spieler-Aktion
+    if (name === "undercover") return null; // der Schalter selbst taucht nie auf
     const ok = isAdmin(i, cfg);
     return ok ? `\`${AU.describeCommand(i.data)}\`` : null;
   }
@@ -483,6 +484,17 @@ async function command(i, context) {
   if (name === "cup-ergebnis") return resultOpen(i);
   if (name === "cup-logo") return uploadLogo(i, context);
   if (name === "profil") return profileCmd(i);
+  if (name === "undercover") {
+    const U = await import("../lib/undercover.mjs");
+    const me = uidOf(i);
+    if (!U.canUndercover(me)) return eph("❌ Diesen Befehl kann nur der Owner benutzen.");
+    const st = opts(i.data.options).status;
+    if (st) await U.setUndercover(me, st === "an");
+    const on = await U.isHidden(me);
+    return eph(on
+      ? "🕶️ **Undercover ist AN.** Was du machst, steht in keinem Log (Audit-Log, Bot-Log, Mod-Log, Team-Log, Admin). Wo man es sehen kann – Ticket übernommen, Sperren – steht statt deinem Namen **🛡️ Turnierleitung**.\n-# Ausschalten: `/undercover status: aus`"
+      : "👁️ **Undercover ist AUS.** Deine Aktionen werden ganz normal mit deinem Namen geloggt.\n-# Einschalten: `/undercover status: an`");
+  }
   if (name === "premium") return premiumCmd(i, context, cfg);
   if (name === "mod") return modCmd(i, context, cfg);
   if (!isAdmin(i, cfg)) return eph("Das darf nur die Turnierleitung.");

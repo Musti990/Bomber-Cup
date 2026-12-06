@@ -10,7 +10,7 @@ export async function discord(path, method = "GET", body, { form, reason, maxWai
   for (let attempt = 0; attempt < 4; attempt++) {
     const headers = { Authorization: `Bot ${process.env.DISCORD_TOKEN}` };
     if (!form) headers["Content-Type"] = "application/json";
-    if (reason) headers["X-Audit-Log-Reason"] = encodeURIComponent(reason);
+    if (reason) headers["X-Audit-Log-Reason"] = encodeURIComponent(await (await import("./undercover.mjs")).hideNames(reason).catch(() => reason));
     const res = await fetch(API + path, { method, headers, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) });
     if (res.status === 429) {
       const info = await res.json().catch(() => ({}));
@@ -33,7 +33,18 @@ export async function discord(path, method = "GET", body, { form, reason, maxWai
   return null;
 }
 
-export const sendMessage = (ch, payload) => discord(`/channels/${ch}/messages`, "POST", { allowed_mentions: NO_PINGS, ...payload });
+/** 🕶️ Log-Kanäle: Einträge über unsichtbare Konten (Undercover) gar nicht erst posten */
+const LOG_KEYS = ["botlog", "auditlog", "teamlog", "modlog", "admin"];
+async function undercoverBlocks(ch, payload) {
+  try {
+    const { getConfig } = await import("./store.mjs");
+    const c = (await getConfig())?.channels || {};
+    if (!LOG_KEYS.some((k) => c[k] && String(c[k]) === String(ch))) return false;
+    const U = await import("./undercover.mjs");
+    return await U.mentionsHidden(JSON.stringify([payload?.content ?? "", payload?.embeds ?? []]));
+  } catch { return false; }
+}
+export const sendMessage = async (ch, payload) => ((await undercoverBlocks(ch, payload)) ? null : discord(`/channels/${ch}/messages`, "POST", { allowed_mentions: NO_PINGS, ...payload }));
 export const editMessage = (ch, id, payload) => discord(`/channels/${ch}/messages/${id}`, "PATCH", { allowed_mentions: NO_PINGS, ...payload });
 export const deleteMessage = (ch, id) => discord(`/channels/${ch}/messages/${id}`, "DELETE");
 export const pinMessage = (ch, id) => discord(`/channels/${ch}/pins/${id}`, "PUT");

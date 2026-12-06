@@ -2,12 +2,12 @@
 // Aktionen von anonymen Konten (ANON_IDS) erscheinen hier nicht.
 import { getConfig } from "./store.mjs";
 import { sendMessage } from "./discord.mjs";
-import { isAnon } from "./data.mjs";
+import { isHidden } from "./undercover.mjs";
 
 /** uid = wer es gemacht hat (bei anonymen Konten wird nichts geschrieben) */
 export async function teamLog(uid, text) {
   try {
-    if (isAnon(uid)) return;
+    if (await isHidden(uid)) return;
     const cfg = await getConfig();
     const ch = cfg.channels.teamlog;
     if (!ch) return;

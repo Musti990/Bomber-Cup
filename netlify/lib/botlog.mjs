@@ -6,8 +6,8 @@ import { anonText } from "./data.mjs";
 
 export async function botLog(text) {
   try {
-    text = anonText(text);
-    console.log("[Bot-Log]", String(text).replace(/\n/g, " | "));
+    // Konsole bleibt anonym; im Kanal blockt der Undercover-Modus Einträge zentral (discord.mjs)
+    console.log("[Bot-Log]", anonText(String(text)).replace(/\n/g, " | "));
     const cfg = await getConfig();
     const ch = cfg.channels.botlog || cfg.channels.admin;
     if (!ch) return;
