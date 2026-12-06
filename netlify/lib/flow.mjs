@@ -509,7 +509,7 @@ async function refreshLiveGroups(t, cfg) {
     let img = null;
     try { img = await liveImage(t, { only: g.name }); } catch (e) { console.error(`Live-Bild Gruppe ${g.name}:`, e?.message || e); continue; }
     const file = `gruppe-${g.name.toLowerCase()}.png`;
-    const payload = { content: `📺 **Gruppe ${g.name}** · ${t.status === "checkin" ? "Check-in läuft" : `Spieltag ${r}`} – aktualisiert sich automatisch` };
+    const payload = { content: `📺 **Gruppe ${g.name}** · ${t.status === "checkin" ? "Check-in läuft" : `Spieltag ${r}`} – aktualisiert sich automatisch`, components: t.status === "gruppen" ? roundButtons(t, g.name, r) : [] };
     let id = ids[g.name];
     const ok = id ? await editWithFile(ch, id, payload, file, img) : null;
     if (!ok) { const m = await sendWithFile(ch, payload, file, img); if (!m?.id) continue; id = m.id; }
@@ -521,6 +521,14 @@ async function refreshLiveGroups(t, cfg) {
   if (oldBig) await deleteMessage(ch, oldBig).catch(() => {});
   if (oldTxt) await deleteMessage(ch, oldTxt).catch(() => {});
   return true;
+}
+/** Knöpfe „Spieltag 1 … n“ unter einem Gruppenbild: Klick zeigt (nur dem Klickenden) Ergebnisse + Tabelle dieses Spieltags */
+export function roundButtons(t, gName, cur) {
+  const btns = [];
+  for (let k = 1; k <= t.maxRounds; k++) btns.push({ type: 2, style: k === cur ? 1 : 2, label: `Spieltag ${k}`, custom_id: `live_st:${t.channelId}:${gName}:${k}`, disabled: k > cur });
+  const rows = [];
+  for (let i = 0; i < btns.length && rows.length < 5; i += 5) rows.push({ type: 1, components: btns.slice(i, i + 5) });
+  return rows;
 }
 /** Ab der K.-o.-Runde: Gruppenbilder aus dem Live-Kanal entfernen (dann kommt der Turnierbaum) */
 async function clearLiveGroups(t, cfg) {

@@ -47,15 +47,25 @@ async function matchRow(x, m, X, Y, W, t) {
   return h;
 }
 
-/** opts.only = Gruppenname → Bild nur für diese eine Gruppe (Live-Kanal: ein Bild pro Gruppe) */
+/** Turnier so, wie es nach Spieltag k aussah: spätere Gruppenspiele gelten als noch offen (für die Tabelle) */
+function afterRound(t, k) {
+  return { ...t, matches: t.matches.map((m) => (m.phase === "gruppe" && m.round > k && !m.ff ? { ...m, status: "offen", h: null, a: null, pen: null } : m)) };
+}
+
+/**
+ * opts.only = Gruppenname → Bild nur für diese eine Gruppe (Live-Kanal: ein Bild pro Gruppe)
+ * opts.round = Spieltag → Ergebnisse dieses Spieltags + Tabelle nach diesem Spieltag (Knöpfe „ST 1 …“ im Live-Kanal)
+ */
 export async function liveImage(t, opts = {}) {
   fonts();
-  const groupsMode = t.status === "checkin" || t.status === "gruppen";
+  const groupsMode = !!opts.round || t.status === "checkin" || t.status === "gruppen";
+  const past = !!opts.round && !(t.status === "gruppen" && opts.round === t.round); // älterer Spieltag (Rückblick)
+  const view = opts.round ? afterRound(t, opts.round) : t;
   const groups = opts.only ? t.groups.filter((g) => g.name === opts.only) : t.groups;
   // Ab 5 Gruppen zweispaltig, sonst wird das Bild bei bis zu 14 Gruppen viel zu lang
   const COLS = groupsMode && groups.length >= 5 ? 2 : 1;
   const W = COLS === 2 ? 2200 : 1200, cur = currentMatches(t), d = ruleOf(t);
-  const r = t.status === "checkin" ? 1 : t.round;
+  const r = opts.round || (t.status === "checkin" ? 1 : t.round);
   // Höhe vorab berechnen
   const blockH = (g) => { const n = t.matches.filter((m) => m.group === g.name && m.round === r).length; return 56 + n * 62 + 34 + g.teams.length * 40 + 30; };
   let body = 0;
@@ -67,15 +77,15 @@ export async function liveImage(t, opts = {}) {
   // Kopf
   try { const lg = await loadImage(path.join(assetDir(), "logo.png")); x.shadowColor = ACC; x.shadowBlur = 16; x.drawImage(lg, 40, 26, 160, 160 * lg.height / lg.width); x.shadowBlur = 0; } catch {}
   x.textAlign = "center"; x.textBaseline = "middle";
-  x.font = '76px "Bebas Neue"'; const tg = x.createLinearGradient(0, 40, 0, 110); tg.addColorStop(0, "#fff"); tg.addColorStop(1, "#ffb08a"); x.fillStyle = tg; x.shadowColor = "rgba(255,90,31,.5)"; x.shadowBlur = 20; x.fillText(opts.only ? `LIVE · GRUPPE ${opts.only}` : "LIVE-SPIELPLAN", W / 2 + 60, 78); x.shadowBlur = 0;
+  x.font = '76px "Bebas Neue"'; const tg = x.createLinearGradient(0, 40, 0, 110); tg.addColorStop(0, "#fff"); tg.addColorStop(1, "#ffb08a"); x.fillStyle = tg; x.shadowColor = "rgba(255,90,31,.5)"; x.shadowBlur = 20; x.fillText(past ? (opts.only ? `GRUPPE ${opts.only} · SPIELTAG ${r}` : `SPIELTAG ${r}`) : opts.only ? `LIVE · GRUPPE ${opts.only}` : "LIVE-SPIELPLAN", W / 2 + 60, 78); x.shadowBlur = 0;
   fit(x, t.name, "600 {s}px Montserrat", 22, 700); x.fillStyle = TEXT; x.fillText(t.name, W / 2 + 60, 128);
   const curG = opts.only ? cur.filter((m) => m.group === opts.only) : cur;
-  const status = t.status === "checkin" ? "CHECK-IN LÄUFT" : t.status === "fertig" ? "TURNIER BEENDET" : `${t.status === "gruppen" ? `SPIELTAG ${t.round}` : koRoundName(t).toUpperCase()} LÄUFT · ${curG.filter((m) => m.status === "fertig").length}/${curG.length} BEENDET`;
+  const status = past ? `RÜCKBLICK · ERGEBNISSE VON SPIELTAG ${r} · TABELLE NACH SPIELTAG ${r}` : t.status === "checkin" ? "CHECK-IN LÄUFT" : t.status === "fertig" ? "TURNIER BEENDET" : `${t.status === "gruppen" ? `SPIELTAG ${t.round}` : koRoundName(t).toUpperCase()} LÄUFT · ${curG.filter((m) => m.status === "fertig").length}/${curG.length} BEENDET`;
   x.font = "800 15px Montserrat"; x.fillStyle = ACC; x.fillText(status, W / 2 + 60, 158);
   // Fortschritt
   const steps = []; for (let k = 1; k <= t.maxRounds; k++) steps.push({ g: true, r: k, n: `ST ${k}` });
   let n = t.koSize || ruleOf(t).ko, kr = 1; while (n > 2) { steps.push({ g: false, r: kr, n: (KO_NAME[n] || "K.-O.").replace("finale", "F.").toUpperCase() }); n /= 2; kr++; } steps.push({ g: false, r: kr, n: "FINALE" });
-  const on = (s) => (t.status === "gruppen" && s.g && s.r === t.round) || (t.status === "ko" && !s.g && s.r === t.koRound);
+  const on = (s) => opts.round ? s.g && s.r === r : (t.status === "gruppen" && s.g && s.r === t.round) || (t.status === "ko" && !s.g && s.r === t.koRound);
   const done = (s) => t.status === "fertig" || (s.g && (t.status === "ko" || (t.status === "gruppen" && s.r < t.round))) || (!s.g && t.status === "ko" && s.r < t.koRound);
   const sw = Math.min(150, (W - 120) / steps.length), sx = W / 2 - (sw * steps.length) / 2;
   steps.forEach((s, k) => {
@@ -102,7 +112,7 @@ export async function liveImage(t, opts = {}) {
       y += 6; x.font = "700 13px Montserrat"; x.fillStyle = MUTED; x.textAlign = "left";
       x.fillText("#", PX + 14, y + 10); x.fillText("TEAM", PX + 90, y + 10); x.textAlign = "center";
       [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TD", 960], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, sx(cx), y + 10)); y += 24;
-      for (const [k, row] of standings(t, g.name).entries()) {
+      for (const [k, row] of standings(view, g.name).entries()) {
         const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top, maybe = !out && !!d.ex && k === d.top;
         x.fillStyle = k % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)"; rr(x, PX, y, PW, 36, 6); x.fill();
         if (q || maybe) { x.fillStyle = q ? GREEN : GOLD; x.fillRect(PX, y + 4, 4, 28); }
@@ -129,7 +139,7 @@ export async function liveImage(t, opts = {}) {
     }
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`● LIVE${groupsMode ? ` · Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""}` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`${past ? `Rückblick Spieltag ${r}` : "● LIVE"}${groupsMode ? ` · Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""}` : ""} · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }
 
@@ -187,6 +197,6 @@ export async function groupImage(t, groupName) {
     y += 40;
   }
   x.textAlign = "center"; x.font = "600 14px Montserrat"; x.fillStyle = MUTED;
-  x.fillText(`Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""} · Ergebnisse direkt von EA oder gemeldet · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
+  x.fillText(`Grün = weiter${d.ex ? ` · Gelb = ${d.ex === 1 ? `der beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommt` : `${d.ex} beste ${["Gruppensieger","Zweite","Dritte","Vierte","Fünfte"][d.top]} kommen`} weiter` : ""} · aktualisiert ${new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit" }).format(new Date())} Uhr`, W / 2, H - 30);
   return c.toBuffer("image/png");
 }

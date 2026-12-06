@@ -62,6 +62,14 @@ export async function sendWithFile(ch, payload, filename, buffer, type = "image/
   return discord(`/channels/${ch}/messages`, "POST", undefined, { form });
 }
 
+/** Antwort auf eine Interaktion (auch private) mit Bild ersetzen */
+export async function editOriginalWithFile(i, payload, filename, buffer, type = "image/png") {
+  const form = new FormData();
+  form.append("payload_json", JSON.stringify({ allowed_mentions: NO_PINGS, ...payload, attachments: [{ id: 0, filename }] }));
+  form.append("files[0]", new Blob([buffer], { type }), filename);
+  return discord(`/webhooks/${i.application_id}/${i.token}/messages/@original`, "PATCH", undefined, { form });
+}
+
 /** Bild-Nachricht bearbeiten (Bild wird ersetzt) */
 export async function editWithFile(ch, id, payload, filename, buffer, type = "image/png") {
   const form = new FormData();
