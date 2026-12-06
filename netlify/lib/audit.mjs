@@ -47,6 +47,72 @@ function modalText(i, key) {
   return "";
 }
 
+// =====================================================================
+// 📋 Audit-Log: JEDE Aktion von JEDEM (Befehl, Knopf, Auswahl, Formular)
+// =====================================================================
+const cut = (s, n) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const clean = (s) => String(s ?? "").replace(/[`*_~|>]/g, "").replace(/@(everyone|here)/g, "@​$1");
+
+/** Knopf/Auswahl in der Nachricht suchen (auch in Komponenten-V2-Boxen) */
+function findComp(list, id) {
+  for (const c of list || []) {
+    if (c.custom_id === id) return c;
+    const sub = findComp(c.components, id) || (c.accessory ? findComp([c.accessory], id) : null);
+    if (sub) return sub;
+  }
+  return null;
+}
+
+/** Lesbare Beschreibung einer Interaktion: { icon, text } */
+export function describeAny(i) {
+  const d = i.data || {};
+  if (i.type === 2) return { icon: "⌨️", text: `nutzt Befehl ${cut(describeCommand(d).replace(/[`*_~|]/g, "").replace(/@(everyone|here)/g, "@​$1"), 300)}` };
+  if (i.type === 4) return null; // Autovervollständigung beim Tippen → nicht loggen
+  if (i.type === 3) {
+    const c = findComp(i.message?.components, d.custom_id);
+    const v = d.values || [];
+    if (d.component_type === 2 || (!v.length && !d.component_type)) {
+      const label = c ? `${c.emoji?.name ? c.emoji.name + " " : ""}${c.label || ""}`.trim() : "";
+      return { icon: "🖱️", text: `drückt Knopf **„${cut(clean(label || d.custom_id), 80)}“**` };
+    }
+    let picked;
+    if (d.component_type === 3) picked = v.map((x) => clean(c?.options?.find((o) => o.value === x)?.label || x));
+    else if (d.component_type === 6) picked = v.map((x) => `<@&${x}>`);
+    else if (d.component_type === 8) picked = v.map((x) => `<#${x}>`);
+    else picked = v.map((x) => (d.resolved?.roles?.[x] ? `<@&${x}>` : `<@${x}>`)); // Mitglieder-Auswahl
+    const what = c?.placeholder ? clean(c.placeholder) : d.custom_id;
+    return { icon: "🔽", text: `wählt bei **„${cut(what, 60)}“** → ${cut(picked.join(", ") || "nichts", 300)}` };
+  }
+  if (i.type === 5) {
+    const fields = [];
+    for (const r of d.components ?? []) for (const c of r.components ?? (r.component ? [r.component] : [])) {
+      const val = c.value ?? (c.values || []).join(", ");
+      if (c.custom_id && val !== undefined && val !== "") fields.push(`${c.custom_id}: „${cut(clean(val), 120)}“`);
+    }
+    return { icon: "📝", text: `schickt Formular **${cut(d.custom_id, 40)}**${fields.length ? ` · ${cut(fields.join(" · "), 600)}` : ""}` };
+  }
+  return null;
+}
+
+/** Eintrag in den Audit-Log-Kanal (ohne Pings). Fehler werden ignoriert. */
+export async function auditAll(i) {
+  try {
+    const cfg = await getConfig();
+    const ch = cfg.channels.auditlog;
+    if (!ch) return;
+    const e = describeAny(i);
+    if (!e) return;
+    const u = i.member?.user || i.user || {};
+    const who = isAnon(u.id) ? "🕶️ *anonym*" : `<@${u.id}> (${cut(clean(u.global_name || u.username || "?"), 32)})`;
+    const where = i.channel_id ? ` · in <#${i.channel_id}>` : "";
+    const link = i.message?.id && i.guild_id && !((i.message.flags ?? 0) & 64) ? ` · [Nachricht](https://discord.com/channels/${i.guild_id}/${i.channel_id}/${i.message.id})` : "";
+    await sendMessage(ch, {
+      content: anonText(`${e.icon} ${who} ${e.text}${where}${link} · <t:${Math.floor(Date.now() / 1000)}:T>`).slice(0, 1990),
+      allowed_mentions: { parse: [] }, flags: 4, // 4 = keine Link-Vorschau
+    });
+  } catch (err) { console.error("Audit-Log:", err?.message || err); }
+}
+
 /** Eintrag in den Admin-Kanal (ohne Pings) */
 export async function audit(uid, text, channelId) {
   const cfg = await getConfig();

@@ -75,6 +75,8 @@ export default async (req, context) => {
   if (i.type === 1) return json({ type: 1 });
   // Zweiter Auslöser für die automatische Bestätigung (zusätzlich zum Minuten-Timer)
   if (context?.waitUntil) context.waitUntil(F.runAutoConfirm().catch((e) => console.error("Auto-Bestätigung:", e)));
+  // 📋 Audit-Log: jede Aktion von jedem (Befehl, Knopf, Auswahl, Formular)
+  { const p = AU.auditAll(i); if (context?.waitUntil) context.waitUntil(p); }
   // Protokoll für die Admins: Aktionen von Turnierleitung & Staff in den Admin-Kanal
   try {
     const text = auditEntry(i, await getConfig());

@@ -2,7 +2,7 @@
 import { BASE_CHANNEL_TYPES, GROUP_NAMES } from "../lib/data.mjs";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"].map((name, i) => ({ name, value: i + 1 }));
-const INTERN = ["teamlog", "adminchat", "admin", "adminpanel", "botlog", "modlog", "eaabort", "eastatus"];
+const INTERN = ["teamlog", "adminchat", "admin", "adminpanel", "botlog", "auditlog", "modlog", "eaabort", "eastatus"];
 const isKoKey = (k) => /^k[or]\d+$/.test(k) || INTERN.includes(k); // Staff- und KO-Runden-Kanäle
 const tag = { type: 4, name: "tag", description: "Wochentag", required: true, choices: DAYS };
 

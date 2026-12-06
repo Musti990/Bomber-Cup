@@ -120,6 +120,7 @@ export const BASE_CHANNEL_TYPES = {
   admin: "Admin (Ticket-Log)",
   adminpanel: "Admin-Panel (Turnierleitung)",
   botlog: "Bot-Log (alles, was der Bot macht)",
+  auditlog: "Audit-Log (jeder Klick von jedem, nur Admins)",
   alltime: "All-Time-Statistik (alle Cup-Sieger)",
   playerstats: "Statistiken: Top-Torschützen, Vorlagen, Torhüter",
   modlog: "Mod-Log (Verwarnungen, Timeouts, Beitritte)",
@@ -160,6 +161,7 @@ export const CHANNEL_TYPES = {
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["i" + g, "Gruppe " + g + " · Info"])),
   adminpanel: "Admin-Panel (Turnierleitung)",
   botlog: "Bot-Log (alles, was der Bot macht)",
+  auditlog: "Audit-Log (jeder Klick von jedem, nur Admins)",
 };
 
 export const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
