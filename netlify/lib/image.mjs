@@ -20,7 +20,22 @@ export function fonts() {
   const dir = assetDir();
   GlobalFonts.registerFromPath(path.join(dir, "fonts/BebasNeue-Regular.ttf"), "Bebas Neue");
   GlobalFonts.registerFromPath(path.join(dir, "fonts/Montserrat.ttf"), "Montserrat");
+  noEmojiInImages();
   fontsReady = true;
+}
+
+/** Text ohne Emojis (die Bild-Schriften haben keine → sonst leeres Kästchen „□“) */
+export const stripEmoji = (s) => String(s ?? "").replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u{FE0F}\u{200D}\u{20E3}\u{1F3FB}-\u{1F3FF}]/gu, "").replace(/\s{2,}/g, " ").replace(/^\s+/, "");
+/** Einmalig: fillText/strokeText/measureText aller Bilder lassen Emojis automatisch weg */
+function noEmojiInImages() {
+  const proto = Object.getPrototypeOf(createCanvas(1, 1).getContext("2d"));
+  if (proto.__noEmoji) return;
+  for (const fn of ["fillText", "strokeText", "measureText"]) {
+    const orig = proto[fn];
+    if (typeof orig !== "function") continue;
+    proto[fn] = function (text, ...rest) { return orig.call(this, typeof text === "string" ? stripEmoji(text) : text, ...rest); };
+  }
+  proto.__noEmoji = true;
 }
 
 function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
