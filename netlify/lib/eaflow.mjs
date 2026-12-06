@@ -19,7 +19,7 @@ const RETRY_NOT_FOUND = 6 * 3600000, RETRY_ERROR = 30 * 60000;
 export const eaEnabled = () => process.env.EA_AUTO !== "0";
 export const eaResults = () => process.env.EA_RESULTS === "1"; // automatische Ergebnisse AUS – Bomber: per Knopf „Ergebnis von EA holen“
 const sKey = (channelId) => `tott:${channelId}`;
-const emptyState = (t) => ({ cup: t.createdAt, since: {}, links: {}, tries: {}, used: [], players: {}, finishSeen: null, posted: false });
+const emptyState = (t) => ({ cup: t.createdAt, since: {}, links: {}, tries: {}, used: [], players: {}, finishSeen: null, posted: false, posting: null, noData: null });
 
 // ---------- EA-Status (nur Staff) ----------
 async function eaStatusPost(content) {
@@ -218,6 +218,7 @@ async function checkTournament(t, left) {
   if (t.status !== "fertig") return;
   const open = t.matches.some((m) => m.status === "fertig" && !m.ff && !isFreilos(m.home) && !isFreilos(m.away) && !s.links[m.id] && (s.tries[m.id] || 0) < MAX_TRIES);
   if (open && Date.now() - (s.finishSeen || Date.now()) < WAIT_AFTER_FINAL) return;
+  if (s.noData && s.noData === Object.keys(s.players).length) return; // schon ohne Erfolg versucht, seitdem keine neuen Daten
   await postTott(t);
 }
 
@@ -233,14 +234,24 @@ function addPlayer(players, p) {
 // ---------- Posten ----------
 /** TOTT posten. force: auch wenn schon gepostet / Cup noch läuft (Turnierleitung). */
 export async function postTott(t, { force = false } = {}) {
-  const { value: s, result: claim } = await mutateState(t, (x) => { if (x.posted && !force) return false; x.posted = true; return true; });
-  if (!claim) return { posted: false, reason: "schon gepostet" };
+  // Nur kurz sperren (gegen doppeltes Posten bei gleichzeitigen Läufen). „posted“ wird erst nach Erfolg gesetzt,
+  // damit ein fehlgeschlagener Versuch (keine EA-Daten, Discord-Fehler) später wiederholt werden kann.
+  const LOCK = 5 * 60000;
+  const { value: s, result: claim } = await mutateState(t, (x) => {
+    if (x.posted && !force) return "posted";
+    if (x.posting && Date.now() - x.posting < LOCK) return "busy";
+    x.posting = Date.now(); return "ok";
+  });
+  if (claim === "posted") return { posted: false, reason: "schon gepostet" };
+  if (claim === "busy") return { posted: false, reason: "wird gerade schon gepostet" };
+  const release = (extra = {}) => mutateState(t, (x) => { x.posting = null; Object.assign(x, extra); });
   const { pickTott, tottImage } = await import("./tott.mjs");
   const team = pickTott(Object.values(s.players));
   const cfg = await getConfig();
   const ch = cfg.channels.tott || t.channelId;
   if (!team.count) {
-    if (cfg.channels.log) await sendMessage(cfg.channels.log, { content: `⭐ **TOTT · ${t.name}:** Keine EA-Spielerdaten gefunden – sind die EA-Clubs verknüpft? (\`/cup-admin ea-status\`)` });
+    if (cfg.channels.log && !s.noData) await sendMessage(cfg.channels.log, { content: `⭐ **TOTT · ${t.name}:** Keine EA-Spielerdaten gefunden – sind die EA-Clubs verknüpft? (\`/cup-admin ea-status\`)` });
+    await release({ noData: Object.keys(s.players).length || -1 });
     return { posted: false, reason: "keine EA-Daten" };
   }
   // 👟 All-Time-Bestenlisten: Werte dieses Cups dazuzählen (nicht bei Test-Cups)
@@ -248,15 +259,21 @@ export async function postTott(t, { force = false } = {}) {
   const potT = team.pot;
   const text = { content: `⭐ **TOTT · ${t.name}**\n🏅 Spieler des Turniers: **${potT.name}** · ${flagOf(potT.club)} ${potT.club} · Ø ${potT.avg.toFixed(1)} · ${potT.goals} T · ${potT.assists} V\n-# Aus ${Object.keys(s.links).length} Spielen mit EA-Daten · 4-3-3` };
   try {
-    const cupNr = await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + 1).catch(() => null);
+    // Cup-Nummer: nach dem Finale steht der Cup schon in der Chronik → höchste Nummer; läuft er noch (oder Test-Cup) → die nächste
+    const cupNr = await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + (t.status === "fertig" && !t.test ? 0 : 1)).catch(() => null);
     const img = await tottImage({ title: t.name, team, matches: Object.keys(s.links).length, cupNr });
-    await sendWithFile(ch, text, "tott.png", img);
+    if (!(await sendWithFile(ch, text, "tott.png", img))) throw new Error("Discord hat das TOTT-Bild abgelehnt");
     // 💣 Bomber-Awards gleich danach (eigenes Bild)
     try { const AW = await import("./awards.mjs"); const aw = AW.computeAwards(s.players); if (aw) await sendWithFile(ch, { content: `💣 **Bomber Awards · ${t.name}**` }, "bomber-awards.png", await AW.awardsImage(aw, { title: t.name, cupNr })); } catch (e) { console.error("Awards:", e); }
   } catch (e) {
     console.error("TOTT-Bild:", e);
-    await sendMessage(ch, { content: text.content + "\n\n" + team.lines.map((l) => `**${l.label}:** ${l.players.map((p) => p ? `${p.name} (${p.club}, ${p.avg.toFixed(1)})` : "–").join(" · ")}`).join("\n") });
+    const m = await sendMessage(ch, { content: text.content + "\n\n" + team.lines.map((l) => `**${l.label}:** ${l.players.map((p) => p ? `${p.name} (${p.club}, ${p.avg.toFixed(1)})` : "–").join(" · ")}`).join("\n") }).catch((e2) => { console.error("TOTT-Text:", e2); return null; });
+    if (!m) {
+      await release(); // gar nichts gepostet → beim nächsten Lauf nochmal versuchen
+      return { posted: false, reason: "Discord-Fehler beim Posten" };
+    }
   }
+  await release({ posted: true, postedAt: Date.now(), noData: null });
   return { posted: true, channel: ch };
 }
 
