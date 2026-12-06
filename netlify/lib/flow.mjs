@@ -317,7 +317,7 @@ export async function doDraw(channelId) {
   // Rollen „Gruppe X“ an Manager und Co-VM
   const ops = [];
   for (const g of t.groups) for (const c of g.teams) for (const u of t.members[c] || []) ops.push({ u, add: [cfg.roles.groups?.[g.name]], why: `Auslosung: Gruppe ${g.name}` });
-  await enqueue(ops);
+  await grantRoles(channelId, ops);
   // Check-in-Posts in den Gruppenkanälen
   const ids = {};
   for (const g of t.groups) {
@@ -350,10 +350,10 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
   });
   const g = result.group, role = cfg.roles.groups?.[g];
   if (role) {
+    // Nur hinzufügen – entfernt wird erst am Turnierende (weniger Arbeit für den Bot während des Cups)
     const ops = [];
-    for (const u of t.members[oldC] || []) ops.push({ u, rem: [role], why: "Durch Nachrücker ersetzt" });
     for (const u of t.members[newC] || []) ops.push({ u, add: [role], why: `Nachrücker Gruppe ${g}` });
-    await enqueue(ops);
+    await grantRoles(channelId, ops);
   }
   botLog(`🔁 **Nachrücker** Gruppe ${g}: ${newC} ersetzt ${oldC} (von <@${byUid}>)`);
   const text = `🔁 **Nachrücker in Gruppe ${g}:** ${flagOf(newC)} **${V.esc(newC)}** ersetzt ${flagOf(oldC)} ${V.esc(oldC)}.${result.reopened ? ` ${result.reopened} kampflos gewertete ${result.reopened === 1 ? "Spiel ist" : "Spiele sind"} wieder offen und ${result.reopened === 1 ? "wird" : "werden"} normal gespielt.` : ""}`;
@@ -379,14 +379,10 @@ export async function doCheckinEnd(channelId) {
     r.events = T.advance(t);
     return r;
   });
-  // Rollen: Nachrücker rein, Nicht-Eingecheckte raus
+  // Rollen: nur Nachrücker rein – entfernt wird erst am Turnierende
   const ops = [];
-  for (const x of result.replaced) {
-    for (const u of t.members[x.old] || []) ops.push({ u, rem: [cfg.roles.groups?.[x.group]], why: "Nicht eingecheckt" });
-    for (const u of t.members[x.new] || []) ops.push({ u, add: [cfg.roles.groups?.[x.group]], why: `Nachrücker Gruppe ${x.group}` });
-  }
-  for (const x of result.forfeited) for (const u of t.members[x.club] || []) ops.push({ u, rem: [cfg.roles.groups?.[x.group]], why: "Nicht eingecheckt" });
-  await enqueue(ops);
+  for (const x of result.replaced) for (const u of t.members[x.new] || []) ops.push({ u, add: [cfg.roles.groups?.[x.group]], why: `Nachrücker Gruppe ${x.group}` });
+  await grantRoles(channelId, ops);
   const lines = [
     ...result.replaced.map((x) => `🔁 **Gruppe ${x.group}:** ${flagOf(x.old)} ${V.esc(x.old)} nicht eingecheckt → ${flagOf(x.new)} **${V.esc(x.new)}** rückt nach.`),
     ...result.forfeited.map((x) => `❌ **Gruppe ${x.group}:** ${flagOf(x.club)} ${V.esc(x.club)} nicht eingecheckt – alle Spiele werden mit 0:3 gewertet.`),
@@ -694,11 +690,10 @@ async function handleEvents(t, events) {
 }
 
 async function startKOSideEffects(t, cfg) {
+  // Nur die Weitergekommenen bekommen Rollen dazu – Gruppen-Rollen bleiben bis zum Turnierende
   const ops = [];
-  const groupRoles = Object.values(cfg.roles.groups || {});
-  for (const c of t.playing) for (const u of t.members[c] || []) ops.push({ u, rem: groupRoles, why: "Gruppenphase beendet" });
   for (const c of t.qualified) { const r = T.koRoleOf(t, c); for (const u of t.members[c] || []) ops.push({ u, add: [cfg.roles.rounds?.[r], cfg.roles.koPhase], why: `K.-o.-Phase: ${r}` }); }
-  await enqueue(ops);
+  await grantRoles(t.channelId, ops);
   for (const g of t.groups) await refreshGroupPlan(t, g.name);
   await sendMessage(t.channelId, { content: `💣 **Gruppenphase vorbei!** ${t.koSize} Teams kämpfen jetzt im ${T.koRoundName(t, 1)} weiter.` });
   await postKoFreigabe(t, cfg);
@@ -709,13 +704,36 @@ async function startKOSideEffects(t, cfg) {
 /** Alle Rollen der K.-o.-Phase: Runden-Rollen + die gemeinsame Rolle „KO Phase“ */
 const koAll = (cfg) => [...Object.values(cfg.roles.rounds || {}), cfg.roles.koPhase].filter(Boolean);
 
+/** Turnier-Rollen vergeben UND merken, wer welche bekommen hat (t.given) – am Turnierende wird genau das wieder entfernt */
+async function grantRoles(channelId, ops) {
+  ops = ops.map((o) => ({ ...o, add: (o.add || []).filter(Boolean) })).filter((o) => o.u && o.add.length);
+  if (!ops.length) return;
+  await mutate(tKey(channelId), (x) => {
+    x.given ||= {};
+    for (const o of ops) x.given[o.u] = [...new Set([...(x.given[o.u] || []), ...o.add])];
+  });
+  await enqueue(ops);
+}
+
+/** Turnierende/Abbruch: alle Turnier-Rollen wieder weg – nur die, die wirklich vergeben wurden (ältere Cups ohne Merkliste: alle Turnier-Rollen) */
+async function removeCupRoles(t, cfg, why) {
+  const cur = (await get(tKey(t.channelId))) || t;
+  const ops = [];
+  if (cur.given && Object.keys(cur.given).length) for (const [u, rem] of Object.entries(cur.given)) ops.push({ u, rem, why });
+  else {
+    const roles = [...Object.values(cfg.roles.groups || {}), ...koAll(cfg)];
+    for (const c of Object.keys(cur.members || {})) for (const u of cur.members[c] || []) ops.push({ u, rem: roles, why });
+  }
+  await enqueue(ops);
+}
+
 async function koRoundSideEffects(t, cfg, e) {
-  const all = koAll(cfg), kp = cfg.roles.koPhase;
+  // Wer weiterkommt, bekommt die Rolle der neuen Runde dazu. Nichts wird entfernt (auch nicht bei Ausgeschiedenen) – das passiert erst am Turnierende.
   const ops = [];
   const now = new Set(T.currentMatches(t).flatMap((m) => [m.home, m.away]));
-  for (const c of e.losers) if (!now.has(c)) for (const u of t.members[c] || []) ops.push({ u, rem: all, why: "Ausgeschieden" });
-  for (const c of now) { const r = T.koRoleOf(t, c), rr = cfg.roles.rounds?.[r]; for (const u of t.members[c] || []) ops.push({ u, add: [rr, kp], rem: all.filter((x) => x !== rr && x !== kp), why: `K.-o.: ${r}` }); }
-  await enqueue(ops);
+  const had = new Set(Object.entries(t.given || {}).flatMap(([u, rs]) => rs.map((r) => `${u}:${r}`)));
+  for (const c of now) { const rr = cfg.roles.rounds?.[T.koRoleOf(t, c)]; for (const u of t.members[c] || []) if (rr && !had.has(`${u}:${rr}`)) ops.push({ u, add: [rr], why: `K.-o.: ${T.koRoleOf(t, c)}` }); }
+  await grantRoles(t.channelId, ops);
   await postKoFreigabe(t, cfg);
   await refreshBracket(t);
   await refreshKOResultPanel(await get(tKey(t.channelId)), true);
@@ -723,10 +741,8 @@ async function koRoundSideEffects(t, cfg, e) {
 
 async function finishCup(t, cfg) {
   botLog(`🏆 **Cup beendet** „${t.name}“ – Sieger: **${t.champion || "?"}** · Aufräumen in 12 Std.`);
-  const all = koAll(cfg);
-  const ops = [];
-  for (const c of t.qualified || []) for (const u of t.members[c] || []) ops.push({ u, rem: all, why: "Turnier beendet" });
-  await enqueue(ops);
+  // Erst jetzt: alle Turnier-Rollen (Gruppe, K.-o.-Runden, KO Phase) bei allen Teilnehmern entfernen
+  await removeCupRoles(t, cfg, "Turnier beendet");
   // Statistik: alle eingecheckten Mannschaften haben gespielt
   const today = todayKey();
   let titleNo = 1;
@@ -784,10 +800,7 @@ export async function cancelTournament(channelId) {
   botLog(`🛑 **Cup abgebrochen** in <#${channelId}>`);
   const cfg = await getConfig();
   const { value: t } = await mutate(tKey(channelId), (t) => { t.status = "geloescht"; });
-  const roles = [...Object.values(cfg.roles.groups || {}), ...koAll(cfg)];
-  const ops = [];
-  for (const c of Object.keys(t.members || {})) for (const u of t.members[c]) ops.push({ u, rem: roles, why: "Turnier abgebrochen" });
-  await enqueue(ops);
+  await removeCupRoles(t, cfg, "Turnier abgebrochen");
   if ((await get("active")) === channelId) await set("active", null);
   await refreshSignup(t);
   await scheduleCleanup(t);

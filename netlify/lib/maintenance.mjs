@@ -122,7 +122,8 @@ export async function cupRoleDiff(members, { includePending = false } = {}) {
     const m = byId.get(u);
     if (!m) { missing.push({ u, club: clubOf.get(u), gone: true, add: [], rem: [] }); continue; }
     const add = [...roles].filter((r) => !m.roles.includes(r));
-    const rem = m.roles.filter((r) => managed.has(r) && !roles.has(r));
+    // Während des Turniers wird NIE eine Turnier-Rolle entfernt (nur fehlende ergänzt) – alles weg erst am Turnierende
+    const rem = [];
     if (!add.length && !rem.length) continue;
     missing.push({ u, club: clubOf.get(u), add, rem, pending: pending.has(u) });
     if (includePending || !pending.has(u)) ops.push({ u, add, rem, why: "Turnier-Rollen abgeglichen" });
