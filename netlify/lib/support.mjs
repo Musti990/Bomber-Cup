@@ -13,7 +13,7 @@ const bits = (...xs) => xs.reduce((a, b) => a | b, 0n).toString();
 const MEMBER = bits(P.VIEW, P.SEND, P.HISTORY, P.FILES, P.EMBED);
 const btn = (label, custom_id, style = 2, extra = {}) => ({ type: 2, style, label, custom_id, ...extra });
 const row = (...components) => ({ type: 1, components });
-const site = () => process.env.SITE_URL || process.env.URL || "";
+const site = () => process.env.SITE_URL || process.env.URL || process.env.PUBLIC_URL || "";
 const esc = (s) => String(s ?? "").replace(/([*_`~|\\>])/g, "\\$1");
 
 // ---------- Einstellungen ----------

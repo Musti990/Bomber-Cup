@@ -117,7 +117,7 @@ export async function refreshTrophyPanel() {
   return; // Trophäenhalle ist in diesem Bot entfernt – Statistiken stehen im Kanal 📊 Team-Statistiken
 
   const cfg = await getConfig(); const ch = cfg.channels?.trophy; if (!ch) return;
-  const site = process.env.URL || process.env.SITE_URL || "";
+  const site = process.env.URL || process.env.SITE_URL || process.env.PUBLIC_URL || "";
   const panels = (await get("panels")) || {};
   const id = await upsertMessage(ch, panels.trophy, trophyPanel(await get("stats"), await getClubs(), site));
   if (id && id !== panels.trophy) { await mutate("panels", (p) => { p.trophy = id; }, { initial: { over: [] } }); }
