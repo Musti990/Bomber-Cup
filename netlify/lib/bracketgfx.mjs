@@ -81,7 +81,7 @@ function champGlow(x, cx, cy, on) {
   }
   x.restore();
 }
-/** Siegerfeld: Plakette mit Gold-Rand, großes Logo im Medaillon, Name in Gold, Pokal-Abzeichen oben */
+/** Siegerfeld: Plakette mit Gold-Rand, Logo im Medaillon oben auf dem Rand, Name genau mittig in Gold */
 async function champPanel(x, t, champ, cx, top) {
   const X = cx - CW / 2, Y = top, on = !!champ;
   x.save();
@@ -99,36 +99,33 @@ async function champPanel(x, t, champ, cx, top) {
   } else {
     x.setLineDash([10, 7]); x.strokeStyle = "rgba(242,201,76,.4)"; x.lineWidth = 2; bevel(x, X, Y, CW, CH, 22); x.stroke(); x.setLineDash([]);
   }
-  // Pokal-Abzeichen oben in der Mitte
-  const bx = cx, by = Y;
-  x.beginPath(); x.arc(bx, by, 30, 0, 7); x.fillStyle = on ? "#1a1306" : "#14151b"; x.fill();
-  const br = x.createLinearGradient(bx - 30, by - 30, bx + 30, by + 30); br.addColorStop(0, "#fff1b8"); br.addColorStop(0.5, "#f2c94c"); br.addColorStop(1, "#9a6b14");
-  x.lineWidth = 3; x.strokeStyle = on ? br : "rgba(242,201,76,.45)"; x.stroke();
-  trophy(x, bx, by + 2, 34, on ? br : "rgba(242,201,76,.5)");
-  // Medaillon mit Logo links
-  const mx = X + 92, my = Y + CH / 2 + 8, R = 56;
+  // Medaillon mit Logo oben in der Mitte (sitzt auf dem oberen Rand)
+  const br = x.createLinearGradient(cx - 60, Y - 60, cx + 60, Y + 60); br.addColorStop(0, "#fff1b8"); br.addColorStop(0.5, "#f2c94c"); br.addColorStop(1, "#9a6b14");
+  const mx = cx, my = Y, R = 50;
   const l = on ? await teamLogo(champ).catch(() => null) : null;
-  x.beginPath(); x.arc(mx, my, R + 10, 0, 7); x.fillStyle = on ? "rgba(242,201,76,.12)" : "rgba(255,255,255,.03)"; x.fill();
-  x.save(); x.shadowColor = on ? "rgba(242,201,76,.8)" : "rgba(0,0,0,0)"; x.shadowBlur = 26;
+  x.beginPath(); x.arc(mx, my, R + 9, 0, 7); x.fillStyle = on ? "rgba(26,19,6,.95)" : "rgba(20,21,27,.95)"; x.fill();
+  x.save(); x.shadowColor = on ? "rgba(242,201,76,.85)" : "rgba(0,0,0,0)"; x.shadowBlur = 28;
   x.beginPath(); x.arc(mx, my, R, 0, 7); x.fillStyle = "#08080b"; x.fill(); x.restore();
-  if (l) { x.save(); x.beginPath(); x.arc(mx, my, R - 4, 0, 7); x.clip(); drawFit(x, l, mx - (R - 10), my - (R - 10), (R - 10) * 2); x.restore(); }
-  else { x.textAlign = "center"; x.textBaseline = "middle"; x.font = '56px "Bebas Neue"'; x.fillStyle = on ? GOLD : "rgba(255,255,255,.25)"; x.fillText(on ? String(champ)[0].toUpperCase() : "?", mx, my + 3); }
-  x.lineWidth = 4; x.strokeStyle = on ? br : "rgba(242,201,76,.35)"; x.beginPath(); x.arc(mx, my, R, 0, 7); x.stroke();
-  // Texte rechts, mittig im Bereich neben dem Medaillon
-  const t0 = mx + R + 20, tw = X + CW - 22 - t0, tx = t0 + tw / 2;
+  if (l) { x.save(); x.beginPath(); x.arc(mx, my, R - 4, 0, 7); x.clip(); drawFit(x, l, mx - (R - 9), my - (R - 9), (R - 9) * 2); x.restore(); }
+  else { x.textAlign = "center"; x.textBaseline = "middle"; x.font = '52px "Bebas Neue"'; x.fillStyle = on ? GOLD : "rgba(255,255,255,.25)"; x.fillText(on ? String(champ)[0].toUpperCase() : "?", mx, my + 3); }
+  x.lineWidth = 4; x.strokeStyle = on ? br : "rgba(242,201,76,.4)"; x.beginPath(); x.arc(mx, my, R, 0, 7); x.stroke();
+  // Texte genau mittig
   x.textAlign = "center"; x.textBaseline = "alphabetic";
+  const label = "T U R N I E R S I E G E R";
   x.font = "800 14px Montserrat"; x.fillStyle = on ? GOLD : "rgba(242,201,76,.7)";
-  x.fillText("T U R N I E R S I E G E R", tx, Y + 66);
+  x.fillText(label, cx, Y + 84);
+  const lw = x.measureText(label).width; // kleine Pokale links und rechts vom Wort
+  trophy(x, cx - lw / 2 - 22, Y + 78, 20, on ? br : "rgba(242,201,76,.5)");
+  trophy(x, cx + lw / 2 + 22, Y + 78, 20, on ? br : "rgba(242,201,76,.5)");
   const name = on ? champ.toUpperCase() : "STEHT NOCH AUS";
-  fit(x, name, '{s}px "Bebas Neue"', 58, tw, 26);
+  fit(x, name, '{s}px "Bebas Neue"', 60, CW - 60, 26);
   if (on) {
-    const ng = x.createLinearGradient(0, Y + 76, 0, Y + 128); ng.addColorStop(0, "#ffffff"); ng.addColorStop(0.5, "#ffe7a3"); ng.addColorStop(1, "#e0a934");
+    const ng = x.createLinearGradient(0, Y + 90, 0, Y + 140); ng.addColorStop(0, "#ffffff"); ng.addColorStop(0.5, "#ffe7a3"); ng.addColorStop(1, "#e0a934");
     x.shadowColor = "rgba(242,180,60,.7)"; x.shadowBlur = 20; x.fillStyle = ng;
   } else x.fillStyle = "rgba(255,255,255,.3)";
-  x.fillText(name, tx, Y + 124); x.shadowBlur = 0;
-  x.font = "600 13px Montserrat"; x.fillStyle = on ? "rgba(255,231,163,.75)" : "rgba(255,255,255,.25)";
-  fit(x, String(t.name).toUpperCase(), "600 {s}px Montserrat", 13, tw, 9);
-  x.fillText(String(t.name).toUpperCase(), tx, Y + 150);
+  x.fillText(name, cx, Y + 138); x.shadowBlur = 0;
+  fit(x, String(t.name).toUpperCase(), "600 {s}px Montserrat", 13, CW - 60, 9); x.fillStyle = on ? "rgba(255,231,163,.75)" : "rgba(255,255,255,.25)";
+  x.fillText(String(t.name).toUpperCase(), cx, Y + 160);
   x.restore();
 }
 
@@ -151,7 +148,7 @@ export async function bracketImage(t) {
   const W = 2 * M + 2 * side * step + finW + 40;
   const n1 = size / 4;                                   // Spiele der ersten Runde pro Seite
   const bracketH = n1 * (boxH + gap) - gap;
-  const above = 40 + 26 + CH + 34;                       // über dem Finale: Rundenname + Siegerfeld + Pokal-Abzeichen
+  const above = 40 + 26 + CH + 62;                       // über dem Finale: Rundenname + Siegerfeld + Pokal-Abzeichen
   const topY = Math.max(230, 196 + above + boxH / 2 - bracketH / 2);
   const cy = topY + bracketH / 2;                        // Mitte des Baums = Höhe des Finales
   const finX = W / 2 - finW / 2, finY = cy - boxH / 2;
