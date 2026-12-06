@@ -94,7 +94,7 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  const map = { rules: F.refreshRulesPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, log: GI.refreshTLPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
+  const map = { rules: F.refreshRulesPanel, premium: F.refreshPremiumPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, log: GI.refreshTLPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
   const t = await F.activeTournament();
@@ -566,7 +566,7 @@ async function setup(i, context, cfg) {
     });
   }
   if (sub.name === "panels") {
-    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await F.refreshAdminPanel(); return "✅ Panels in Regelwerk, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste und Support gepostet bzw. aktualisiert."; });
+    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await F.refreshAdminPanel(); await F.refreshPremiumPanel(); return "✅ Panels in Regelwerk, Premium, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste und Support gepostet bzw. aktualisiert."; });
   }
   if (sub.name === "status") return background(i, context, async () => {
     // Prüfen, ob die verknüpften Kanäle noch existieren (gelöschte Kanäle erscheinen in Discord als „#unbekannt“)
@@ -928,6 +928,13 @@ async function component(i, context) {
     await F.acceptRules(uid);
     later(context, F.refreshRulesPanel);
     return eph("✅ Danke! Du hast das Regelwerk akzeptiert und kannst dich jetzt zum Cup anmelden.");
+  }
+
+  // --- 💎 Premium: Infos auf Englisch/Türkisch (nur für den Klickenden) ---
+  if (id.startsWith("prem_lang:")) {
+    const lang = id.split(":")[1];
+    await L.setLang(uid, lang);
+    return { type: 4, data: { ...V.premiumPanel(lang), flags: (1 << 15) | 64 } };
   }
 
   // --- Registrierung ---

@@ -99,6 +99,52 @@ export function regPanel(clubs, lang = "de") {
   };
 }
 
+// ---------- 💎 Premium (Info-Kanal) ----------
+const PREM_TXT = {
+  de: {
+    head: "## 💎 Premium-Team Anmeldung – So funktioniert es\nAls **Premium-Team** habt ihr Vorteile bei der Turnieranmeldung:",
+    perks: "✅ Meldet ihr euch **bis 18:30 Uhr** am Turniertag an, bekommt ihr automatisch einen **festen Startplatz** im Turnier.\n\n⏰ Erfolgt die Anmeldung **nach 18:30 Uhr**, landet ihr zwar auf der **Warteliste**, habt dort aber weiterhin die **höchste Nachrück-Priorität** vor allen anderen Teams.",
+    rules: "### 📋 Wann ist man Premium?\nEin Team gilt als offizielles Premium-Team, sobald die **monatlichen 5 €** bezahlt wurden.\n\n👤 Premium ist **personenbezogen** und gilt nur für **eine Person bzw. ein Teamkonto**.\n📅 Premium gilt immer für den **Monat, in dem es gebucht wurde**, und läuft automatisch am **Ende des Monats** aus.\n💳 Zahlbar über **PayPal** an: **cl-jb1986@web.de**",
+    use: "### 💡 Wofür wird das Premiumgeld verwendet?\n• Finanzierung des Spielplans\n• Unterstützung & Bezahlung des Streamers\n• Ausschüttung von Preisgeldern\n• Verbesserung & Ausbau des Discords",
+    foot: "❤️ Mit Premium unterstützt ihr direkt die Organisation und Weiterentwicklung der Turniere.",
+  },
+  en: {
+    head: "## 💎 Premium Team Sign-up – How it works\nAs a **Premium team** you get advantages when signing up for tournaments:",
+    perks: "✅ If you sign up **by 6:30 pm** on tournament day, you automatically get a **guaranteed spot** in the tournament.\n\n⏰ If you sign up **after 6:30 pm**, you go on the **waiting list**, but you still have the **highest priority** to move up – ahead of all other teams.",
+    rules: "### 📋 When are you Premium?\nA team counts as an official Premium team as soon as the **monthly €5** has been paid.\n\n👤 Premium is **personal** and only applies to **one person or one team account**.\n📅 Premium always applies to the **month it was booked** and expires automatically at the **end of that month**.\n💳 Pay via **PayPal** to: **cl-jb1986@web.de**",
+    use: "### 💡 What is the Premium money used for?\n• Funding the tournament schedule\n• Supporting & paying the streamer\n• Prize money payouts\n• Improving & expanding the Discord",
+    foot: "❤️ With Premium you directly support the organisation and growth of the tournaments.",
+  },
+  tr: {
+    head: "## 💎 Premium Takım Kaydı – Nasıl çalışır?\n**Premium takım** olarak turnuva kaydında avantajlarınız var:",
+    perks: "✅ Turnuva günü **saat 18:30'a kadar** kaydolursanız, turnuvada otomatik olarak **garantili bir yer** alırsınız.\n\n⏰ Kayıt **18:30'dan sonra** yapılırsa **bekleme listesine** girersiniz, ama orada da diğer tüm takımlardan önce **en yüksek öncelik** sizde olur.",
+    rules: "### 📋 Ne zaman Premium olursunuz?\nBir takım, **aylık 5 €** ödendiği anda resmi Premium takım sayılır.\n\n👤 Premium **kişiseldir** ve yalnızca **bir kişi veya bir takım hesabı** için geçerlidir.\n📅 Premium her zaman **satın alındığı ay** için geçerlidir ve **ay sonunda** otomatik olarak sona erer.\n💳 Ödeme **PayPal** ile: **cl-jb1986@web.de**",
+    use: "### 💡 Premium parası ne için kullanılıyor?\n• Turnuva programının finansmanı\n• Yayıncının desteklenmesi ve ödenmesi\n• Para ödüllerinin dağıtılması\n• Discord'un geliştirilmesi ve büyütülmesi",
+    foot: "❤️ Premium ile turnuvaların organizasyonunu ve gelişimini doğrudan destekliyorsunuz.",
+  },
+};
+
+/** 💎 Premium-Kanal: Banner + Infos (DE), Knöpfe für Englisch/Türkisch (nur für den Klickenden) */
+export function premiumPanel(lang = "de") {
+  const T = PREM_TXT[lang] || PREM_TXT.de;
+  return {
+    flags: V2,
+    components: [box(
+      gallery(`${site()}/banner-premium.jpg`),
+      txt(T.head),
+      line(),
+      txt(T.perks),
+      line(),
+      txt(T.rules),
+      line(),
+      txt(T.use),
+      line(),
+      txt(T.foot),
+      ...(lang === "de" ? [row(btn("English", "prem_lang:en", 2, { emoji: { name: "🇬🇧" } }), btn("Türkçe", "prem_lang:tr", 2, { emoji: { name: "🇹🇷" } }))] : []),
+    )],
+  };
+}
+
 /** Formular: neue eigene Mannschaft – Name, EA-Clubname und Logo (Datei-Upload direkt im Formular) */
 export function regModal(lang = "de") {
   const M = (REG_TXT[lang] || REG_TXT.de).m;

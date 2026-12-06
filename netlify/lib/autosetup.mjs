@@ -35,6 +35,7 @@ const PLAN = [
   { key: "welcome", name: "👋・" + fancy("Willkommen"), cat: "info", prof: "entry" },
   { key: "goodbye", name: "🚪・" + fancy("Tschuess"), cat: "info", prof: "entry" },
   { key: "rules", name: "📜・" + fancy("Regelwerk"), cat: "info", prof: "entry" },
+  { key: "premium", name: "💎" + fancy("Premium"), cat: "info", prof: "entry" }, // Infos zu Premium-Teams (Bot-Post)
   { key: "roles", name: "🎭・" + fancy("Rollenauswahl"), cat: "info", prof: "entry" },
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
@@ -102,7 +103,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
+  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
@@ -270,7 +271,7 @@ export async function setupPerms() {
 /** Aufträge abarbeiten (vom Befehl und danach jede Minute vom Timer) */
 export async function processSetupJobs(budgetMs = 8000) {
   const deadline = Date.now() + budgetMs;
-  const { refreshRulesPanel, refreshRolesPanel, refreshRegPanel, refreshTeamPanel, refreshOverview } = await import("./flow.mjs");
+  const { refreshRulesPanel, refreshRolesPanel, refreshRegPanel, refreshTeamPanel, refreshOverview, refreshPremiumPanel } = await import("./flow.mjs");
   const { refreshBanPanel } = await import("./bans.mjs");
   while (Date.now() < deadline - 1500) {
     const q = await get("setupjobs");
@@ -299,7 +300,7 @@ export async function processSetupJobs(budgetMs = 8000) {
     if (job.k === "zeit") await setDay(job.day, job.ch, job.kickoff);
     if (job.k === "rename") ok = !!(await discord(`/channels/${job.ch}`, "PATCH", { name: job.name }, { reason: "Schrift vereinheitlicht" }));
     if (job.k === "panels") {
-      await refreshRulesPanel(); await refreshRolesPanel(); await refreshRegPanel(); await refreshTeamPanel(); await refreshOverview(); await refreshBanPanel();
+      await refreshRulesPanel(); await refreshRolesPanel(); await refreshRegPanel(); await refreshTeamPanel(); await refreshOverview(); await refreshBanPanel(); await refreshPremiumPanel();
       { const S = await import("./support.mjs"); await S.refreshTicketPanel(); }
       await (await import("./flow.mjs")).refreshAdminPanel();
       await (await import("./alltime.mjs")).ensureAllTime().catch((e) => console.error("All-Time:", e)); // sonst nur 1x pro Tag

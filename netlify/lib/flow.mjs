@@ -39,6 +39,13 @@ export async function refreshRegPanel() {
   const id = await upsertMessage(cfg.channels.reg, p.reg, V.regPanel(clubs));
   if (id && id !== p.reg) { await savePanel("reg", id); }
 }
+/** 💎 Premium-Kanal: Infos zu Premium-Teams (Banner + Text, DE/EN/TR) */
+export async function refreshPremiumPanel() {
+  const cfg = await getConfig(); if (!cfg.channels.premium) return;
+  const p = await panels();
+  const id = await upsertMessage(cfg.channels.premium, p.premium, V.premiumPanel());
+  if (id && id !== p.premium) await savePanel("premium", id);
+}
 export async function refreshTeamPanel() {
   const cfg = await getConfig(); if (!cfg.channels.team) return;
   const p = await panels();
