@@ -35,6 +35,8 @@ export async function grantPremium(uid, days, byUid, note = "") {
     return p[uid];
   }, { initial: {} });
   await addRole(uid, id, `Premium vergeben von ${byUid}`);
+  await mutate("premiumwait", (w) => { delete w[uid]; }, { initial: {} }); // von der Warteliste runter
+  await refreshPremiumAdmin().catch(() => {});
   await notify([uid], { embeds: [{ color: COLOR, title: "💎 Du hast Premium!", description: `Glückwunsch <@${uid}>! Du bist jetzt **Premium-Mitglied**${entry.until ? ` bis <t:${Math.floor(entry.until / 1000)}:D>` : ""}.\nDein Abzeichen 💎 siehst du mit **/profil**.` }] }).catch(() => {});
   return entry;
 }
@@ -43,6 +45,7 @@ export async function revokePremium(uid, reason = "entfernt") {
   const cfg = await getConfig();
   const { result: had } = await mutate("premium", (p) => { const h = Boolean(p[uid]); delete p[uid]; return h; }, { initial: {} });
   if (cfg.roles?.premium) await removeRole(uid, cfg.roles.premium, `Premium ${reason}`);
+  await refreshPremiumAdmin().catch(() => {});
   return had;
 }
 
@@ -94,3 +97,77 @@ export async function premiumClubNames(clubs) {
 
 /** Premium-Vereine nach vorne (Reihenfolge innerhalb der Gruppen bleibt wie angemeldet) */
 export const premiumFirst = (list, prio) => [...list.filter((c) => prio.has(c)), ...list.filter((c) => !prio.has(c))];
+
+// ---------- 💎 Premium-Verwaltung (nur Staff, im Admin-Panel-Kanal) ----------
+export const PREMIUM_DAYS = 30;
+
+/** Liste der aktiven Premium-Mitglieder mit Verein: [{ uid, club, until, note }] */
+export async function premiumEntries() {
+  const all = (await get("premium")) || {};
+  const now = Date.now();
+  const { getClubs } = await import("./store.mjs");
+  const { coIds } = await import("./co.mjs");
+  const clubs = (await getClubs()) || {};
+  const clubOf = (u) => Object.entries(clubs).find(([, c]) => c.manager === u || coIds(c).includes(u))?.[0] || null;
+  return Object.entries(all)
+    .filter(([, e]) => !e.until || e.until > now)
+    .map(([uid, e]) => ({ uid, club: clubOf(uid), until: e.until ?? null, note: e.note || "" }))
+    .sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
+}
+
+// ---------- ⏳ Warteliste: wer auf „Premium kaufen“ gedrückt hat ----------
+/** Auf die Warteliste setzen (bleibt, bis Premium eingetragen oder gestrichen wird) */
+export async function addToWaitlist(uid, { name = "", club = null, note = "", ticket = null } = {}) {
+  await mutate("premiumwait", (w) => { w[uid] = { name, club, note, ticket, at: w[uid]?.at ?? Date.now() }; }, { initial: {} });
+  await refreshPremiumAdmin().catch(() => {});
+}
+export async function removeFromWaitlist(uid) {
+  const { result: had } = await mutate("premiumwait", (w) => { const h = Boolean(w[uid]); delete w[uid]; return h; }, { initial: {} });
+  await refreshPremiumAdmin().catch(() => {});
+  return had;
+}
+/** Warteliste, älteste zuerst: [{ uid, name, club, note, ticket, at }] */
+export async function waitlist() {
+  return Object.entries((await get("premiumwait")) || {}).map(([uid, e]) => ({ uid, ...e })).sort((a, b) => a.at - b.at);
+}
+
+/** Staff-Panel: wer hat Premium, wer wartet + Knöpfe/Auswahl zum Eintragen */
+export function premiumAdminPanel(list, wait = []) {
+  const esc = (s) => String(s ?? "").replace(/([*_`~|\\>])/g, "\\$1");
+  const ts = (ms, f) => `<t:${Math.floor(ms / 1000)}:${f}>`;
+  const lines = list.map((e, k) => `**${k + 1}.** 💎 **${e.club ? esc(e.club) : "ohne Verein"}** · <@${e.uid}>\n-# ${e.until ? `läuft bis ${ts(e.until, "D")} (${ts(e.until, "R")})` : "unbegrenzt"}${e.note ? ` · ${esc(e.note)}` : ""}`);
+  const wlines = wait.map((e, k) => `**${k + 1}.** ⏳ **${e.club ? esc(e.club) : "ohne Verein"}** · <@${e.uid}> · ${ts(e.at, "R")}${e.ticket ? ` · <#${e.ticket}>` : ""}${e.note ? `\n-# 💬 ${esc(e.note).slice(0, 120)}` : ""}`);
+  const label = (e) => `${e.club || "ohne Verein"} · ${e.name || e.uid}`.slice(0, 100);
+  const rows = [{ type: 1, components: [
+    { type: 2, style: 3, label: `Premium eintragen (${PREMIUM_DAYS} Tage)`, custom_id: "pm:add", emoji: { name: "➕" } },
+    { type: 2, style: 4, label: "Premium entfernen", custom_id: "pm:rem", emoji: { name: "➖" }, disabled: !list.length },
+  ] }];
+  if (wait.length) {
+    const opts = wait.slice(0, 25).map((e) => ({ label: label(e), value: e.uid, description: `wartet seit ${new Date(e.at).toLocaleDateString("de-DE", { timeZone: "Europe/Vienna" })}${e.note ? ` · ${e.note}` : ""}`.slice(0, 100), emoji: { name: "⏳" } }));
+    rows.push({ type: 1, components: [{ type: 3, custom_id: "pm:wl", placeholder: `✅ Aus Warteliste eintragen (${PREMIUM_DAYS} Tage)…`, options: opts }] });
+    rows.push({ type: 1, components: [{ type: 3, custom_id: "pm:wldel", placeholder: "🗑️ Von der Warteliste streichen…", options: opts.map((o) => ({ ...o, emoji: { name: "🗑️" } })) }] });
+  }
+  return {
+    embeds: [{
+      color: 0x5ec8ff,
+      title: `💎 PREMIUM-VEREINE · ${list.length} aktiv`,
+      description: ((lines.length ? lines.join("\n") : "-# Gerade hat niemand Premium.") +
+        `\n\n**⏳ WARTELISTE · ${wait.length}** – haben auf „Premium kaufen“ gedrückt\n` +
+        (wlines.length ? wlines.join("\n") : "-# Niemand wartet.") +
+        `\n\n**So geht's:** Hat jemand bezahlt, wähl ihn unten bei **„Aus Warteliste eintragen“** – dann gilt Premium **${PREMIUM_DAYS} Tage** und er ist von der Warteliste runter. Andere Mitglieder trägst du mit **➕** ein.\n-# Premium läuft automatisch ab, 3 Tage vorher kommt eine Erinnerung.`).slice(0, 4000),
+      footer: { text: "Nur Turnierleitung · aktualisiert sich automatisch" },
+    }],
+    components: rows,
+    allowed_mentions: { parse: [] },
+  };
+}
+
+/** Staff-Panel im Admin-Panel-Kanal posten bzw. aktualisieren */
+export async function refreshPremiumAdmin() {
+  const cfg = await getConfig();
+  const ch = cfg.channels?.adminpanel || cfg.channels?.admin; if (!ch) return;
+  const { upsertMessage } = await import("./discord.mjs");
+  const p = (await get("panels")) || {};
+  const id = await upsertMessage(ch, p.premiumadmin, premiumAdminPanel(await premiumEntries(), await waitlist()));
+  if (id && id !== p.premiumadmin) await mutate("panels", (x) => { x.premiumadmin = id; }, { initial: { over: [] } });
+}

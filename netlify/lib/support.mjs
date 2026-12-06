@@ -23,6 +23,7 @@ export const TICKET_CATS = {
   melden: { label: "Spieler melden", emoji: "🚩" },
   sperre: { label: "Einspruch gegen Sperre", emoji: "⚖️" },
   sonst: { label: "Sonstiges", emoji: "📝" },
+  premium: { label: "Premium", emoji: "💎", ph: "z. B. Ich möchte Premium für meinen Verein / ich habe per PayPal bezahlt (Name + Verein)." },
 };
 /** Staff für Tickets: Turnierleitung, Moderator, Support, Server-Admins */
 export function isTicketStaff(member, cfg) {
@@ -64,7 +65,7 @@ export function ticketModal(cat) {
     type: 9,
     data: {
       custom_id: `tk_m:${cat}`, title: `${TICKET_CATS[cat]?.label || "Ticket"}`.slice(0, 45),
-      components: [row({ type: 4, custom_id: "text", label: "Beschreib dein Anliegen", style: 2, required: true, min_length: 10, max_length: 1000, placeholder: "Was ist passiert? Wer ist beteiligt? Spiel-Nr., falls es um ein Spiel geht." })],
+      components: [row({ type: 4, custom_id: "text", label: "Beschreib dein Anliegen", style: 2, required: true, min_length: 10, max_length: 1000, placeholder: TICKET_CATS[cat]?.ph || "Was ist passiert? Wer ist beteiligt? Spiel-Nr., falls es um ein Spiel geht." })],
     },
   };
 }
@@ -92,6 +93,26 @@ function ticketWelcome(tk, cfg) {
   };
 }
 
+/** 💎 Kategorie „Support Premium“: hier landen Premium-Tickets. Fehlt sie, wird sie angelegt (nur Staff sieht sie). */
+export async function premiumTicketCategory(cfg) {
+  cfg = cfg || (await getConfig());
+  const cur = cfg.channels?.supportPremium;
+  if (cur && (await discord(`/channels/${cur}`))?.type === 4) return cur;
+  const supCat = cfg.channels?.support ? (await discord(`/channels/${cfg.channels.support}`))?.parent_id : null;
+  const pos = supCat ? (await discord(`/channels/${supCat}`))?.position : undefined;
+  const ch = await discord(`/guilds/${G()}/channels`, "POST", {
+    name: "💎 Support Premium", type: 4, ...(pos != null ? { position: pos + 1 } : {}),
+    permission_overwrites: [
+      { id: G(), type: 0, allow: "0", deny: bits(P.VIEW) },
+      { id: process.env.DISCORD_APP_ID, type: 1, allow: bits(P.VIEW, P.SEND, P.HISTORY, P.EMBED, P.FILES, P.MANAGE), deny: "0" },
+      ...staffRoles(cfg).map((r) => ({ id: r, type: 0, allow: MEMBER, deny: "0" })),
+    ].filter((o) => o.id),
+  }, { reason: "Kategorie für Premium-Tickets" });
+  if (!ch?.id) return supCat || null; // notfalls in die normale Support-Kategorie
+  await mutate("config", (c) => { c.channels = c.channels || {}; c.channels.supportPremium = ch.id; }, { initial: { channels: {}, roles: {} } });
+  return ch.id;
+}
+
 /** Kanal-Prüfung: gibt es den Ticket-Kanal noch? */
 async function channelExists(id) { return !!(id && (await discord(`/channels/${id}`))); }
 
@@ -116,7 +137,7 @@ export async function createTicket({ uid, name, cat, text, extra = [] }) {
   }, { initial: { n: 0, open: {}, byCh: {} } });
   if (!n) throw new Error("Dein Ticket wird gerade erstellt – einen Moment.");
 
-  const parent = cfg.channels.support ? (await discord(`/channels/${cfg.channels.support}`))?.parent_id : null;
+  const parent = cat === "premium" ? await premiumTicketCategory(cfg) : cfg.channels.support ? (await discord(`/channels/${cfg.channels.support}`))?.parent_id : null;
   const slug = String(name || "user").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20) || "user";
   const overwrites = [
     { id: G(), type: 0, allow: "0", deny: bits(P.VIEW) },

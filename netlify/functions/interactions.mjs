@@ -94,7 +94,7 @@ export const config = { path: "/api/interactions" };
 /** Nach dem Verknüpfen eines Kanals das passende Panel dort sofort (neu) posten */
 async function refreshLinkedPanel(key) {
   if (key === "support") return SUP.refreshTicketPanel();
-  const map = { rules: F.refreshRulesPanel, premium: F.refreshPremiumPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, log: GI.refreshTLPanel, adminpanel: () => F.refreshAdminPanel({ force: true }), eastatus: F.refreshEaLinks };
+  const map = { rules: F.refreshRulesPanel, premium: F.refreshPremiumPanel, roles: F.refreshRolesPanel, reg: F.refreshRegPanel, team: F.refreshTeamPanel, over: F.refreshOverview, ban: B.refreshBanPanel, banteam: B.refreshBanPanel, log: GI.refreshTLPanel, adminpanel: async () => { await F.refreshAdminPanel({ force: true }); await (await import("../lib/premium.mjs")).refreshPremiumAdmin(); }, eastatus: F.refreshEaLinks };
   if (key === "live") { const tc = await F.currentCup(); return tc ? F.refreshLive(tc) : null; }
   if (map[key]) return map[key]();
   const t = await F.activeTournament();
@@ -566,7 +566,7 @@ async function setup(i, context, cfg) {
     });
   }
   if (sub.name === "panels") {
-    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await F.refreshAdminPanel(); await F.refreshPremiumPanel(); return "✅ Panels in Regelwerk, Premium, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste und Support gepostet bzw. aktualisiert."; });
+    return background(i, context, async () => { await F.refreshRulesPanel(); await F.refreshRolesPanel(); await F.refreshRegPanel(); await F.refreshTeamPanel(); await F.refreshOverview(); await B.refreshBanPanel(); await SUP.refreshTicketPanel(); await F.refreshAdminPanel(); await F.refreshPremiumPanel(); await (await import("../lib/premium.mjs")).refreshPremiumAdmin(); return "✅ Panels in Regelwerk, Premium, Rollenauswahl, Team-registrieren, Meine-Mannschaft, Mannschaftsübersicht, Sperrliste und Support gepostet bzw. aktualisiert."; });
   }
   if (sub.name === "status") return background(i, context, async () => {
     // Prüfen, ob die verknüpften Kanäle noch existieren (gelöschte Kanäle erscheinen in Discord als „#unbekannt“)
@@ -814,6 +814,31 @@ async function component(i, context) {
       await del(`regdraft:${uid}`).catch(() => {});
       return createTeam(i, uid, d.name, ea, d.logo, "", d.vmName || null);
     }, { update: true });
+  }
+
+  // --- 💎 Premium-Verwaltung (nur Turnierleitung) ---
+  if (id.startsWith("pm:")) {
+    if (!isAdmin(i, cfg)) return eph("Premium verwaltet nur die **Turnierleitung**.");
+    const PR = await import("../lib/premium.mjs");
+    const pick = (cid, text) => eph(text, { components: [{ type: 1, components: [{ type: 5, custom_id: cid, placeholder: "Mitglied wählen…" }] }] });
+    if (id === "pm:add") return pick("pm:addpick", `**➕ Wer bekommt Premium?** Wähl den Manager (oder Co-VM) des Vereins.\n-# Gilt ${PR.PREMIUM_DAYS} Tage, bei bestehendem Premium kommen ${PR.PREMIUM_DAYS} Tage dazu.`);
+    if (id === "pm:rem") return pick("pm:rempick", "**➖ Wem soll Premium weggenommen werden?**");
+    const who = i.data.values?.[0];
+    if (!who) return eph("Bitte ein Mitglied wählen.");
+    if (id === "pm:wldel") return background(i, context, async () => (await PR.removeFromWaitlist(who)) ? `🗑️ <@${who}> wurde von der Premium-Warteliste gestrichen.` : `<@${who}> steht nicht (mehr) auf der Warteliste.`);
+    // ✅ aus der Warteliste (Auswahl im Staff-Panel) oder ➕ frei gewählt → 30 Tage Premium
+    if (id === "pm:addpick" || id === "pm:wl") return background(i, context, async () => {
+      const e = await PR.grantPremium(who, PR.PREMIUM_DAYS, uid, "");
+      await PR.logPremium(`💎 <@${who}> hat Premium bekommen von <@${uid}> – bis <t:${Math.floor(e.until / 1000)}:D>`);
+      const club = (await PR.premiumEntries()).find((x) => x.uid === who)?.club;
+      return `✅ <@${who}>${club ? ` (**${V.esc(club)}**)` : ""} hat jetzt 💎 **Premium** bis <t:${Math.floor(e.until / 1000)}:D>.${club ? "" : "\n-# ⚠️ Diese Person ist bei keinem Verein Manager oder Co-VM – der Vorrang bei der Anmeldung greift erst, wenn sie einen Verein hat."}`;
+    }, { update: id === "pm:addpick" });
+    if (id === "pm:rempick") return background(i, context, async () => {
+      const had = await PR.revokePremium(who, `entfernt von ${uid}`);
+      if (had) await PR.logPremium(`💎 Premium von <@${who}> entfernt durch <@${uid}>`);
+      return had ? `✅ Premium von <@${who}> entfernt.` : `<@${who}> hat kein Premium.`;
+    }, { update: true });
+    return eph("Unbekannt.");
   }
 
   // --- Support-Tickets ---
@@ -1261,6 +1286,21 @@ async function modal(i, context) {
     });
   }
 
+  // 💎 „Premium kaufen“ abgeschickt → Warteliste (Staff sieht sie) + Premium-Ticket
+  if (id === "prem_buy_m") {
+    const note = String(v.note || "").trim().slice(0, 200);
+    return background(i, context, async () => {
+      const PR = await import("../lib/premium.mjs");
+      const has = await PR.premiumOf(uid);
+      if (has && (!has.until || has.until > Date.now())) return `💎 Du hast schon Premium${has.until ? ` bis <t:${Math.floor(has.until / 1000)}:D>` : ""}. Verlängern? Einfach nochmal zahlen und im Ticket Bescheid geben – das Team trägt dann ${PR.PREMIUM_DAYS} Tage dazu ein.`;
+      const club = F.clubOfMember(await getClubs(), uid)?.club || null;
+      const name = i.member?.nick || i.member?.user?.global_name || i.member?.user?.username || "";
+      const r = await SUP.createTicket({ uid, name: i.member?.user?.username, cat: "premium", text: `💎 **Möchte Premium kaufen**${club ? ` für **${V.esc(club)}**` : ""}${note ? `\n${note}` : ""}` });
+      await PR.addToWaitlist(uid, { name, club, note, ticket: r.channelId });
+      return `✅ **Du stehst auf der Premium-Warteliste**${club ? ` (Verein **${V.esc(club)}**)` : ""}.\n\n💳 Zahl jetzt **5 €** per **PayPal** an **cl-jb1986@web.de** und gib im Ticket <#${r.channelId}> Bescheid. Sobald das Team die Zahlung sieht, bekommst du **${PR.PREMIUM_DAYS} Tage Premium**.${club ? "" : "\n-# ⚠️ Du bist bei keinem Verein Manager oder Co-VM – der Vorrang bei der Anmeldung zählt nur mit Verein."}`;
+    });
+  }
+
   if (id.startsWith("tk_m:")) {
     const cat = id.slice(5);
     if (!SUP.TICKET_CATS[cat]) return eph("Unbekannte Kategorie.");
@@ -1395,6 +1435,15 @@ async function ticketComponent(i, context, cfg, id, uid) {
     return { type: 4, data: { flags: 64, ...SUP.ticketCatSelect() } };
   }
   if (id === "tk_cat") return SUP.ticketModal(i.data.values[0]);
+  // 💎 Premium-Kanal: Frage zu Premium → Premium-Ticket (landet in der Kategorie „Support Premium“)
+  if (id === "tk_buy") {
+    return { type: 9, data: { custom_id: "prem_buy_m", title: "💎 Premium kaufen", components: [{ type: 1, components: [{ type: 4, custom_id: "note", label: "Name bei PayPal / Hinweis (freiwillig)", style: 1, required: false, max_length: 200, placeholder: "z. B. Max Mustermann – zahle heute Abend" }] }] } };
+  }
+  if (id === "tk_prem") {
+    const open = (await get("tickets"))?.open?.[uid];
+    if (open && !String(open).startsWith("p:") && (await SUP.ticketOf(open)) && (await discord(`/channels/${open}`))) return eph(`Du hast schon ein offenes Ticket: <#${open}>`);
+    return SUP.ticketModal("premium");
+  }
   const tk = await SUP.ticketOf(i.channel_id);
   if (!tk) return eph("Dieses Ticket gibt es nicht mehr.");
   const staff = SUP.isTicketStaff(i.member, cfg);
