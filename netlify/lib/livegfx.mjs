@@ -84,7 +84,7 @@ export async function liveImage(t, opts = {}) {
   x.font = "800 15px Montserrat"; x.fillStyle = ACC; x.fillText(status, W / 2 + 60, 158);
   // Fortschritt
   const steps = []; for (let k = 1; k <= t.maxRounds; k++) steps.push({ g: true, r: k, n: `ST ${k}` });
-  let n = t.koSize || ruleOf(t).ko, kr = 1; while (n > 2) { steps.push({ g: false, r: kr, n: (KO_NAME[n] || "K.-O.").replace("finale", "F.").toUpperCase() }); n /= 2; kr++; } steps.push({ g: false, r: kr, n: "FINALE" });
+  if (!groupsMode) { let n = t.koSize || ruleOf(t).ko, kr = 1; while (n > 2) { steps.push({ g: false, r: kr, n: (KO_NAME[n] || "K.-O.").replace("finale", "F.").toUpperCase() }); n /= 2; kr++; } steps.push({ g: false, r: kr, n: "FINALE" }); } // Gruppenbilder: nur die Spieltage (ST 1 … ST n)
   const on = (s) => opts.round ? s.g && s.r === r : (t.status === "gruppen" && s.g && s.r === t.round) || (t.status === "ko" && !s.g && s.r === t.koRound);
   const done = (s) => t.status === "fertig" || (s.g && (t.status === "ko" || (t.status === "gruppen" && s.r < t.round))) || (!s.g && t.status === "ko" && s.r < t.koRound);
   const sw = Math.min(150, (W - 120) / steps.length), sx = W / 2 - (sw * steps.length) / 2;
