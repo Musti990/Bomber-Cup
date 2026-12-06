@@ -114,9 +114,9 @@ async function champPanel(x, t, champ, cx, top) {
   if (l) { x.save(); x.beginPath(); x.arc(mx, my, R - 4, 0, 7); x.clip(); drawFit(x, l, mx - (R - 10), my - (R - 10), (R - 10) * 2); x.restore(); }
   else { x.textAlign = "center"; x.textBaseline = "middle"; x.font = '56px "Bebas Neue"'; x.fillStyle = on ? GOLD : "rgba(255,255,255,.25)"; x.fillText(on ? String(champ)[0].toUpperCase() : "?", mx, my + 3); }
   x.lineWidth = 4; x.strokeStyle = on ? br : "rgba(242,201,76,.35)"; x.beginPath(); x.arc(mx, my, R, 0, 7); x.stroke();
-  // Texte rechts
-  const tx = mx + R + 26, tw = X + CW - 26 - tx;
-  x.textAlign = "left"; x.textBaseline = "alphabetic";
+  // Texte rechts, mittig im Bereich neben dem Medaillon
+  const t0 = mx + R + 20, tw = X + CW - 22 - t0, tx = t0 + tw / 2;
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
   x.font = "800 14px Montserrat"; x.fillStyle = on ? GOLD : "rgba(242,201,76,.7)";
   x.fillText("T U R N I E R S I E G E R", tx, Y + 66);
   const name = on ? champ.toUpperCase() : "STEHT NOCH AUS";
