@@ -45,8 +45,8 @@ const PLAN = [
   { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "live", prof: "members" }, // eigene Kategorie „Live“
   { key: "streams", name: "🎥・" + fancy("Streams"), cat: "live", prof: "members" }, // Liste aller Stream-Links (Bot)
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
-  { key: "alltime", name: "📊・" + fancy("All-Time"), cat: "cl", prof: "entry" },
-  { key: "playerstats", name: "📈・" + fancy("Statistiken"), cat: "cl", prof: "entry" },
+  { key: "alltime", name: "📊・" + fancy("All-Time"), cat: "cl", prof: "members" },
+  { key: "playerstats", name: "📈・" + fancy("Statistiken"), cat: "cl", prof: "members" },
   { key: "tott", name: "⭐・" + fancy("TOTT"), cat: "cl", prof: "members" },
   { key: "ban", name: "🚫・" + fancy("Spieler-Sperren"), cat: "cl", prof: "members" },
   { key: "banteam", name: "⛔・" + fancy("Team-Sperren"), cat: "cl", prof: "members" },
