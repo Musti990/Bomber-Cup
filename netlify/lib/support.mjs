@@ -88,9 +88,18 @@ async function forOwner(tk, msg) {
   return { ...localize(rest, lang), ...(components ? { components } : {}) };
 }
 
-function ticketWelcome(tk, cfg) {
+/** Wer bei neuen Tickets markiert wird: Turnierleitung, Owner und alle Admin-Rollen (keine Bot-Rollen) */
+async function pingRoles(cfg) {
+  const ids = new Set([cfg.roles?.turnierleitung, cfg.roles?.owner].filter(Boolean));
+  try {
+    const all = (await discord(`/guilds/${process.env.DISCORD_GUILD_ID}/roles`)) || [];
+    for (const r of all) if (!r.managed && r.id !== process.env.DISCORD_GUILD_ID && (BigInt(r.permissions) & 8n) === 8n) ids.add(r.id);
+  } catch {}
+  return [...ids];
+}
+
+function ticketWelcome(tk, cfg, roles = staffRoles(cfg)) {
   const c = TICKET_CATS[tk.cat] || TICKET_CATS.sonst;
-  const roles = staffRoles(cfg);
   return {
     content: `<@${tk.uid}> ${roles.map((r) => `<@&${r}>`).join(" ")}`,
     allowed_mentions: { users: [tk.uid], roles },
@@ -165,7 +174,7 @@ export async function createTicket({ uid, name, cat, text, extra = [] }) {
     throw new Error("Ich konnte keinen Ticket-Kanal anlegen – fehlt dem Bot das Recht „Kanäle verwalten“?");
   }
   const tk = { uid, n, cat, text, at: Date.now(), claimedBy: null, msg: null };
-  const msg = await sendMessage(ch.id, await forOwner(tk, ticketWelcome(tk, cfg)));
+  const msg = await sendMessage(ch.id, await forOwner(tk, ticketWelcome(tk, cfg, await pingRoles(cfg))));
   tk.msg = msg?.id ?? null;
   await mutate("tickets", (t) => { t.open[uid] = ch.id; t.byCh[ch.id] = tk; });
   return { channelId: ch.id, existing: false };
