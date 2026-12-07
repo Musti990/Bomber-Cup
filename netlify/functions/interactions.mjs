@@ -162,13 +162,14 @@ async function uploadLogo(i, context) {
   const att = i.data.resolved?.attachments?.[attId];
   if (!att) return eph("Bitte ein Bild anhängen.");
   if (!/^image\/(png|jpe?g|webp|gif)$/.test(att.content_type || "")) return eph("Bitte ein **PNG**, **JPG**, **WEBP** oder **GIF** hochladen.");
-  if (att.size > 2 * 1024 * 1024) return eph("Das Bild ist zu groß – maximal **2 MB**.");
+  if (att.size > 10 * 1024 * 1024) return eph("Das Bild ist zu groß – maximal **10 MB**.");
   return background(i, context, async () => {
     const res = await fetch(att.url);
     if (!res.ok) throw new Error("Bild konnte nicht geladen werden – bitte nochmal versuchen.");
-    const buf = Buffer.from(await res.arrayBuffer());
+    const small = await (await import("../lib/logoshrink.mjs")).shrinkLogo(Buffer.from(await res.arrayBuffer()), att.content_type);
+    if (!small) throw new Error("Das Bild konnte nicht gelesen werden – bitte ein anderes PNG oder JPG nehmen.");
     const v = Date.now().toString(36);
-    await set(`logo:${mine.club}`, { type: att.content_type, b64: buf.toString("base64"), v });
+    await set(`logo:${mine.club}`, { type: small.type, b64: small.buf.toString("base64"), v });
     await mutate("clubs", (cl) => { if (cl[mine.club]) cl[mine.club].logoV = v; }, { initial: {} });
     await F.refreshOverview().catch(() => {});
     return { content: `🖼️ Logo für **${V.esc(mine.club)}** gespeichert!`, embeds: [{ color: COLOR, title: mine.club, thumbnail: { url: V.logoUrl(mine.club, v) } }], components: [] };
@@ -1433,11 +1434,11 @@ async function modal(i, context) {
     if (Object.keys(clubs0).some((k) => k.toLowerCase() === name.toLowerCase())) return eph(`Den Namen **${V.esc(name)}** gibt es schon – bitte einen anderen wählen.`);
     const att = i.data.resolved?.attachments?.[(Array.isArray(v.logo) ? v.logo : [])[0]];
     if (att && !/^image\/(png|jpe?g|webp)$/.test(att.content_type || "")) return eph("Das Logo muss ein **PNG**, **JPG** oder **WEBP** sein.");
-    if (att && att.size > 2 * 1024 * 1024) return eph("Das Logo ist zu groß – maximal **2 MB**.");
+    if (att && att.size > 10 * 1024 * 1024) return eph("Das Logo ist zu groß – maximal **10 MB**.");
     return background(i, context, async () => {
       // Logo gleich sichern (Discord-Links laufen ab)
       let logo = null;
-      if (att) { const r = await fetch(att.url).catch(() => null); if (r?.ok) logo = { type: att.content_type, b64: Buffer.from(await r.arrayBuffer()).toString("base64") }; }
+      if (att) { const r = await fetch(att.url).catch(() => null); if (r?.ok) { const small = await (await import("../lib/logoshrink.mjs")).shrinkLogo(Buffer.from(await r.arrayBuffer()), att.content_type); if (small) logo = { type: small.type, b64: small.buf.toString("base64") }; } }
       // EA-Club per Name suchen
       let res = null;
       try { res = await EA.searchClubs(eaName); } catch { res = null; }

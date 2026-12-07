@@ -38,13 +38,13 @@ Dein Name. Dein Logo. Dein Weg durch den Bomber Cup.
 🏷️ **Teamname** – jeder Name nur einmal
 🙋 **Dein Name** – wird zu **VM | Name | Team**
 🎮 **EA-Clubname** – genau wie in EA FC Pro Clubs
-🖼️ **Logo** – PNG oder JPG, max. 2 MB`,
+🖼️ **Logo** – PNG oder JPG, max. 10 MB`,
     after: `### 🏁 Danach
 👔 Du bist automatisch **VM** deines Teams
 👥 In der **Teamzentrale** stellst du **1 Co-VM** und **2 Gruppenleiter** auf
 💣 Dann ab in die **Anmeldung** – Freitag oder Samstag`,
     btn: "Team gründen", foot: "Pro Person ein Team · Fragen? Ab in den Support",
-    m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 2 MB"] },
+    m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 10 MB"] },
   },
   en: {
     head: (n) => `## 🧨 Found your team
@@ -54,13 +54,13 @@ Your name. Your logo. Your road through the Bomber Cup.
 🏷️ **Team name** – every name only once
 🙋 **Your name** – becomes **VM | Name | Team**
 🎮 **EA club name** – exactly as in EA FC Pro Clubs
-🖼️ **Logo** – PNG or JPG, max. 2 MB`,
+🖼️ **Logo** – PNG or JPG, max. 10 MB`,
     after: `### 🏁 After that
 👔 You automatically become the **VM** of your team
 👥 In the **team HQ** you set up **1 co-manager** and **2 group leaders**
 💣 Then off to the **sign-up** – Friday or Saturday`,
     btn: "Found team", foot: "One team per person · Questions? Head to support",
-    m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 2 MB"] },
+    m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 10 MB"] },
   },
   tr: {
     head: (n) => `## 🧨 Takımını kur
@@ -70,13 +70,13 @@ Senin adın. Senin logon. Bomber Cup yolculuğun.
 🏷️ **Takım adı** – her isim sadece bir kez
 🙋 **Adın** – **VM | Ad | Takım** olur
 🎮 **EA kulüp adı** – EA FC Pro Clubs'taki gibi birebir
-🖼️ **Logo** – PNG veya JPG, en fazla 2 MB`,
+🖼️ **Logo** – PNG veya JPG, en fazla 10 MB`,
     after: `### 🏁 Sonrasında
 👔 Otomatik olarak takımının **VM**'i olursun
 👥 **Takım merkezinde** **1 yardımcı menajer** ve **2 grup lideri** belirlersin
 💣 Sonra **kayda** – Cuma veya Cumartesi`,
     btn: "Takım kur", foot: "Kişi başı bir takım · Soruların mı var? Destek kanalına",
-    m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 2 MB"] },
+    m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 10 MB"] },
   },
 };
 

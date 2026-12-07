@@ -50,7 +50,7 @@ const COMMANDS = [
     ],
   },
   { name: "cup-ergebnis", description: "Ergebnis deines Spiels melden" },
-  { name: "cup-logo", description: "Logo deiner Mannschaft hochladen (Manager/Co-VM)", options: [{ type: 11, name: "bild", description: "PNG oder JPG, max. 2 MB", required: true }] },
+  { name: "cup-logo", description: "Logo deiner Mannschaft hochladen (Manager/Co-VM)", options: [{ type: 11, name: "bild", description: "PNG oder JPG, max. 10 MB", required: true }] },
   {
     name: "cup-admin", description: "Werkzeuge für die Turnierleitung",
     options: [
