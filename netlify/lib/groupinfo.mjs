@@ -9,17 +9,26 @@ const row = (...components) => ({ type: 1, components });
 
 // ---------- Turnierleitung: Nachricht an Gruppen ----------
 export function tlPanel() {
+  const e = (name) => ({ emoji: { name } });
   return {
     embeds: [{
       color: COLOR,
-      title: "📣 NACHRICHT AN GRUPPEN",
+      title: "⚡ TURNIERLEITUNG · SCHNELL-PANEL",
       description:
-        "Schick eine Ansage an **eine, mehrere oder alle Gruppen** – z. B. Check-in-Erinnerung, Verspätung oder Regel-Hinweis.\n\n" +
-        "**So geht’s:** Knopf drücken → Gruppen ankreuzen → Text schreiben.\n" +
-        "Die Nachricht landet im **ℹ️ Info-Kanal** jeder Gruppe, die Rolle **Gruppe X** wird markiert.",
-      footer: { text: "Nur Turnierleitung & Owner" },
+        "Die wichtigsten Werkzeuge für den Cup – alles Weitere im 🛠️ Admin-Panel.\n\n" +
+        "**🏆 Cup** – Neuer Cup\n" +
+        "**👥 Teams** – Team hinzufügen · Team abmelden · Nachrücker setzen\n" +
+        "**🔀 Gruppen** – Teams tauschen oder komplett selbst einteilen (bis zum Anpfiff)\n" +
+        "**⚽ Ergebnisse** – Ergebnis festlegen · Ergebnis bearbeiten\n" +
+        "**🚫 Sperren** – Spieler oder Team sperren\n" +
+        "**📣 Nachricht an Gruppen** – Ansage in den ℹ️ Info-Kanal der Gruppen (Rolle **Gruppe X** wird markiert)",
+      footer: { text: "Nur Turnierleitung & Owner · Antworten siehst nur du" },
     }],
-    components: [row(btn("Nachricht an Gruppen", "gmsg_start", 1, { emoji: { name: "📣" } }))],
+    components: [
+      row(btn("Neuer Cup", "adm:new", 3, e("🆕")), btn("Team hinzufügen", "adm:add", 2, e("➕")), btn("Team abmelden", "adm:rem", 2, e("➖")), btn("Nachrücker setzen", "adm:sub", 2, e("🔁"))),
+      row(btn("Ergebnis festlegen", "adm:result", 1, e("✏️")), btn("Ergebnis bearbeiten", "adm:edit", 1, e("📝")), btn("Gruppen ändern", "adm:grp", 2, e("🔀"))),
+      row(btn("Sperren", "ban_start", 4, e("🚫")), btn("Nachricht an Gruppen", "gmsg_start", 2, e("📣"))),
+    ],
   };
 }
 

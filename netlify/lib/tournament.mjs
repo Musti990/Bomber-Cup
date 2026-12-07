@@ -122,6 +122,62 @@ function newMatch(t, data) {
   return { id: t.nextId++, reports: {}, h: null, a: null, pen: null, status: "offen", ff: false, ...data };
 }
 
+// ---------- Gruppen manuell ändern (Turnierleitung) ----------
+/** Darf man die Gruppen noch ändern? Ab Auslosung bis zum Anpfiff, solange kein echtes Ergebnis feststeht. */
+export function canRegroup(t) {
+  if (!t?.groups?.length) return false;
+  if (t.status === "checkin") return true;
+  return t.status === "gruppen" && !t.kickoffDone && !t.matches.some((m) => (m.status === "fertig" && !m.ff) || m.pendingBy);
+}
+
+/**
+ * Neue Gruppen-Einteilung übernehmen: lists[i] = Teams für t.groups[i] (gleiche Größe, jedes Team genau einmal).
+ * Die Gruppenspiele werden neu erstellt; nach dem Check-in werden Nicht-Eingecheckte wieder mit 0:3 gewertet.
+ */
+export function regroup(t, lists) {
+  if (!canRegroup(t)) throw new Error("Gruppen ändern geht nur zwischen Auslosung und Anpfiff.");
+  if (!Array.isArray(lists) || lists.length !== t.groups.length) throw new Error(`Es müssen genau ${t.groups.length} Gruppen sein.`);
+  const all = t.groups.flatMap((g) => g.teams), seen = new Set();
+  lists.forEach((l, i) => {
+    const g = t.groups[i];
+    if (l.length !== g.size) throw new Error(`Gruppe ${g.name} braucht genau ${g.size} Teams (eingetragen: ${l.length}).`);
+    for (const c of l) {
+      if (!all.includes(c)) throw new Error(`${c} spielt in diesem Cup nicht mit.`);
+      if (seen.has(c)) throw new Error(`${c} steht doppelt drin.`);
+      seen.add(c);
+    }
+  });
+  const missing = all.filter((c) => !seen.has(c));
+  if (missing.length) throw new Error(`Es fehlt: ${missing.join(", ")}`);
+  const moved = [];
+  for (const [i, l] of lists.entries()) for (const c of l) { const from = groupOf(t, c); if (from !== t.groups[i].name) moved.push({ club: c, from, to: t.groups[i].name }); }
+  if (!moved.length) return { moved };
+  t.groups.forEach((g, i) => { g.teams = [...lists[i]]; });
+  t.matches = t.matches.filter((m) => m.phase !== "gruppe");
+  t.maxRounds = 0;
+  for (const g of t.groups) {
+    const rounds = roundRobin(g.teams);
+    t.maxRounds = Math.max(t.maxRounds, rounds.length);
+    rounds.forEach((pairs, ri) => pairs.forEach(([home, away]) => t.matches.push(newMatch(t, { phase: "gruppe", group: g.name, round: ri + 1, home, away }))));
+  }
+  if (t.status === "gruppen") {
+    for (const m of t.matches) {
+      const ho = t.out.includes(m.home), ao = t.out.includes(m.away);
+      if (ho || ao) { m.h = ho && !ao ? 0 : ao && !ho ? 3 : 0; m.a = ao && !ho ? 0 : ho && !ao ? 3 : 0; m.status = "fertig"; m.ff = true; }
+    }
+  }
+  (t.regroups ||= []).push({ at: Date.now(), moved });
+  return { moved };
+}
+
+/** Zwei Teams aus verschiedenen Gruppen tauschen */
+export function swapTeams(t, a, b) {
+  const ga = groupOf(t, a), gb = groupOf(t, b);
+  if (!ga || !gb) throw new Error("Eines der Teams spielt nicht mit.");
+  if (ga === gb) throw new Error("Beide Teams sind schon in derselben Gruppe.");
+  return regroup(t, t.groups.map((g) => g.teams.map((c) => (c === a ? b : c === b ? a : c))));
+}
+
 export const groupOf = (t, clubName) => t.groups.find((g) => g.teams.includes(clubName))?.name ?? null;
 
 // ---------- Check-in ----------

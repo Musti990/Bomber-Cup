@@ -370,6 +370,40 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
   return { ...result, text };
 }
 
+/**
+ * 🔀 Gruppen manuell ändern (Turnierleitung): Tauschen (swap = [a, b]) oder komplett neu einteilen (lists).
+ * Spiele werden neu erstellt, verschobene Teams bekommen die neue Gruppen-Rolle (die alte wird entfernt,
+ * sonst sähen sie zwei Gruppenkanäle), Check-in-Posts, Spielpläne, Ergebnis-Panels und Live-Spielplan werden aktualisiert.
+ */
+export async function regroupTeams(channelId, { swap = null, lists = null }, byUid) {
+  const cfg = await getConfig();
+  const { value: t, result } = await mutate(tKey(channelId), (x) => (swap ? T.swapTeams(x, swap[0], swap[1]) : T.regroup(x, lists)));
+  if (!result.moved.length) return { moved: [], text: "Nichts geändert – die Einteilung war schon so." };
+  const add = [], rem = [];
+  for (const mv of result.moved) for (const u of t.members[mv.club] || []) {
+    add.push({ u, add: [cfg.roles.groups?.[mv.to]], why: `Gruppe geändert: ${mv.from} → ${mv.to}` });
+    rem.push({ u, rem: [cfg.roles.groups?.[mv.from]], why: `Gruppe geändert: ${mv.from} → ${mv.to}` });
+  }
+  await enqueue(rem);
+  await grantRoles(channelId, add);
+  const lines = swap && result.moved.length === 2
+    ? [`${flagOf(swap[0])} **${V.esc(swap[0])}** (jetzt Gruppe ${result.moved.find((m) => m.club === swap[0]).to}) ↔ ${flagOf(swap[1])} **${V.esc(swap[1])}** (jetzt Gruppe ${result.moved.find((m) => m.club === swap[1]).to})`]
+    : result.moved.map((m) => `${flagOf(m.club)} **${V.esc(m.club)}**: Gruppe ${m.from} → **Gruppe ${m.to}**`);
+  const text = `🔀 **Gruppen geändert** durch die Turnierleitung:\n${lines.join("\n")}`;
+  botLog(`🔀 **Gruppen geändert** (von <@${byUid}>): ${result.moved.map((m) => `${m.club} ${m.from}→${m.to}`).join(", ")}`);
+  await sendMessage(channelId, { content: text.slice(0, 1900), allowed_mentions: { parse: [] } });
+  const changed = [...new Set(result.moved.flatMap((m) => [m.from, m.to]))];
+  for (const g of changed) {
+    const gch = cfg.channels["g" + g];
+    if (gch) await sendMessage(gch, { content: `🔀 **Gruppe ${g} wurde geändert** – ${result.moved.filter((m) => m.to === g).map((m) => `${flagOf(m.club)} **${V.esc(m.club)}**`).join(", ")} neu dabei. Der Spielplan ist angepasst.`, allowed_mentions: { parse: [] } });
+    if (t.status === "checkin") await refreshGroupCheckin(t, g);
+    else await refreshGroupPlan(t, g).catch((e) => console.error("Gruppenbild:", e?.message || e));
+    await refreshResultPanel(t, g).catch(() => {});
+  }
+  await refreshLive(t);
+  return { moved: result.moved, text };
+}
+
 export async function doCheckinEnd(channelId) {
   botLog(`✅ **Check-in beendet** in <#${channelId}> – Gruppen werden gepostet`);
   const cfg = await getConfig(), clubs = await getClubs();

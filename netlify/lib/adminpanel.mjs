@@ -165,3 +165,62 @@ export function teamPick(id, names, placeholder) {
   if (!names.length) return { content: "Keine passenden Teams.", components: [] };
   return { content: placeholder, components: [row({ type: 3, custom_id: id, placeholder: "Team wählen…", options: names.slice(0, 25).map((n) => ({ label: n.slice(0, 100), value: n.slice(0, 100) })) })] };
 }
+
+// ---------- 🔀 Gruppen ändern (Tauschen / selbst einteilen) ----------
+/** Feste Nummern für alle Teams im Feld (alphabetisch, ändern sich beim Umsortieren nicht) */
+export const regroupNumbers = (t) => [...t.groups.flatMap((g) => g.teams)].sort((a, b) => a.localeCompare(b, "de"));
+const gOf = (t, c) => t.groups.find((g) => g.teams.includes(c))?.name;
+
+export function groupsMenu(t) {
+  return {
+    content: `🔀 **Gruppen ändern** · ${t.groups.length} Gruppen\n${t.groups.map((g) => `**${g.name}:** ${g.teams.join(", ")}`).join("\n").slice(0, 1500)}\n\n-# Geht bis zum Anpfiff. Spielpläne, Rollen und Live-Spielplan passen sich automatisch an.`,
+    components: [row(b("Teams tauschen", "adm:gsw", "🔀", 1), b("Komplett selbst einteilen", "adm:ged", "✏️", 2))],
+  };
+}
+export function swapGroupPick(t) {
+  return {
+    content: "🔀 **Teams tauschen** – wähle die **2 Gruppen**, aus denen getauscht wird:",
+    components: [row({ type: 3, custom_id: "adm:gswg", placeholder: "2 Gruppen wählen…", min_values: 2, max_values: 2, options: t.groups.slice(0, 25).map((g) => ({ label: `Gruppe ${g.name}`, value: g.name, description: g.teams.join(", ").slice(0, 100), emoji: { name: "⚽" } })) })],
+  };
+}
+/** step 1: Team aus Gruppe gA · step 2: Team aus Gruppe gB (das erste ist schon gewählt) */
+export function swapTeamPick(t, gA, gB, firstIdx = null) {
+  const ga = t.groups.find((g) => g.name === gA), gb = t.groups.find((g) => g.name === gB);
+  if (!ga || !gb) return { content: "Diese Gruppen gibt es nicht mehr.", components: [] };
+  if (firstIdx === null) return { content: `🔀 **Teams tauschen** · Gruppe ${gA} ↔ Gruppe ${gB}\nWelches Team aus **Gruppe ${gA}**?`, components: [row({ type: 3, custom_id: `adm:gswa:${gA}:${gB}`, placeholder: `Team aus Gruppe ${gA}…`, options: ga.teams.map((c, k) => ({ label: c.slice(0, 100), value: String(k) })) })] };
+  const first = ga.teams[firstIdx];
+  return { content: `🔀 **${first}** (Gruppe ${gA}) tauscht mit welchem Team aus **Gruppe ${gB}**?`, components: [row({ type: 3, custom_id: `adm:gswb:${gA}:${firstIdx}:${gB}`, placeholder: `Team aus Gruppe ${gB}…`, options: gb.teams.map((c, k) => ({ label: c.slice(0, 100), value: String(k) })) })] };
+}
+/** Liste mit Nummern + Knopf zum Formular */
+export function regroupList(t) {
+  const nums = regroupNumbers(t);
+  return {
+    content: `✏️ **Gruppen selbst einteilen** – jedes Team hat eine feste Nummer:\n${nums.map((c, k) => `\`${String(k + 1).padStart(2, " ")}\` ${c} (${gOf(t, c)})`).join("\n").slice(0, 1700)}\n\nIm Formular steht pro Gruppe eine Zeile wie \`A: 1, 5, 9, 13, 17, 21\` – einfach die Nummern ändern. Jede Gruppe braucht ${t.groups[0]?.size || 6} Teams, jedes Team genau einmal.`,
+    components: [row(b("Formular öffnen", "adm:gedm", "✏️", 1))],
+  };
+}
+export function regroupModal(t) {
+  const nums = regroupNumbers(t);
+  const value = t.groups.map((g) => `${g.name}: ${g.teams.map((c) => nums.indexOf(c) + 1).join(", ")}`).join("\n");
+  return modal("admm:ged", "Gruppen selbst einteilen", [{ custom_id: "plan", label: "Eine Zeile pro Gruppe: A: 1, 2, 3, 4, 5, 6", long: true, value, max_length: 2000 }]);
+}
+/** Formular lesen → lists für T.regroup (Fehler als Text) */
+export function parseRegroup(t, text) {
+  const nums = regroupNumbers(t), lists = t.groups.map(() => null);
+  for (const raw of String(text || "").split(/\n+/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(?:gruppe\s*)?([a-n])\s*[:=\-]\s*(.*)$/i);
+    if (!m) throw new Error(`Diese Zeile verstehe ich nicht: „${line.slice(0, 60)}“ – so muss sie aussehen: A: 1, 2, 3, 4, 5, 6`);
+    const gi = t.groups.findIndex((g) => g.name === m[1].toUpperCase());
+    if (gi < 0) throw new Error(`Gruppe ${m[1].toUpperCase()} gibt es in diesem Cup nicht.`);
+    if (lists[gi]) throw new Error(`Gruppe ${m[1].toUpperCase()} steht zweimal drin.`);
+    lists[gi] = m[2].split(/[\s,;]+/).filter(Boolean).map((x) => {
+      const n = Number(x);
+      if (!Number.isInteger(n) || n < 1 || n > nums.length) throw new Error(`„${x}“ in Gruppe ${m[1].toUpperCase()} ist keine gültige Nummer (1–${nums.length}).`);
+      return nums[n - 1];
+    });
+  }
+  const miss = t.groups.filter((g, i) => !lists[i]).map((g) => g.name);
+  if (miss.length) throw new Error(`Es fehlt die Zeile für Gruppe ${miss.join(", ")}.`);
+  return lists;
+}

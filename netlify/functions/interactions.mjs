@@ -244,6 +244,28 @@ async function adminPanelClick(i, context, cfg) {
       return background(i, context, async () => (await F.substituteTeam(t.channelId, oldC, newC, uidOf(i))).text, { update: true });
     }
   }
+  // 🔀 Gruppen ändern: Tauschen oder komplett selbst einteilen (ab Auslosung bis zum Anpfiff)
+  if (["adm:grp", "adm:gsw", "adm:gswg", "adm:ged", "adm:gedm"].includes(id) || id.startsWith("adm:gswa:") || id.startsWith("adm:gswb:")) {
+    const t = await F.currentCup();
+    const upd = (data) => ({ type: 7, data });
+    const fresh = id === "adm:grp";
+    if (!t || !T.canRegroup(t)) {
+      const msg = "🔀 Gruppen ändern geht nur **zwischen Auslosung und Anpfiff** (Check-in bzw. bis Spieltag 1 freigegeben ist).";
+      return fresh ? eph(msg) : upd({ content: msg, components: [] });
+    }
+    if (fresh) return eph("", AP.groupsMenu(t));
+    if (id === "adm:gsw") return upd(AP.swapGroupPick(t));
+    if (id === "adm:gswg") { const [a, b2] = i.data.values || []; return upd(AP.swapTeamPick(t, a, b2)); }
+    if (id.startsWith("adm:gswa:")) { const [, , a, b2] = id.split(":"); return upd(AP.swapTeamPick(t, a, b2, Number(i.data.values?.[0]))); }
+    if (id.startsWith("adm:gswb:")) {
+      const [, , a, k, b2] = id.split(":");
+      const c1 = t.groups.find((g) => g.name === a)?.teams[Number(k)], c2 = t.groups.find((g) => g.name === b2)?.teams[Number(i.data.values?.[0])];
+      if (!c1 || !c2) return upd({ content: "Die Gruppen haben sich inzwischen geändert – bitte nochmal über *Gruppen ändern*.", components: [] });
+      return background(i, context, async () => (await F.regroupTeams(t.channelId, { swap: [c1, c2] }, uidOf(i))).text, { update: true });
+    }
+    if (id === "adm:ged") return upd(AP.regroupList(t));
+    if (id === "adm:gedm") return AP.regroupModal(t);
+  }
   switch (id) {
     case "adm:new": return AP.newCupModal();
     case "adm:close": case "adm:ciend": {
@@ -371,6 +393,13 @@ async function adminPanelClick(i, context, cfg) {
 async function adminPanelModal(i, context, cfg, v) {
   if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
   const id = i.data.custom_id, ch = await cupChannel(cfg);
+  if (id === "admm:ged") {
+    const t = await F.currentCup();
+    if (!t || !T.canRegroup(t)) return eph("🔀 Gruppen ändern geht nur **zwischen Auslosung und Anpfiff**.");
+    let lists;
+    try { lists = AP.parseRegroup(t, v.plan); T.regroup(structuredClone(t), lists); } catch (e) { return eph(`❌ ${e.message}\n-# Nichts geändert – bitte nochmal über *Gruppen ändern → Komplett selbst einteilen*.`); }
+    return background(i, context, async () => (await F.regroupTeams(t.channelId, { lists }, uidOf(i))).text);
+  }
   if (id === "admm:new") {
     const target = cfg.channels.signup5 || cfg.channels.signup || i.channel_id; // der echte Kanal wird in manualCup nach Wochentag gewählt
     return manualCup({ ...i, channel_id: target, data: { name: "cup-turnier", options: [{ name: "name", value: v.name }, { name: "anpfiff", value: v.anpfiff }] } }, context);
