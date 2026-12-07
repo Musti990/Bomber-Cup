@@ -354,15 +354,41 @@ export function qualification(t) {
 
 function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length * 2; o = o.flatMap((x) => [x, m + 1 - x]); } return o; }
 
+/**
+ * Erste K.-o.-Runde nach Setzliste (1 gegen letzten usw.).
+ * Treffen zwei Teams aus derselben Gruppe aufeinander, wird der Gegner mit einem
+ * möglichst ähnlich gesetzten Gegner aus einem anderen Spiel getauscht.
+ */
+export function koPairs(t, q) {
+  const o = seedOrder(q.length);
+  const pairs = [];
+  for (let i = 0; i < q.length / 2; i++) pairs.push([q[o[2 * i] - 1], q[o[2 * i + 1] - 1]]);
+  const grp = (c) => (t.groups || []).find((g) => (g.teams || []).includes(c))?.name ?? null;
+  const same = (a, b) => { const x = grp(a); return x !== null && x === grp(b); };
+  const seed = (c) => q.indexOf(c);
+  for (let i = 0; i < pairs.length; i++) {
+    if (!same(pairs[i][0], pairs[i][1])) continue;
+    let best = -1, bestDiff = Infinity;
+    for (let j = 0; j < pairs.length; j++) {
+      if (j === i) continue;
+      const [hi, ai] = pairs[i], [hj, aj] = pairs[j];
+      if (same(hi, aj) || same(hj, ai)) continue;
+      const diff = Math.abs(seed(ai) - seed(aj));
+      if (diff < bestDiff) { best = j; bestDiff = diff; }
+    }
+    if (best >= 0) [pairs[i][1], pairs[best][1]] = [pairs[best][1], pairs[i][1]];
+  }
+  return pairs;
+}
+
 function startKO(t) {
   const q = qualification(t);
   t.koSize = q.length;
   t.koRound = 1;
   t.qualified = q;
   t.status = "ko";
-  const o = seedOrder(q.length);
-  for (let i = 0; i < q.length / 2; i++) {
-    t.matches.push(newMatch(t, { phase: "ko", round: 1, size: q.length, slot: i, home: q[o[2 * i] - 1], away: q[o[2 * i + 1] - 1], final: q.length === 2 }));
+  for (const [i, [home, away]] of koPairs(t, q).entries()) {
+    t.matches.push(newMatch(t, { phase: "ko", round: 1, size: q.length, slot: i, home, away, final: q.length === 2 }));
   }
 }
 
