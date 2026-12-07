@@ -5,7 +5,7 @@ import { discord, sendMessage, editMessage, upsertMessage } from "./discord.mjs"
 import { notify } from "./notify.mjs";
 import { enqueue } from "./roles.mjs";
 import { COLOR } from "./data.mjs";
-import { langButtons } from "./i18n.mjs";
+import { langButtons, getLang, localize } from "./i18n.mjs";
 import { actor } from "./undercover.mjs";
 
 const G = () => process.env.DISCORD_GUILD_ID;
@@ -78,6 +78,14 @@ function ticketControls(claimedBy) {
     btn("Person hinzufügen", "tk_add", 2, { emoji: { name: "➕" } }),
     btn("Ticket schließen", "tk_close", 4, { emoji: { name: "🔒" } }),
   )];
+}
+
+/** Text im Ticket in der Sprache des Erstellers (Standard Deutsch); Knöpfe bleiben für das Staff auf Deutsch */
+async function forOwner(tk, msg) {
+  const lang = await getLang(tk?.uid);
+  if (lang === "de") return msg;
+  const { components, ...rest } = msg;
+  return { ...localize(rest, lang), ...(components ? { components } : {}) };
 }
 
 function ticketWelcome(tk, cfg) {
@@ -157,7 +165,7 @@ export async function createTicket({ uid, name, cat, text, extra = [] }) {
     throw new Error("Ich konnte keinen Ticket-Kanal anlegen – fehlt dem Bot das Recht „Kanäle verwalten“?");
   }
   const tk = { uid, n, cat, text, at: Date.now(), claimedBy: null, msg: null };
-  const msg = await sendMessage(ch.id, ticketWelcome(tk, cfg));
+  const msg = await sendMessage(ch.id, await forOwner(tk, ticketWelcome(tk, cfg)));
   tk.msg = msg?.id ?? null;
   await mutate("tickets", (t) => { t.open[uid] = ch.id; t.byCh[ch.id] = tk; });
   return { channelId: ch.id, existing: false };
@@ -169,14 +177,14 @@ export async function claimTicket(channelId, byUid) {
   const cfg = await getConfig();
   const { result: tk } = await mutate("tickets", (t) => { const x = t.byCh?.[channelId]; if (!x || x.claimedBy) return null; x.claimedBy = byUid; return x; }, { initial: {} });
   if (!tk) throw new Error("Dieses Ticket wurde schon übernommen.");
-  if (tk.msg) await editMessage(channelId, tk.msg, { ...ticketWelcome(tk, cfg), content: undefined, allowed_mentions: { parse: [] } });
-  await sendMessage(channelId, { content: `🙋 ${await actor(byUid)} kümmert sich um dieses Ticket.`, allowed_mentions: { parse: [] } });
+  if (tk.msg) await editMessage(channelId, tk.msg, await forOwner(tk, { ...ticketWelcome(tk, cfg), content: undefined, allowed_mentions: { parse: [] } }));
+  await sendMessage(channelId, await forOwner(tk, { content: `🙋 ${await actor(byUid)} kümmert sich um dieses Ticket.`, allowed_mentions: { parse: [] } }));
 }
 
 export async function addToTicket(channelId, userId) {
   const ok = await discord(`/channels/${channelId}/permissions/${userId}`, "PUT", { type: 1, allow: MEMBER, deny: "0" });
   if (!ok) throw new Error("Ich konnte die Person nicht hinzufügen.");
-  await sendMessage(channelId, { content: `➕ <@${userId}> wurde zum Ticket hinzugefügt.`, allowed_mentions: { users: [userId] } });
+  await sendMessage(channelId, await forOwner(await ticketOf(channelId), { content: `➕ <@${userId}> wurde zum Ticket hinzugefügt.`, allowed_mentions: { users: [userId] } }));
 }
 
 export async function closeTicket(channelId, byUid) {

@@ -950,19 +950,20 @@ async function component(i, context) {
   // --- Live-Kanal: früheren Spieltag ansehen (nur für den Klickenden) ---
   if (id.startsWith("live_st:")) {
     const [, tch, gName, rs] = id.split(":"), k = Number(rs);
+    const lang = await L.getLang(uid), lo = (x) => L.localize(x, lang);
     const work = async () => {
       const t = await get(tKey(tch));
       const g = t?.groups?.find((x) => x.name === gName);
-      if (!t || !g || !["gruppen", "ko", "fertig"].includes(t.status)) return editOriginal(i, { content: "Diesen Spielplan gibt es nicht mehr." });
-      if (!(k >= 1 && k <= t.maxRounds) || (t.status === "gruppen" && k > t.round)) return editOriginal(i, { content: `Spieltag ${k} wurde noch nicht freigegeben.` });
+      if (!t || !g || !["gruppen", "ko", "fertig"].includes(t.status)) return editOriginal(i, lo({ content: "Diesen Spielplan gibt es nicht mehr." }));
+      if (!(k >= 1 && k <= t.maxRounds) || (t.status === "gruppen" && k > t.round)) return editOriginal(i, lo({ content: `Spieltag ${k} wurde noch nicht freigegeben.` }));
       const img = await (await import("../lib/livegfx.mjs")).liveImage(t, { only: gName, round: k });
       const now = t.status === "gruppen" && k === t.round;
       const { editOriginalWithFile } = await import("../lib/discord.mjs");
-      const ok = await editOriginalWithFile(i, { content: `📅 **Gruppe ${gName} · Spieltag ${k}**${now ? " (läuft gerade)" : " – Ergebnisse und Tabelle nach diesem Spieltag"}
--# Nur du siehst dieses Bild.` }, `gruppe-${gName.toLowerCase()}-spieltag-${k}.png`, img);
+      const ok = await editOriginalWithFile(i, lo({ content: `📅 **Gruppe ${gName} · Spieltag ${k}**${now ? " (läuft gerade)" : " – Ergebnisse und Tabelle nach diesem Spieltag"}
+-# Nur du siehst dieses Bild.` }), `gruppe-${gName.toLowerCase()}-spieltag-${k}.png`, img);
       if (!ok) throw new Error("Bild nicht gesendet");
     };
-    const p = Promise.resolve().then(work).catch(async (e) => { console.error("Spieltag-Ansicht:", e?.message || e); await editOriginal(i, { content: "❌ Das Bild konnte gerade nicht erstellt werden. Bitte gleich nochmal versuchen." }).catch(() => {}); });
+    const p = Promise.resolve().then(work).catch(async (e) => { console.error("Spieltag-Ansicht:", e?.message || e); await editOriginal(i, lo({ content: "❌ Das Bild konnte gerade nicht erstellt werden. Bitte gleich nochmal versuchen." })).catch(() => {}); });
     if (typeof context?.waitUntil === "function") { context.waitUntil(p); return { type: 5, data: { flags: 64 } }; }
     await p; return { type: 5, data: { flags: 64 } };
   }

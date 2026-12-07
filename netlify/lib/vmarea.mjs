@@ -5,6 +5,7 @@ import { getConfig, mutate } from "./store.mjs";
 import { getRoles, createRole, sendMessage, editMessage, discord } from "./discord.mjs";
 import { enqueue } from "./roles.mjs";
 import { role as roleName } from "./safe.mjs";
+import { getLang, localize } from "./i18n.mjs";
 import { COLOR } from "./data.mjs";
 
 const ROLE = () => roleName("👔 VM-Bereich");
@@ -47,7 +48,7 @@ export async function decideVmArea(uid, ok, byText, channelId, messageId) {
     if (role) await enqueue([{ u: uid, add: [role], why: "VM-Bereich freigegeben" }]);
   }
   if (channelId && messageId) await editMessage(channelId, messageId, vmRequestPost(uid, ok ? "ok" : "no", byText)).catch(() => {});
-  if (channelId) await sendMessage(channelId, { content: ok ? `✅ <@${uid}>, du siehst jetzt den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist). Viel Erfolg als VM!` : `❌ <@${uid}>, der Zugang zum **VM-Bereich** wurde abgelehnt. Bei Fragen einfach hier im Ticket schreiben.`, allowed_mentions: { users: [uid] } });
+  if (channelId) await sendMessage(channelId, localize({ content: ok ? `✅ <@${uid}>, du siehst jetzt den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist). Viel Erfolg als VM!` : `❌ <@${uid}>, der Zugang zum **VM-Bereich** wurde abgelehnt. Bei Fragen einfach hier im Ticket schreiben.`, allowed_mentions: { users: [uid] } }, await getLang(uid)));
 }
 
 /** Co-VM eingetragen: Ticket nur, wenn er den VM-Bereich noch nicht hat */
