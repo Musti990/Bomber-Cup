@@ -35,6 +35,33 @@ function isAdmin(i, cfg) {
   return (BigInt(i.member?.permissions ?? "0") & 8n) === 8n;
 }
 const isStaff = (i, cfg) => isAdmin(i, cfg) || hasRole(i, cfg.roles.moderator);
+
+// ---------- 🛠️ Teamzentrale als Admin ----------
+const ADMIN_TZ_MIN = 30; // so lange gilt der Admin-Modus
+const ADMIN_TZ_HEAD = (club) => `🛠️ **Admin-Modus** – du bearbeitest ${flagOf(club)} **${club}** (läuft nach ${ADMIN_TZ_MIN} Min. ab)\n`;
+const ADMIN_TZ_ACT = { team_co_add: "Co-VM eintragen", team_co_pick: "Co-VM gewählt", team_co_pick_old: "Co-VM eingetragen", team_co_rem: "Co-VM entfernen", team_co_rem_pick: "Co-VM entfernt", team_gl_add: "Gruppenleiter eintragen", team_gl_pick: "Gruppenleiter gewählt", team_gl_pick_old: "Gruppenleiter eingetragen", team_gl_rem: "Gruppenleiter entfernen", team_gl_rem_pick: "Gruppenleiter entfernt", team_ea: "EA-Club ändern", team_eapick: "EA-Club gewählt", team_stream: "Stream-Link ändern", team_co_nm: "Co-VM eingetragen", team_gl_nm: "Gruppenleiter eingetragen", team_stream_m: "Stream-Link gespeichert", team_ea_m: "EA-Club gesucht" };
+/** Läuft für diesen Admin gerade der Admin-Modus? → { club, manager } */
+async function adminTeamSession(i, cfg) {
+  const uid = uidOf(i);
+  const s = await get(`asteam:${uid}`);
+  if (!s || s.until < Date.now() || !isAdmin(i, cfg)) return null;
+  const c = (await getClubs())[s.club];
+  if (!c?.manager) { await del(`asteam:${uid}`).catch(() => {}); return null; }
+  return { club: s.club, manager: c.manager };
+}
+function adminTeamLog(i, club, id) {
+  const key = id.split(":")[0], act = ADMIN_TZ_ACT[key];
+  if (act) import("../lib/botlog.mjs").then((m) => m.botLog(`🛠️ **Admin-Teamzentrale** <@${uidOf(i)}> · ${flagOf(club)} **${club}**: ${act}`)).catch(() => {});
+}
+/** Admin-Modus für ein Team starten und dessen Teamzentrale zeigen */
+async function openAdminTeam(i, club) {
+  const clubs = await getClubs(), c = clubs[club];
+  if (!c?.manager) return null;
+  await set(`asteam:${uidOf(i)}`, { club, until: Date.now() + ADMIN_TZ_MIN * 60000 });
+  (await import("../lib/botlog.mjs")).botLog(`🛠️ **Admin-Teamzentrale geöffnet** von <@${uidOf(i)}> · ${flagOf(club)} **${club}**`);
+  const teamStats = ((await get("stats")) || {}).clubs || {};
+  return { ...V.teamDetail(club, c, "manager", daysBetween(c.lastPlayed || todayKey(), todayKey()), teamStats[club]), content: ADMIN_TZ_HEAD(club) };
+}
 const banText = (b) => `ist ${banUntilText(b, "F")} gesperrt (${BAN_REASONS[b.reason]})`;
 
 /** Private Antworten (nur für den Klickenden), Formulare und Updates privater Fenster in seine Sprache übersetzen */
@@ -267,6 +294,16 @@ async function adminPanelClick(i, context, cfg) {
     if (id === "adm:gedm") return AP.regroupModal(t);
   }
   switch (id) {
+    case "adm:tz": {
+      const names = Object.keys(await getClubs()).sort((a, b) => a.localeCompare(b, "de"));
+      if (!names.length) return eph("Es gibt noch keine Teams.");
+      if (names.length > 25) return AP.adminTeamModal();
+      return eph("", AP.teamPick("adm:tzpick", names, "🛠️ **Teamzentrale als Admin** – welches Team willst du bearbeiten?"));
+    }
+    case "adm:tzpick": {
+      const d = await openAdminTeam(i, i.data.values?.[0]);
+      return d ? { type: 7, data: { allowed_mentions: { parse: [] }, ...d } } : { type: 7, data: { content: "Dieses Team gibt es nicht mehr.", components: [] } };
+    }
     case "adm:new": return AP.newCupModal();
     case "adm:close": case "adm:ciend": {
       const t = await F.currentCup();
@@ -393,6 +430,17 @@ async function adminPanelClick(i, context, cfg) {
 async function adminPanelModal(i, context, cfg, v) {
   if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
   const id = i.data.custom_id, ch = await cupChannel(cfg);
+  if (id === "admm:tz") {
+    const want = String(v.team || "").trim().toLowerCase();
+    const names = Object.keys(await getClubs());
+    const club = names.find((n) => n.toLowerCase() === want) || (names.filter((n) => n.toLowerCase().includes(want)).length === 1 ? names.find((n) => n.toLowerCase().includes(want)) : null);
+    if (!want || !club) {
+      const near = names.filter((n) => want && n.toLowerCase().includes(want)).slice(0, 10);
+      return eph(near.length ? `Mehrere Teams passen – bitte genauer: ${near.map((n) => `**${V.esc(n)}**`).join(", ")}` : `Kein Team „${V.esc(v.team || "")}“ gefunden.`);
+    }
+    const d = await openAdminTeam(i, club);
+    return { type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...d } };
+  }
   if (id === "admm:ged") {
     const t = await F.currentCup();
     if (!t || !T.canRegroup(t)) return eph("🔀 Gruppen ändern geht nur **zwischen Auslosung und Anpfiff**.");
@@ -833,8 +881,20 @@ async function resultOpen(i) {
 // ---------- Buttons & Menüs ----------
 async function component(i, context) {
   const cfg = await getConfig();
-  const id = i.data.custom_id, uid = uidOf(i);
+  const id = i.data.custom_id;
+  let uid = uidOf(i);
   if (id.startsWith("adm:")) return adminPanelClick(i, context, cfg);
+  // 🛠️ Teamzentrale als Admin: Klicks in der Teamzentrale laufen im Namen des VMs des gewählten Teams
+  let adminClub = null;
+  if (id === "team_open") await del(`asteam:${uid}`).catch(() => {}); // eigene Teamzentrale → Admin-Modus aus
+  else if (id.startsWith("team_")) {
+    const as = await adminTeamSession(i, cfg);
+    if (as) {
+      if (["team_leave", "team_leave_ok", "team_del", "team_del_ok", "team_co_quit", "team_gl_quit"].includes(id)) return reply(i, { content: `🛠️ Im Admin-Modus gesperrt – ein Team auflösen geht über das 🛠️ Admin-Panel.`, embeds: [], components: [] });
+      adminClub = as.club; uid = as.manager;
+      adminTeamLog(i, as.club, id);
+    }
+  }
   if (id === "rules_edit" || id === "rules_edsel") {
     if (!isAdmin(i, cfg)) return eph("Das Regelwerk darf nur die **Turnierleitung** bearbeiten.");
     const R = await F.rulesText();
@@ -948,7 +1008,23 @@ async function component(i, context) {
     if (b) return eph(`❌ Du ${banText(b).replace(/^ist/, "bist")} und kannst gerade nicht Manager werden.`);
     await enqueue([{ u: uid, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: "Rollenauswahl: Manager" }]);
     later(context, () => processQueue(3000));
-    return eph(`✅ Du bist jetzt **Manager**! Die Spieler-Rolle wurde entfernt.\nSuch dir jetzt deinen Verein aus${cfg.channels.reg ? ` in <#${cfg.channels.reg}>` : ""}.`);
+    // 👔 VM-Bereich gibt es nicht automatisch: Ticket für die Turnierleitung (außer schon freigegeben)
+    const needTicket = !hasRole(i, cfg.roles.vmarea);
+    if (needTicket) later(context, () => (async () => (await import("../lib/vmarea.mjs")).requestVmArea(uid, i.member?.user?.username))());
+    return eph(`✅ Du bist jetzt **Manager**! Die Spieler-Rolle wurde entfernt.\nSuch dir jetzt deinen Verein aus${cfg.channels.reg ? ` in <#${cfg.channels.reg}>` : ""}.${needTicket ? "\n\n🎫 Für den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) wurde ein **Ticket** geöffnet – die Turnierleitung schaltet dich dort frei." : ""}`);
+  }
+  // 👔 Turnierleitung entscheidet im Ticket über den VM-Bereich
+  if (id.startsWith("vma_ok:") || id.startsWith("vma_no:")) {
+    if (!(isAdmin(i, cfg) || SUP.isTicketStaff(i.member, cfg))) return eph("Das entscheidet die **Turnierleitung**.");
+    const target = id.split(":")[1], okk = id.startsWith("vma_ok:");
+    const { actor } = await import("../lib/undercover.mjs");
+    const byText = await actor(uid);
+    const VMA = await import("../lib/vmarea.mjs");
+    later(context, async () => {
+      await VMA.decideVmArea(target, okk, byText, i.channel_id, null);
+      (await import("../lib/botlog.mjs")).botLog(`👔 **VM-Bereich ${okk ? "freigegeben" : "abgelehnt"}** für <@${target}> von ${byText}`);
+    });
+    return { type: 7, data: VMA.vmRequestPost(target, okk ? "ok" : "no", byText) };
   }
 
   if (id === "role_manager_keep") return reply(i, { content: "👍 Du bleibst Manager.", components: [] });
@@ -963,7 +1039,7 @@ async function component(i, context) {
         await setNick(uid, orig);
         await F.refreshOverview();
       }
-      await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager], why: "Rollenauswahl: Manager abgegeben" }]);
+      await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea], why: "Rollenauswahl: Manager abgegeben" }]);
       await processQueue(3000);
       return `➖ Du bist kein Manager mehr${mine ? ` – ${mine.role === "co" ? "Co-VM-Platz" : "Verein"} abgegeben` : ""}. Du hast jetzt die Rolle **Spieler**.`;
     }, { update: true });
@@ -1025,7 +1101,7 @@ async function component(i, context) {
     const mine = F.clubOfMember(clubs, uid);
     if (!mine) return reply(i, { content: hasRole(i, cfg.roles.manager) ? "Du hast noch keine Mannschaft – registriere dich in Team-registrieren." : "Das können nur Mitglieder mit der Rolle **Manager**.", embeds: [], components: [] });
     const teamStats = ((await get("stats")) || {}).clubs || {};
-    const detail = (c, note) => ({ ...V.teamDetail(c.club, c.data, c.role, daysBetween(c.data.lastPlayed || todayKey(), todayKey()), teamStats[c.club]), content: note || "" });
+    const detail = (c, note) => ({ ...V.teamDetail(c.club, c.data, c.role, daysBetween(c.data.lastPlayed || todayKey(), todayKey()), teamStats[c.club]), content: `${adminClub ? ADMIN_TZ_HEAD(adminClub) : ""}${note || ""}` });
     if (id === "team_open") return reply(i, detail(mine));
     if (mine.role === "lead") {
       if (id === "team_gl_quit") {
@@ -1275,8 +1351,11 @@ async function component(i, context) {
 // ---------- Formulare ----------
 async function modal(i, context) {
   const cfg = await getConfig();
-  const id = i.data.custom_id, uid = uidOf(i), v = modalValues(i);
+  const id = i.data.custom_id, v = modalValues(i);
+  let uid = uidOf(i), adminClub = null;
   if (id.startsWith("admm:")) return adminPanelModal(i, context, cfg, v);
+  // 🛠️ Teamzentrale als Admin: Formulare der Teamzentrale im Namen des VMs
+  if (id.startsWith("team_")) { const as = await adminTeamSession(i, cfg); if (as) { adminClub = as.club; uid = as.manager; adminTeamLog(i, as.club, id); } }
   if (id.startsWith("rules_ed:")) {
     if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
     const which = id.split(":")[1], t = String(v.t || "").trim(), x = String(v.x || "").trim();
@@ -1346,7 +1425,7 @@ async function modal(i, context) {
 
   if (id.startsWith("tk_m:")) {
     const cat = id.slice(5);
-    if (!SUP.TICKET_CATS[cat]) return eph("Unbekannte Kategorie.");
+    if (!SUP.TICKET_CATS[cat] || SUP.TICKET_CATS[cat].internal) return eph("Unbekannte Kategorie.");
     return background(i, context, async () => {
       const r = await SUP.createTicket({ uid, name: i.member?.user?.username, cat, text: v.text?.trim() || "" });
       return r.existing ? `Du hast schon ein offenes Ticket: <#${r.channelId}>` : `✅ Dein Ticket ist offen: <#${r.channelId}>`;
@@ -1418,14 +1497,14 @@ async function modal(i, context) {
     const nick = nickFor(nm.name, co ? "co" : "lead", mine.club);
     later(context, async () => { await setNick(target, nick); await F.refreshOverview(); });
     const teamStats = ((await get("stats")) || {}).clubs || {};
-    const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**` };
+    const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: (adminClub ? ADMIN_TZ_HEAD(adminClub) : "") + (co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**`) };
     return { type: 4, data: { flags: 64, ...d } };
   }
   if (id === "team_stream_m") {
     const { parseStream } = await import("../lib/stream.mjs");
     const r = parseStream(v.stream);
     if (r.error) return eph(`❌ ${r.error}`);
-    const mine = F.clubOfUser(await getClubs(), uidOf(i));
+    const mine = F.clubOfUser(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     await mutate("clubs", (cl) => { if (!cl[mine.club]) return; if (r.url) cl[mine.club].stream = r.url; else delete cl[mine.club].stream; }, { initial: {} });
     later(context, async () => { await F.refreshOverview(); const t = await F.activeTournament().catch(() => null); if (t?.status === "anmeldung") await F.refreshSignup(t); for (const x of await F.allTournaments()) if (x.status === "anmeldung" && x !== t) await F.refreshSignup(x); });

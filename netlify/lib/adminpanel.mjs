@@ -224,3 +224,8 @@ export function parseRegroup(t, text) {
   if (miss.length) throw new Error(`Es fehlt die Zeile für Gruppe ${miss.join(", ")}.`);
   return lists;
 }
+
+// ---------- 🛠️ Teamzentrale als Admin ----------
+export const adminTeamModal = () => modal("admm:tz", "Teamzentrale als Admin", [
+  { custom_id: "team", label: "Teamname (oder ein Teil davon)", min_length: 2, max_length: 40, placeholder: "z. B. Street Style" },
+]);

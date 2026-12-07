@@ -35,7 +35,7 @@ const PLAN = [
   { key: "welcome", name: "👋・" + fancy("Willkommen"), cat: "info", prof: "entry" },
   { key: "goodbye", name: "🚪・" + fancy("Tschuess"), cat: "info", prof: "entry" },
   { key: "rules", name: "📜・" + fancy("Regelwerk"), cat: "info", prof: "entry" },
-  { key: "premium", name: "💎" + fancy("Premium"), cat: "info", prof: "entry" }, // Infos zu Premium-Teams (Bot-Post)
+  { key: "premium", name: "💎" + fancy("Premium"), cat: "info", prof: "vmonly" }, // Infos zu Premium-Teams (Bot-Post) – nur VMs (Rolle Manager) + Turnierleitung
   { key: "roles", name: "🎭・" + fancy("Rollenauswahl"), cat: "info", prof: "entry" },
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
@@ -131,10 +131,12 @@ function overwrites0(prof, roles) {
   // Alles andere: erst mit Rolle Spieler oder Manager (Staff sieht immer mit)
   if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), seeRO(roles.moderator), seeRO(roles.support), lead].filter(Boolean);
   if (prof === "managers") return [hide, seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
+  if (prof === "vmonly") return [hide, seeRO(roles.manager), lead].filter(Boolean); // z. B. Premium: nur VMs
   // VM-Abteilung: VM + Co-VM (Rolle Manager)
   if (prof === "memberschat") return [hide, see(roles.spieler, P.SEND, P.FILES), see(roles.manager, P.SEND, P.FILES), see(roles.gruppenleiter, P.SEND, P.FILES), see(roles.moderator, P.SEND), see(roles.support, P.SEND), lead].filter(Boolean);
-  if (prof === "vmchat") return [hide, see(roles.manager, P.SEND, P.FILES), lead].filter(Boolean);
-  if (prof === "vminfo") return [hide, seeRO(roles.manager), lead].filter(Boolean);
+  // VM-Bereich: nur wer von der Turnierleitung freigegeben wurde (Rolle „VM-Bereich“, sonst wie früher Manager)
+  if (prof === "vmchat") return [hide, see(roles.vmarea || roles.manager, P.SEND, P.FILES), lead].filter(Boolean);
+  if (prof === "vminfo") return [hide, seeRO(roles.vmarea || roles.manager), lead].filter(Boolean);
   if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
   if (prof === "adminchat") return [hide, lead].filter(Boolean); // Turnierleitung (+ Owner, Server-Admins)
   if (prof === "admins") return [hide]; // nur Server-Admins (sehen ohnehin alles) und der Bot

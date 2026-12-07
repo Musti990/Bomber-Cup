@@ -24,6 +24,7 @@ export const TICKET_CATS = {
   melden: { label: "Spieler melden", emoji: "🚩" },
   sperre: { label: "Einspruch gegen Sperre", emoji: "⚖️" },
   sonst: { label: "Sonstiges", emoji: "📝" },
+  vm: { label: "VM-Anfrage", emoji: "👔", internal: true }, // nur über „VM werden“, nicht im Ticket-Menü
   premium: { label: "Premium", emoji: "💎", ph: "z. B. Ich möchte Premium für meinen Verein / ich habe per PayPal bezahlt (Name + Verein)." },
 };
 /** Staff für Tickets: Turnierleitung, Moderator, Support, Server-Admins */
