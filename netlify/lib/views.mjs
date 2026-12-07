@@ -384,7 +384,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   const who = (c) => (clubs[c]?.manager ? ` — <@${clubs[c].manager}>` : "");
   const tl = (c, waitList) => isFreilos(c)
     ? "🎟️ **Freilos**"
-    : `${prio.has(c) ? "💎 " : ""}${flagOf(c)} **${esc(c)}**${who(c)}${streamTag(clubs[c])}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
+    : `${prio.has(c) ? "💎 " : ""}${flagOf(c)} **${esc(c)}**${who(c)}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
   const freeCount = playing.filter(isFreilos).length;
   const times = t.times, drawAt = times.draw ?? times.close, shut = t.status === "anmeldung" && regClosed(t);
   // --- Kopf ---
