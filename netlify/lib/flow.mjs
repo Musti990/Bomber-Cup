@@ -533,13 +533,25 @@ export function roundButtons(t, gName, cur) {
   for (let i = 0; i < btns.length && rows.length < 5; i += 5) rows.push({ type: 1, components: btns.slice(i, i + 5) });
   return rows;
 }
-/** Ab der K.-o.-Runde: Gruppenbilder aus dem Live-Kanal entfernen (dann kommt der Turnierbaum) */
-async function clearLiveGroups(t, cfg) {
-  const ids = Object.values(t.msgs.liveGroups || {});
-  if (!ids.length) return;
-  const { deleteMessage } = await import("./discord.mjs");
-  for (const id of ids) await deleteMessage(cfg.channels.live, id).catch(() => {});
-  await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroups = {}; x.msgs.liveSig = {}; });
+/**
+ * Ab der K.-o.-Runde: Gruppenbilder bleiben im Live-Kanal stehen – einmalig auf den Endstand
+ * der Gruppenphase gesetzt (letzter Spieltag + Abschlusstabelle). Über die Knöpfe „Spieltag 1 … n“
+ * kann jeder weiter alle Spieltage ansehen. Darunter kommt der Turnierbaum.
+ */
+async function finalizeLiveGroups(t, cfg) {
+  const ids = t.msgs.liveGroups || {};
+  if (!Object.keys(ids).length || t.msgs.liveGroupsFinal) return;
+  const { liveImage } = await import("./livegfx.mjs");
+  const { editWithFile } = await import("./discord.mjs");
+  for (const g of t.groups) {
+    const id = ids[g.name];
+    if (!id) continue;
+    try {
+      const img = await liveImage(t, { only: g.name, round: t.maxRounds });
+      await editWithFile(cfg.channels.live, id, { content: `📺 **Gruppe ${g.name}** · Endstand Gruppenphase – mit den Knöpfen siehst du jeden Spieltag`, components: roundButtons(t, g.name, t.maxRounds) }, `gruppe-${g.name.toLowerCase()}.png`, img);
+    } catch (e) { console.error(`Live-Endstand Gruppe ${g.name}:`, e?.message || e); }
+  }
+  await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroupsFinal = true; });
 }
 
 export async function refreshLive(t) {
@@ -548,7 +560,7 @@ export async function refreshLive(t) {
   if (t.groups?.length && (t.status === "checkin" || t.status === "gruppen")) {
     try { if (await refreshLiveGroups(t, cfg)) return; } catch (e) { console.error("Live-Gruppen:", e?.message || e); }
   }
-  if (t.status === "ko" || t.status === "fertig") await clearLiveGroups(t, cfg);
+  if (t.status === "ko" || t.status === "fertig") await finalizeLiveGroups(t, cfg);
   // Live-Spielplan als Bild (Bomber-Cup-Look); falls das Bild nicht klappt: Text wie bisher
   let img = null;
   try {
