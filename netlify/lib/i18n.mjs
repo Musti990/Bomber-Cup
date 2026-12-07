@@ -857,7 +857,6 @@ const P = [
   [/^💎 \*\*Premium\*\* bis (<t:\d+:D>)$/m, "💎 **Premium** until $1", "💎 **Premium** $1 tarihine kadar"],
 
   // ---------- /mod & /undercover ----------
-  ["Das dürfen nur Moderatoren und die Turnierleitung.", "Only moderators and the tournament staff can do that.", "Bunu sadece moderatörler ve turnuva yönetimi yapabilir."],
   ["Das geht nicht bei dir selbst. 🙂", "You can't do that to yourself. 🙂", "Bunu kendine yapamazsın. 🙂"],
   ["Team-Mitglieder kann nur die Turnierleitung bestrafen.", "Only the tournament staff can punish staff members.", "Ekip üyelerini sadece turnuva yönetimi cezalandırabilir."],
   [/^⚠️ Verwarnungen \((\d+)\)$/, "⚠️ Warnings ($1)", "⚠️ Uyarılar ($1)"],

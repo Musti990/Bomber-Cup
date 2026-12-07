@@ -130,15 +130,15 @@ function overwrites0(prof, roles) {
   if (prof === "entry") return [ro];
   if (prof === "public") prof = "members"; // Team-Statistiken usw. erst mit Rolle
   // Alles andere: erst mit Rolle Spieler oder Manager (Staff sieht immer mit)
-  if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), seeRO(roles.moderator), seeRO(roles.support), lead].filter(Boolean);
+  if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
   if (prof === "managers") return [hide, seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
   if (prof === "vmonly") return [hide, seeRO(roles.manager), lead].filter(Boolean); // z. B. Premium: nur VMs
   // VM-Abteilung: VM + Co-VM (Rolle Manager)
-  if (prof === "memberschat") return [hide, see(roles.spieler, P.SEND, P.FILES), see(roles.manager, P.SEND, P.FILES), see(roles.gruppenleiter, P.SEND, P.FILES), see(roles.moderator, P.SEND), see(roles.support, P.SEND), lead].filter(Boolean);
+  if (prof === "memberschat") return [hide, see(roles.spieler, P.SEND, P.FILES), see(roles.manager, P.SEND, P.FILES), see(roles.gruppenleiter, P.SEND, P.FILES), lead].filter(Boolean);
   // VM-Bereich: nur wer von der Turnierleitung freigegeben wurde (Rolle „VM-Bereich“, sonst wie früher Manager)
   if (prof === "vmchat") return [hide, see(roles.vmarea || roles.manager, P.SEND, P.FILES), lead].filter(Boolean);
   if (prof === "vminfo") return [hide, seeRO(roles.vmarea || roles.manager), lead].filter(Boolean);
-  if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
+  if (prof === "staff") return [hide, lead].filter(Boolean);
   if (prof === "adminchat") return [hide, lead].filter(Boolean); // Turnierleitung (+ Owner, Server-Admins)
   if (prof === "admins") return [hide]; // nur Server-Admins (sehen ohnehin alles) und der Bot
   if (prof === "archive") return [hide, seeRO(roles.turnierleitung)].filter(Boolean); // Ticket-Archiv: nur Turnierleitung, nur lesen
@@ -168,7 +168,7 @@ export async function lockServer(roles) {
   const res = { everyone: false, roles: [] };
   const ev = byId[G()];
   if (ev && (BigInt(ev.permissions) & VIEW)) { await discord(`/guilds/${G()}/roles/${G()}`, "PATCH", { permissions: String(BigInt(ev.permissions) & ~VIEW) }); res.everyone = true; }
-  for (const id of [roles.spieler, roles.manager, roles.turnierleitung, roles.moderator, roles.support].filter(Boolean)) {
+  for (const id of [roles.spieler, roles.manager, roles.turnierleitung].filter(Boolean)) {
     const r = byId[id]; if (!r) continue;
     const want = BigInt(r.permissions) | VIEW | HIST;
     if (want !== BigInt(r.permissions)) { await discord(`/guilds/${G()}/roles/${id}`, "PATCH", { permissions: String(want) }); res.roles.push(r.name); }
@@ -196,7 +196,7 @@ export async function setupRoles() {
   const ownerExisted = existing.some((x) => x.name.toLowerCase() === roleName("Owner").toLowerCase());
   const owner = await find("Owner", 0xf1c40f);
   if (owner && !ownerExisted) await moveRoleToTop(owner).catch(() => {});
-  const roles = { owner, turnierleitung: await find("Turnierleitung", 0xc9a227), moderator: await find("Moderator", 0xe67e22), support: await find("Support", 0x1abc9c), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
+  const roles = { owner, turnierleitung: await find("Turnierleitung", 0xc9a227), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
   roles.gruppenleiter = await find("Gruppenleiter", 0x8e44ad);
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
   const rc = { "1/16-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };

@@ -27,14 +27,14 @@ export const TICKET_CATS = {
   vm: { label: "VM-Anfrage", emoji: "👔", internal: true }, // nur über „VM werden“, nicht im Ticket-Menü
   premium: { label: "Premium", emoji: "💎", ph: "z. B. Ich möchte Premium für meinen Verein / ich habe per PayPal bezahlt (Name + Verein)." },
 };
-/** Staff für Tickets: Turnierleitung, Moderator, Support, Server-Admins */
+/** Staff für Tickets: Turnierleitung, Server-Admins */
 export function isTicketStaff(member, cfg) {
   const r = member?.roles || [];
   if ((BigInt(member?.permissions ?? "0") & 8n) === 8n) return true;
-  return [cfg.roles?.turnierleitung, cfg.roles?.moderator, cfg.roles?.support, process.env.ADMIN_ROLE_ID].some((id) => id && r.includes(id));
+  return [cfg.roles?.turnierleitung, process.env.ADMIN_ROLE_ID].some((id) => id && r.includes(id));
 }
 export const isServerAdmin = (member) => (BigInt(member?.permissions ?? "0") & 8n) === 8n;
-const staffRoles = (cfg) => [cfg.roles?.turnierleitung, cfg.roles?.moderator, cfg.roles?.support].filter(Boolean);
+const staffRoles = (cfg) => [cfg.roles?.turnierleitung].filter(Boolean);
 
 // =====================================================================
 // Tickets

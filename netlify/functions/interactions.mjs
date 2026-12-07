@@ -34,7 +34,7 @@ function isAdmin(i, cfg) {
   if (hasRole(i, cfg.roles.turnierleitung) || hasRole(i, cfg.roles.owner) || hasRole(i, process.env.ADMIN_ROLE_ID)) return true;
   return (BigInt(i.member?.permissions ?? "0") & 8n) === 8n;
 }
-const isStaff = (i, cfg) => isAdmin(i, cfg) || hasRole(i, cfg.roles.moderator);
+const isStaff = (i, cfg) => isAdmin(i, cfg);
 
 // ---------- 🛠️ Teamzentrale als Admin ----------
 const ADMIN_TZ_MIN = 30; // so lange gilt der Admin-Modus
@@ -521,7 +521,7 @@ async function premiumCmd(i, context, cfg) {
 }
 
 async function modCmd(i, context, cfg) {
-  if (!isStaff(i, cfg) && !((BigInt(i.member?.permissions ?? "0") & (1n << 40n)) === (1n << 40n))) return eph("Das dürfen nur Moderatoren und die Turnierleitung.");
+  if (!isStaff(i, cfg) && !((BigInt(i.member?.permissions ?? "0") & (1n << 40n)) === (1n << 40n))) return eph("Das darf nur die Turnierleitung.");
   const sub = i.data.options[0], o = opts(sub.options);
   const M = await import("../lib/moderation.mjs");
   const by = uidOf(i);
@@ -530,7 +530,7 @@ async function modCmd(i, context, cfg) {
   const memberOf = (id) => i.data.resolved?.members?.[id];
   if (target && ["verwarnen", "timeout", "kick", "bann"].includes(sub.name)) {
     const m = memberOf(target);
-    const isTeam = m && (m.roles || []).some((r) => [cfg.roles?.turnierleitung, cfg.roles?.moderator, process.env.ADMIN_ROLE_ID].filter(Boolean).includes(r));
+    const isTeam = m && (m.roles || []).some((r) => [cfg.roles?.turnierleitung, process.env.ADMIN_ROLE_ID].filter(Boolean).includes(r));
     if (isTeam && !isAdmin(i, cfg)) return eph("Team-Mitglieder kann nur die Turnierleitung bestrafen.");
   }
   if (sub.name === "verwarnungen") {
@@ -549,7 +549,7 @@ async function modCmd(i, context, cfg) {
     if (sub.name === "entbannen") return (await M.unban(String(o.user_id).trim(), by)) ? `🕊️ <@${o.user_id}> wurde entbannt.` : "❌ Diese ID ist nicht gebannt.";
     if (sub.name === "automod") {
       if (!isAdmin(i, cfg)) return "AutoMod darf nur die Turnierleitung einschalten.";
-      const done = await M.setupAutomod([cfg.roles?.turnierleitung, cfg.roles?.moderator, cfg.roles?.support, process.env.ADMIN_ROLE_ID]);
+      const done = await M.setupAutomod([cfg.roles?.turnierleitung, process.env.ADMIN_ROLE_ID]);
       return `🤖 **Discord-AutoMod**\n${done.join("\n")}\n-# Team-Rollen sind ausgenommen. Ausschalten: Servereinstellungen → AutoMod.`;
     }
     return "Unbekannt.";
@@ -653,7 +653,7 @@ async function setup(i, context, cfg) {
   if (sub.name === "rollen") {
     return background(i, context, async () => {
       const roles = await AS.setupRoles();
-      const missing = [roles.turnierleitung, roles.moderator, roles.support, roles.manager, roles.spieler, ...Object.values(roles.groups), ...Object.values(roles.rounds), roles.koPhase].filter((x) => !x).length;
+      const missing = [roles.turnierleitung, roles.manager, roles.spieler, ...Object.values(roles.groups), ...Object.values(roles.rounds), roles.koPhase].filter((x) => !x).length;
       return missing ? `⚠️ ${missing} Rollen konnten nicht angelegt werden – hat der Bot „Rollen verwalten“?` : "✅ Alle Rollen sind verknüpft (vorhandene übernommen, fehlende angelegt). Zieh die Rolle des Bots in der Rollenliste über alle diese Rollen.";
     });
   }

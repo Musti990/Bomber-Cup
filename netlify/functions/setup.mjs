@@ -103,7 +103,7 @@ const COMMANDS = [
   { name: "undercover", description: "🕶️ Unsichtbar-Modus: deine Aktionen tauchen in keinem Log auf (nur für den Owner)", default_member_permissions: "8", options: [
     { type: 3, name: "status", description: "an = unsichtbar · aus = normal · leer = anzeigen", required: false, choices: [{ name: "an (unsichtbar)", value: "an" }, { name: "aus (normal)", value: "aus" }] },
   ] },
-  { name: "mod", description: "🛡️ Moderation (Moderatoren & Turnierleitung)", default_member_permissions: String(1n << 40n), options: [
+  { name: "mod", description: "🛡️ Moderation (Turnierleitung)", default_member_permissions: String(1n << 40n), options: [
     { type: 1, name: "verwarnen", description: "Mitglied verwarnen (ab 3 Verwarnungen automatisch Timeout)", options: [
       { type: 6, name: "mitglied", description: "Mitglied", required: true },
       { type: 3, name: "grund", description: "Grund", required: true, max_length: 300 },
