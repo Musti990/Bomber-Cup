@@ -7,7 +7,7 @@ import { parseTime, toMinutes } from "./time.mjs";
 import { SAFE, chan, cat as catName, role as roleName, isOwnName, stripPrefix, isOwnChannel } from "./safe.mjs";
 
 const G = () => process.env.DISCORD_GUILD_ID;
-const P = { VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, FILES: 1n << 15n, HISTORY: 1n << 16n };
+const P = { REACT: 1n << 6n, VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, FILES: 1n << 15n, HISTORY: 1n << 16n, PUB_THREADS: 1n << 35n, PRIV_THREADS: 1n << 36n, SEND_THREADS: 1n << 38n };
 const bits = (...xs) => xs.reduce((a, b) => a | b, 0n).toString();
 
 /**
@@ -60,6 +60,12 @@ const PLAN = [
   { key: "vmchat", name: "💬・" + fancy("VM-Chat"), cat: "vm", prof: "vmchat" },
   { key: "vminfo", name: "📢・" + fancy("VM-Infos"), cat: "vm", prof: "vminfo" },
   { key: "vmblack", name: "🚷・" + fancy("VM-Blacklist"), cat: "vm", prof: "vmchat" }, // VMs warnen sich vor Spielern
+  // 🔄 Transfermarkt: VMs suchen (Spieler lesen + Emojis), Spieler suchen (VMs lesen + Emojis)
+  { key: "mkhelp", name: "🆘・" + fancy("Aushilfe-gesucht"), cat: "market", prof: "vmpost" },
+  { key: "mkplayers", name: "🔍・" + fancy("Spielersuche"), cat: "market", prof: "vmpost" },
+  { key: "mkfriendly", name: "🤝・" + fancy("Freundschaftsspiele"), cat: "market", prof: "vmtalk" },
+  { key: "mkoffer", name: "🙋・" + fancy("Aushilfe-sucht"), cat: "market", prof: "playerpost" },
+  { key: "mkclub", name: "🏠・" + fancy("Vereinssuche"), cat: "market", prof: "playerpost" },
   { key: "feedback", name: "💬・" + fancy("Feedback"), cat: "support", prof: "memberschat" }, // alle mit Rolle schreiben
   { key: "support", name: "🎫・" + fancy("Support"), cat: "support", prof: "members" },
   { key: "tkarchiv", name: "🗄️・" + fancy("Ticket-Archiv"), cat: "staff", prof: "archive" }, // Verlauf geschlossener Tickets – nur Turnierleitung (lesen)
@@ -82,7 +88,7 @@ const PLAN = [
   { key: "ko3", name: "🥉・" + fancy("Spiel-um-Platz-3"), cat: "ko", prof: "koround:3" },
   { key: "kr3", name: "📥・" + fancy("Platz-3-Ergebnisse"), cat: "ko", prof: "koroundres:3" },
 ];
-const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), vm: "👔 " + fancy("VM-Bereich"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
+const CATS0 = { info: "ℹ️ " + fancy("Information"), teams: "👕 " + fancy("Teams"), market: "🔄 " + fancy("Transfermarkt"), cl: "🏟️ " + fancy("Bomber Cup"), live: "📺 " + fancy("Live"), vm: "👔 " + fancy("VM-Bereich"), groups: "⚽ " + fancy("Gruppenphase"), ko: "⚔️ " + fancy("K.-O.-Phase"), support: "🛟 " + fancy("Support"), staff: "🛡️ " + fancy("Staff") };
 
 const CATS = Object.fromEntries(Object.entries(CATS0).map(([k, v]) => [k, catName(v)]));
 for (const p of PLAN) p.name = chan(p.name);
@@ -106,7 +112,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["spielerchat", "pchat"], ["ticketarchiv", "tkarchiv"], ["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
+  const map = [["spielerchat", "pchat"], ["aushilfegesucht", "mkhelp"], ["spielersuche", "mkplayers"], ["freundschaftsspiele", "mkfriendly"], ["aushilfesucht", "mkoffer"], ["vereinssuche", "mkclub"], ["ticketarchiv", "tkarchiv"], ["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
@@ -133,6 +139,11 @@ function overwrites0(prof, roles) {
   // Alles andere: erst mit Rolle Spieler oder Manager (Staff sieht immer mit)
   if (prof === "members") return [hide, seeRO(roles.spieler), seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
   if (prof === "managers") return [hide, seeRO(roles.manager), seeRO(roles.gruppenleiter), lead].filter(Boolean);
+  // Transfermarkt: nur lesen + mit Emojis reagieren (kein Schreiben, keine Threads)
+  const seeReact = (id) => (id ? { id, type: 0, allow: bits(P.VIEW, P.HISTORY, P.REACT), deny: bits(P.SEND, P.PUB_THREADS, P.PRIV_THREADS, P.SEND_THREADS) } : null);
+  if (prof === "vmpost") return [hide, see(roles.manager, P.SEND, P.FILES, P.REACT), seeReact(roles.spieler), seeReact(roles.gruppenleiter), lead].filter(Boolean);
+  if (prof === "vmtalk") return [hide, see(roles.manager, P.SEND, P.FILES, P.REACT), lead].filter(Boolean);
+  if (prof === "playerpost") return [hide, see(roles.spieler, P.SEND, P.FILES, P.REACT), see(roles.gruppenleiter, P.SEND, P.FILES, P.REACT), seeReact(roles.manager), lead].filter(Boolean);
   if (prof === "vmonly") return [hide, seeRO(roles.manager), lead].filter(Boolean); // z. B. Premium: nur VMs
   // VM-Abteilung: VM + Co-VM (Rolle Manager)
   if (prof === "memberschat") return [hide, see(roles.spieler, P.SEND, P.FILES), see(roles.manager, P.SEND, P.FILES), see(roles.gruppenleiter, P.SEND, P.FILES), lead].filter(Boolean);

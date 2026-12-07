@@ -156,6 +156,8 @@ export const CHANNEL_TYPES = {
   admin: "Admin (Ticket-Log)",
   tkarchiv: "Ticket-Archiv (Verlauf geschlossener Tickets, nur Turnierleitung)",
   pchat: "Spieler-Chat (alle mit Rolle schreiben)",
+  mkhelp: "Aushilfe gesucht (VMs schreiben, Spieler lesen + Emojis)", mkplayers: "Spielersuche (VMs schreiben, Spieler lesen + Emojis)", mkfriendly: "Freundschaftsspiele (nur VMs)",
+  mkoffer: "Aushilfe sucht (Spieler schreiben, VMs lesen + Emojis)", mkclub: "Vereinssuche (Spieler schreiben, VMs lesen + Emojis)",
   eaabort: "EA-Abbrüche (nur Staff)",
   eastatus: "EA-Status: welche Spiele EA erfasst hat (nur Staff)",
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["g" + g, "Gruppe " + g])),
