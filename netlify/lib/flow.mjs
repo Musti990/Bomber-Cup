@@ -221,7 +221,7 @@ export async function releaseClub(name, { transferToCo = false, reason = "" } = 
     if (result.manager) await setNick(result.manager, result.managerOrig);
     for (const x of result.cos || []) await setNick(x.id, x.orig ?? null);
   }
-  if (!result.transferred && result.cos?.length) await enqueue(result.cos.map((x) => ({ u: x.id, add: [cfg.roles.spieler], rem: [cfg.roles.manager], why: "Mannschaft aufgelöst – Co-VM entfernt" })));
+  if (!result.transferred && result.cos?.length) await enqueue(result.cos.map((x) => ({ u: x.id, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: "Mannschaft aufgelöst – Co-VM entfernt" })));
   await Promise.all([refreshRegPanel(), refreshOverview()]);
   return result;
 }

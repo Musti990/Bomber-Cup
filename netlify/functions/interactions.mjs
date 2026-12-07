@@ -1039,7 +1039,7 @@ async function component(i, context) {
         await setNick(uid, orig);
         await F.refreshOverview();
       }
-      await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea], why: "Rollenauswahl: Manager abgegeben" }]);
+      await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: "Rollenauswahl: Manager abgegeben" }]);
       await processQueue(3000);
       return `➖ Du bist kein Manager mehr${mine ? ` – ${mine.role === "co" ? "Co-VM-Platz" : "Verein"} abgegeben` : ""}. Du hast jetzt die Rolle **Spieler**.`;
     }, { update: true });
@@ -1118,7 +1118,7 @@ async function component(i, context) {
       if (id === "team_co_quit") {
         const orig = coList(mine.data).find((x) => x.id === uid)?.orig ?? null;
         await mutate("clubs", (cl) => { if (cl[mine.club]) removeCo(cl[mine.club], uid); }, { initial: {} });
-        await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager], why: "Als Co-VM ausgetreten" }]);
+        await enqueue([{ u: uid, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: "Als Co-VM ausgetreten" }]);
         later(context, async () => { await setNick(uid, orig); await F.refreshOverview(); });
         return reply(i, { content: `Du bist als Co-VM von ${flagOf(mine.club)} **${V.esc(mine.club)}** ausgetreten.`, embeds: [], components: [] });
       }
@@ -1189,6 +1189,7 @@ async function component(i, context) {
       }, { initial: {} });
       if (!added) return reply(i, detail({ ...mine, data: value[mine.club] || mine.data }, "Ihr habt schon einen Co-VM – mehr geht nicht."));
       await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]);
+      later(context, async () => (await import("../lib/vmarea.mjs")).requestVmAreaCo(target, mine.club));
       later(context, async () => { await setNick(target, nickFor(coBase, "co", mine.club, value[mine.club]?.badge)); await F.refreshOverview(); });
       return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${target}> ist jetzt Co-VM – Rolle Manager vergeben, Rolle Spieler entfernt.`));
     }
@@ -1201,7 +1202,7 @@ async function component(i, context) {
       if (!entry) return reply(i, detail(mine, "Dieser Co-VM ist nicht mehr eingetragen."));
       const orig = entry.orig ?? null;
       const { value } = await mutate("clubs", (cl) => { if (cl[mine.club]) removeCo(cl[mine.club], co); }, { initial: {} });
-      await enqueue([{ u: co, add: [cfg.roles.spieler], rem: [cfg.roles.manager], why: `Co-VM von ${mine.club} entfernt` }]);
+      await enqueue([{ u: co, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: `Co-VM von ${mine.club} entfernt` }]);
       later(context, async () => { await setNick(co, orig); await F.refreshOverview(); });
       return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${co}> ist kein Co-VM mehr – Rolle Manager entfernt, Rolle Spieler wieder vergeben.`));
     }
@@ -1492,12 +1493,12 @@ async function modal(i, context) {
       return true;
     }, { initial: {} });
     if (!added) return eph(co ? "Ihr habt schon einen Co-VM – mehr geht nicht." : `Ihr habt schon ${MAX_LEADS} Gruppenleiter – mehr gehen nicht.`);
-    if (co) await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]);
+    if (co) { await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]); later(context, async () => (await import("../lib/vmarea.mjs")).requestVmAreaCo(target, mine.club)); }
     else if (cfg.roles.gruppenleiter) await enqueue([{ u: target, add: [cfg.roles.gruppenleiter], why: `Gruppenleiter von ${mine.club}` }]);
     const nick = nickFor(nm.name, co ? "co" : "lead", mine.club);
     later(context, async () => { await setNick(target, nick); await F.refreshOverview(); });
     const teamStats = ((await get("stats")) || {}).clubs || {};
-    const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: (adminClub ? ADMIN_TZ_HEAD(adminClub) : "") + (co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**`) };
+    const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: (adminClub ? ADMIN_TZ_HEAD(adminClub) : "") + (co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**. Für den VM-Bereich öffnet sich ein Ticket für die Turnierleitung.` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**`) };
     return { type: 4, data: { flags: 64, ...d } };
   }
   if (id === "team_stream_m") {
