@@ -113,8 +113,8 @@ const P = [
   [/^Mannschaft wirklich löschen\? (.+) wird für alle frei, und eure Statistiken werden gelöscht\. Das kann nicht rückgängig gemacht werden\.$/, "Really delete the team? $1 becomes free for everyone and your statistics are deleted. This can't be undone.", "Takımı gerçekten silmek mi? $1 herkes için boşa çıkar ve istatistikleriniz silinir. Bu geri alınamaz."],
 
   // ---------- Stream-Link ----------
-  ["Twitch, YouTube, Kick oder TikTok (leer = löschen)", "Twitch, YouTube, Kick or TikTok (empty = delete)", "Twitch, YouTube, Kick veya TikTok (boş = sil)"],
-  ["z. B. twitch.tv/deinkanal", "e.g. twitch.tv/yourchannel", "ör. twitch.tv/kanalin"],
+  ["Stream-Link (leer lassen = löschen)", "Stream link (leave empty = delete)", "Yayın linki (boş bırak = sil)"],
+  ["Twitch, YouTube, Kick oder TikTok – z. B. twitch.tv/deinkanal", "Twitch, YouTube, Kick or TikTok – e.g. twitch.tv/yourchannel", "Twitch, YouTube, Kick veya TikTok – ör. twitch.tv/kanalin"],
   [/^📺 Stream-Link für (.+) gespeichert: (.+)$/, "📺 Stream link for $1 saved: $2", "📺 $1 için yayın linki kaydedildi: $2"],
   [/^🗑️ Stream-Link von (.+) gelöscht\.$/, "🗑️ Stream link of $1 deleted.", "🗑️ $1 yayın linki silindi."],
   ["Erlaubt sind nur Links zu **Twitch**, **YouTube**, **Kick** oder **TikTok**.", "Only links to **Twitch**, **YouTube**, **Kick** or **TikTok** are allowed.", "Sadece **Twitch**, **YouTube**, **Kick** veya **TikTok** linklerine izin verilir."],

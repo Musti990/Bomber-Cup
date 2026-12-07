@@ -199,7 +199,7 @@ import { langButtons } from "./i18n.mjs";
 
 /** Eingabefenster für den Stream-Link */
 export function streamModal(value = "") {
-  return { type: 9, data: { custom_id: "team_stream_m", title: "Stream-Link", components: [row({ type: 4, custom_id: "stream", label: "Twitch, YouTube, Kick oder TikTok (leer = löschen)", style: 1, required: false, max_length: 200, value: value || undefined, placeholder: "z. B. twitch.tv/deinkanal" })] } };
+  return { type: 9, data: { custom_id: "team_stream_m", title: "Stream-Link", components: [row({ type: 4, custom_id: "stream", label: "Stream-Link (leer lassen = löschen)", style: 1, required: false, max_length: 200, value: value || undefined, placeholder: "Twitch, YouTube, Kick oder TikTok – z. B. twitch.tv/deinkanal" })] } };
 }
 
 export function teamPanel() {
