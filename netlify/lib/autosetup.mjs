@@ -35,13 +35,13 @@ const PLAN = [
   { key: "welcome", name: "👋・" + fancy("Willkommen"), cat: "info", prof: "entry" },
   { key: "goodbye", name: "🚪・" + fancy("Tschuess"), cat: "info", prof: "entry" },
   { key: "rules", name: "📜・" + fancy("Regelwerk"), cat: "info", prof: "entry" },
-  { key: "premium", name: "💎" + fancy("Premium"), cat: "info", prof: "vmonly" }, // Infos zu Premium-Teams (Bot-Post) – nur VMs (Rolle Manager) + Turnierleitung
   { key: "roles", name: "🎭・" + fancy("Rollenauswahl"), cat: "info", prof: "entry" },
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
   { key: "over", name: "👥・" + fancy("Mannschaftsuebersicht"), cat: "teams", prof: "members" },
   { key: "signup5", name: "📝・" + fancy("Anmeldung-Freitag"), cat: "cl", prof: "members" },
   { key: "signup6", name: "📝・" + fancy("Anmeldung-Samstag"), cat: "cl", prof: "members" },
+  { key: "premium", name: "💎・" + fancy("Premium"), cat: "cl", prof: "vmonly" }, // Infos zu Premium-Teams (Bot-Post) – nur VMs (Rolle Manager) + Turnierleitung
   { key: "live", name: "📺・" + fancy("Live-Spielplan"), cat: "live", prof: "members" }, // eigene Kategorie „Live“
   { key: "streams", name: "🎥・" + fancy("Streams"), cat: "live", prof: "members" }, // Liste aller Stream-Links (Bot)
   { key: "hof", name: "🏆・" + fancy("Hall-of-Fame"), cat: "cl", prof: "members" },
