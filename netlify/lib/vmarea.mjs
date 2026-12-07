@@ -21,11 +21,11 @@ export async function vmAreaRole() {
 }
 
 /** Anfrage-Post im Ticket (mit Knöpfen, solange offen) */
-export function vmRequestPost(uid, state = "offen", byText = "", club = "") {
+export function vmRequestPost(uid, state = "offen", byText = "", club = "", kind = "co") {
   const status = { offen: "\n\n**Turnierleitung:** Soll dieses Mitglied den VM-Bereich sehen?", ok: `\n\n✅ **Freigegeben** von ${byText} – <@${uid}> sieht jetzt den VM-Bereich.`, no: `\n\n❌ **Abgelehnt** von ${byText} – kein Zugang zum VM-Bereich.` }[state];
   return {
     allowed_mentions: { parse: [] },
-    embeds: [{ color: COLOR, title: "👔 VM-ANFRAGE · VM-BEREICH", description: `${club ? `<@${uid}> wurde als **Co-VM** von **${club}** eingetragen.` : `<@${uid}> hat **„VM werden“** gedrückt und ist jetzt Manager (kann ein Team registrieren).`}\nDen **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) sieht er erst nach Freigabe.${status}` }],
+    embeds: [{ color: COLOR, title: "👔 VM-ANFRAGE · VM-BEREICH", description: `${club ? (kind === "vm" ? `<@${uid}> ist jetzt **VM** von **${club}** (Team übergeben).` : `<@${uid}> wurde als **Co-VM** von **${club}** eingetragen.`) : `<@${uid}> hat **„VM werden“** gedrückt und ist jetzt Manager (kann ein Team registrieren).`}\nDen **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) sieht er erst nach Freigabe.${status}` }],
     components: state === "offen" ? [{ type: 1, components: [
       { type: 2, style: 3, label: "VM-Bereich freigeben", emoji: { name: "✅" }, custom_id: `vma_ok:${uid}` },
       { type: 2, style: 4, label: "Ablehnen", emoji: { name: "❌" }, custom_id: `vma_no:${uid}` },
@@ -34,10 +34,10 @@ export function vmRequestPost(uid, state = "offen", byText = "", club = "") {
 }
 
 /** Ticket für die VM-Anfrage öffnen (bzw. ins offene Ticket schreiben) */
-export async function requestVmArea(uid, name, club = "") {
+export async function requestVmArea(uid, name, club = "", kind = "co") {
   const SUP = await import("./support.mjs");
-  const { channelId } = await SUP.createTicket({ uid, name, cat: "vm", text: club ? `Ich bin jetzt Co-VM von ${club} und möchte den VM-Bereich sehen.` : "Ich möchte VM werden und den VM-Bereich sehen." });
-  await sendMessage(channelId, vmRequestPost(uid, "offen", "", club));
+  const { channelId } = await SUP.createTicket({ uid, name, cat: "vm", text: club ? (kind === "vm" ? `Ich bin jetzt VM von ${club} und möchte den VM-Bereich sehen.` : `Ich bin jetzt Co-VM von ${club} und möchte den VM-Bereich sehen.`) : "Ich möchte VM werden und den VM-Bereich sehen." });
+  await sendMessage(channelId, vmRequestPost(uid, "offen", "", club, kind));
   return channelId;
 }
 
@@ -52,9 +52,9 @@ export async function decideVmArea(uid, ok, byText, channelId, messageId) {
 }
 
 /** Co-VM eingetragen: Ticket nur, wenn er den VM-Bereich noch nicht hat */
-export async function requestVmAreaCo(uid, club) {
+export async function requestVmAreaCo(uid, club, kind = "co") {
   const cfg = await getConfig();
   const m = await discord(`/guilds/${process.env.DISCORD_GUILD_ID}/members/${uid}`).catch(() => null);
   if (cfg.roles?.vmarea && (m?.roles || []).includes(cfg.roles.vmarea)) return null;
-  return requestVmArea(uid, m?.user?.username || m?.nick || uid, club);
+  return requestVmArea(uid, m?.user?.username || m?.nick || uid, club, kind);
 }

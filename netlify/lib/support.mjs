@@ -1,12 +1,12 @@
 // Support-Tickets.
 // Tickets: privater Kanal pro Anliegen (Person + Staff), beim Schließen wird der Kanal gelöscht – kein Verlauf.
 import { get, mutate, getConfig } from "./store.mjs";
-import { discord, sendMessage, editMessage, upsertMessage } from "./discord.mjs";
+import { discord, sendMessage, editMessage, upsertMessage, sendWithFile } from "./discord.mjs";
 import { notify } from "./notify.mjs";
 import { enqueue } from "./roles.mjs";
-import { COLOR } from "./data.mjs";
+import { COLOR, ANON_IDS } from "./data.mjs";
 import { langButtons, getLang, localize } from "./i18n.mjs";
-import { actor } from "./undercover.mjs";
+import { actor, isHidden, STAFF_NAME } from "./undercover.mjs";
 
 const G = () => process.env.DISCORD_GUILD_ID;
 const P = { VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, FILES: 1n << 15n, HISTORY: 1n << 16n, MANAGE: 1n << 4n };
@@ -187,8 +187,72 @@ export async function addToTicket(channelId, userId) {
   await sendMessage(channelId, await forOwner(await ticketOf(channelId), { content: `➕ <@${userId}> wurde zum Ticket hinzugefügt.`, allowed_mentions: { users: [userId] } }));
 }
 
+// ---------- Ticket-Archiv ----------
+const fmtTime = (ms) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const snowTime = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
+
+/** Alle Nachrichten eines Ticket-Kanals holen (älteste zuerst, max. 3000) */
+async function ticketMessages(channelId) {
+  const out = []; let before = null;
+  for (let k = 0; k < 30; k++) {
+    const list = await discord(`/channels/${channelId}/messages?limit=100${before ? `&before=${before}` : ""}`);
+    if (!Array.isArray(list) || !list.length) break;
+    out.push(...list); before = list[list.length - 1].id;
+    if (list.length < 100) break;
+  }
+  return out.reverse();
+}
+
+/** Verlauf als Text: [07.12.2026, 18:30] Name: Nachricht (versteckte Staff-Konten erscheinen als „Turnierleitung“) */
+export async function ticketTranscript(tk, msgs, closedBy) {
+  const hidden = async (id) => ANON_IDS.has(String(id)) || (await isHidden(id));
+  const names = new Map();
+  const nameOf = async (u) => { if (!u) return "?"; if (await hidden(u.id)) return STAFF_NAME; if (!names.has(u.id)) names.set(u.id, `${u.global_name || u.username}${u.bot ? " [Bot]" : ""} (${u.id})`); return names.get(u.id); };
+  const clean = async (t) => { let x = String(t || ""); for (const id of [...x.matchAll(/<@!?(\d+)>/g)].map((m) => m[1])) if (await hidden(id)) x = x.split(`<@${id}>`).join(STAFF_NAME).split(`<@!${id}>`).join(STAFF_NAME); return x; };
+  const head = [
+    `Ticket #${String(tk.n).padStart(4, "0")} · ${TICKET_CATS[tk.cat]?.label || "Ticket"}`,
+    `Eröffnet: ${fmtTime(tk.at || Date.now())} von ${await hidden(tk.uid) ? STAFF_NAME : `Discord-ID ${tk.uid}`}`,
+    `Übernommen: ${tk.claimedBy ? (await hidden(tk.claimedBy) ? STAFF_NAME : tk.claimedBy) : "–"}`,
+    `Geschlossen: ${fmtTime(Date.now())} von ${await hidden(closedBy) ? STAFF_NAME : closedBy}`,
+    `Nachrichten: ${msgs.length}`,
+    "".padEnd(60, "="), "",
+  ];
+  const lines = [];
+  for (const m of msgs) {
+    const parts = [];
+    if (m.content) parts.push(await clean(m.content));
+    for (const e of m.embeds || []) { const t = [e.title, e.description].filter(Boolean).join(" – "); if (t) parts.push(`[Embed] ${await clean(t)}`); }
+    for (const a of m.attachments || []) parts.push(`[Anhang] ${a.filename} ${a.url}`);
+    if (!parts.length) continue;
+    lines.push(`[${fmtTime(snowTime(m.id))}] ${await nameOf(m.author)}: ${parts.join("\n    ")}`);
+  }
+  return head.concat(lines).join("\n") + "\n";
+}
+
+/** Verlauf ins Ticket-Archiv posten (Kanal „Ticket-Archiv“, nur Turnierleitung). Fehler stoppen das Schließen nicht. */
+async function archiveTicket(cfg, tk, channelId, closedBy) {
+  const arch = cfg.channels?.tkarchiv; if (!arch || !tk) return false;
+  const msgs = await ticketMessages(channelId);
+  const text = await ticketTranscript(tk, msgs, closedBy);
+  const c = TICKET_CATS[tk.cat] || TICKET_CATS.sonst;
+  const who = async (id) => (id ? ((await isHidden(id)) || ANON_IDS.has(String(id)) ? STAFF_NAME : `<@${id}>`) : "–");
+  const payload = { allowed_mentions: { parse: [] }, embeds: [{ color: COLOR, title: `🗄️ Ticket #${String(tk.n).padStart(4, "0")} · ${c.emoji} ${c.label}`, fields: [
+    { name: "Eröffnet von", value: await who(tk.uid), inline: true },
+    { name: "Übernommen von", value: await who(tk.claimedBy), inline: true },
+    { name: "Geschlossen von", value: await who(closedBy), inline: true },
+    { name: "Eröffnet", value: tk.at ? `<t:${Math.floor(tk.at / 1000)}:f>` : "–", inline: true },
+    { name: "Geschlossen", value: `<t:${Math.floor(Date.now() / 1000)}:f>`, inline: true },
+    { name: "Nachrichten", value: String(msgs.length), inline: true },
+    ...(tk.text ? [{ name: "Anliegen", value: String(tk.text).slice(0, 1000) }] : []),
+  ], footer: { text: "Kompletter Verlauf in der Datei · Anhänge-Links von Discord laufen nach einiger Zeit ab" } }] };
+  const r = await sendWithFile(arch, payload, `ticket-${String(tk.n).padStart(4, "0")}.txt`, Buffer.from(text, "utf8"), "text/plain; charset=utf-8");
+  return !!r?.id;
+}
+
 export async function closeTicket(channelId, byUid) {
   const cfg = await getConfig();
+  const tk0 = (await get("tickets"))?.byCh?.[channelId] ?? null;
+  const archived = tk0 ? await archiveTicket(cfg, tk0, channelId, byUid).catch((e) => { console.error("Ticket-Archiv:", e?.message || e); return false; }) : false;
   const { result: tk } = await mutate("tickets", (t) => {
     const x = t.byCh?.[channelId]; if (!x) return null;
     delete t.byCh[channelId];
@@ -197,7 +261,7 @@ export async function closeTicket(channelId, byUid) {
   }, { initial: {} });
   await discord(`/channels/${channelId}`, "DELETE", undefined, { reason: `Ticket geschlossen von ${byUid}` });
   const log = cfg.channels.admin || cfg.channels.log;
-  if (tk && log) await sendMessage(log, { content: `🔒 Ticket #${String(tk.n).padStart(4, "0")} (${TICKET_CATS[tk.cat]?.label || "Ticket"}) von <@${tk.uid}> wurde von <@${byUid}> geschlossen.`, allowed_mentions: { parse: [] } });
+  if (tk && log) await sendMessage(log, { content: `🔒 Ticket #${String(tk.n).padStart(4, "0")} (${TICKET_CATS[tk.cat]?.label || "Ticket"}) von <@${tk.uid}> wurde von ${await actor(byUid)} geschlossen.${archived ? ` · 🗄️ Verlauf im <#${cfg.channels.tkarchiv}>` : ""}`, allowed_mentions: { parse: [] } });
 }
 
 export async function refreshTicketPanel() {

@@ -154,6 +154,7 @@ export const CHANNEL_TYPES = {
   support: "Support (Ticket-Panel)",
   adminchat: "Admin-Chat (Turnierleitung + Owner)",
   admin: "Admin (Ticket-Log)",
+  tkarchiv: "Ticket-Archiv (Verlauf geschlossener Tickets, nur Turnierleitung)",
   eaabort: "EA-Abbrüche (nur Staff)",
   eastatus: "EA-Status: welche Spiele EA erfasst hat (nur Staff)",
   ...Object.fromEntries(GROUP_NAMES.map((g) => ["g" + g, "Gruppe " + g])),

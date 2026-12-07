@@ -61,6 +61,7 @@ const PLAN = [
   { key: "vmblack", name: "🚷・" + fancy("VM-Blacklist"), cat: "vm", prof: "vmchat" }, // VMs warnen sich vor Spielern
   { key: "feedback", name: "💬・" + fancy("Feedback"), cat: "support", prof: "memberschat" }, // alle mit Rolle schreiben
   { key: "support", name: "🎫・" + fancy("Support"), cat: "support", prof: "members" },
+  { key: "tkarchiv", name: "🗄️・" + fancy("Ticket-Archiv"), cat: "staff", prof: "archive" }, // Verlauf geschlossener Tickets – nur Turnierleitung (lesen)
   { key: "adminchat", name: "💬・" + fancy("Admin-Chat"), cat: "staff", prof: "adminchat" }, // Turnierleitung + Owner chatten
   { key: "adminpanel", name: "🛠️・" + fancy("Admin-Panel"), cat: "staff", prof: "admins" },
   { key: "admin", name: "⚙️・" + fancy("Admin"), cat: "staff", prof: "admins" },
@@ -104,7 +105,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
+  const map = [["ticketarchiv", "tkarchiv"], ["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
@@ -140,6 +141,7 @@ function overwrites0(prof, roles) {
   if (prof === "staff") return [hide, lead, see(roles.moderator, P.SEND)].filter(Boolean);
   if (prof === "adminchat") return [hide, lead].filter(Boolean); // Turnierleitung (+ Owner, Server-Admins)
   if (prof === "admins") return [hide]; // nur Server-Admins (sehen ohnehin alles) und der Bot
+  if (prof === "archive") return [hide, seeRO(roles.turnierleitung)].filter(Boolean); // Ticket-Archiv: nur Turnierleitung, nur lesen
   if (prof.startsWith("groupinfo:")) return [hide, seeRO(roles.groups?.[prof.slice(10)]), lead].filter(Boolean);
   if (prof.startsWith("group:")) return [hide, see(roles.groups?.[prof.slice(6)], P.SEND), lead].filter(Boolean);
   if (prof.startsWith("groupres:")) return [hide, see(roles.groups?.[prof.slice(9)], P.SEND, P.FILES), lead].filter(Boolean);

@@ -39,7 +39,7 @@ const isStaff = (i, cfg) => isAdmin(i, cfg) || hasRole(i, cfg.roles.moderator);
 // ---------- 🛠️ Teamzentrale als Admin ----------
 const ADMIN_TZ_MIN = 30; // so lange gilt der Admin-Modus
 const ADMIN_TZ_HEAD = (club) => `🛠️ **Admin-Modus** – du bearbeitest ${flagOf(club)} **${club}** (läuft nach ${ADMIN_TZ_MIN} Min. ab)\n`;
-const ADMIN_TZ_ACT = { team_co_add: "Co-VM eintragen", team_co_pick: "Co-VM gewählt", team_co_pick_old: "Co-VM eingetragen", team_co_rem: "Co-VM entfernen", team_co_rem_pick: "Co-VM entfernt", team_gl_add: "Gruppenleiter eintragen", team_gl_pick: "Gruppenleiter gewählt", team_gl_pick_old: "Gruppenleiter eingetragen", team_gl_rem: "Gruppenleiter entfernen", team_gl_rem_pick: "Gruppenleiter entfernt", team_ea: "EA-Club ändern", team_eapick: "EA-Club gewählt", team_stream: "Stream-Link ändern", team_co_nm: "Co-VM eingetragen", team_gl_nm: "Gruppenleiter eingetragen", team_stream_m: "Stream-Link gespeichert", team_ea_m: "EA-Club gesucht" };
+const ADMIN_TZ_ACT = { team_co_add: "Co-VM eintragen", team_co_pick: "Co-VM gewählt", team_co_pick_old: "Co-VM eingetragen", team_co_rem: "Co-VM entfernen", team_co_rem_pick: "Co-VM entfernt", team_gl_add: "Gruppenleiter eintragen", team_gl_pick: "Gruppenleiter gewählt", team_gl_pick_old: "Gruppenleiter eingetragen", team_gl_rem: "Gruppenleiter entfernen", team_gl_rem_pick: "Gruppenleiter entfernt", team_ea: "EA-Club ändern", team_eapick: "EA-Club gewählt", team_stream: "Stream-Link ändern", team_co_nm: "Co-VM eingetragen", team_gl_nm: "Gruppenleiter eingetragen", team_stream_m: "Stream-Link gespeichert", team_ea_m: "EA-Club gesucht", team_vm_give: "VM übergeben", team_vm_pick: "Neuen VM gewählt", team_vm_ok: "VM übergeben" };
 /** Läuft für diesen Admin gerade der Admin-Modus? → { club, manager } */
 async function adminTeamSession(i, cfg) {
   const uid = uidOf(i);
@@ -1206,6 +1206,52 @@ async function component(i, context) {
       await enqueue([{ u: co, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: `Co-VM von ${mine.club} entfernt` }]);
       later(context, async () => { await setNick(co, orig); await F.refreshOverview(); });
       return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${co}> ist kein Co-VM mehr – Rolle Manager entfernt, Rolle Spieler wieder vergeben.`));
+    }
+    // --- 👑 Haupt-VM übergeben (VM selbst oder Turnierleitung im Admin-Modus) ---
+    if (id === "team_vm_give" || id === "team_vm_pick" || id.startsWith("team_vm_ok:")) {
+      if (mine.role !== "manager") return reply(i, { content: "Das Team übergeben kann nur der VM.", embeds: [], components: [] });
+      if (id === "team_vm_give") return reply(i, V.vmGiveSelect());
+      if (id === "team_vm_pick") {
+        const target = i.data.values?.[0], user = i.data.resolved?.users?.[target], tm = i.data.resolved?.members?.[target];
+        if (!target || target === uid) return reply(i, V.vmGiveSelect("Du bist schon VM – wähle ein anderes Mitglied."));
+        if (user?.bot) return reply(i, V.vmGiveSelect("Bots können kein VM sein."));
+        const other = F.clubOfMember(clubs, target);
+        if (other && other.club !== mine.club) return reply(i, V.vmGiveSelect(`<@${target}> gehört schon zu einer anderen Mannschaft.`));
+        const tb = await B.findBan([target]);
+        if (tb) return reply(i, V.vmGiveSelect(`<@${target}> ${banText(tb)} und kann gerade kein VM werden.`));
+        const inTeam = coIds(mine.data).includes(target) ? "co" : leadIds(mine.data).includes(target) ? "lead" : null;
+        await set(`vmgive:${uid}`, { club: mine.club, target, base: baseNameOf(tm, user), orig: tm?.nick ?? null, at: Date.now() });
+        const coFree = coIds(mine.data).filter((x) => x !== target).length < MAX_CO;
+        return reply(i, V.confirmView(`**${V.esc(mine.club)}** wirklich an <@${target}> übergeben?${inTeam === "co" ? " (bisher Co-VM)" : inTeam === "lead" ? " (bisher Gruppenleiter)" : ""}\n${coFree ? `<@${uid}> wird danach **Co-VM**.` : `<@${uid}> verlässt das Team und bekommt wieder die Rolle **Spieler** (der Co-VM-Platz ist belegt).`}`, `team_vm_ok:${target}`, "Ja, übergeben"));
+      }
+      const target = id.split(":")[1];
+      const pend = await get(`vmgive:${uid}`);
+      if (!pend || pend.target !== target || pend.club !== mine.club || Date.now() - pend.at > 10 * 60000) return reply(i, V.vmGiveSelect("Die Auswahl ist abgelaufen – bitte nochmal wählen."));
+      const other = F.clubOfMember(await getClubs(), target);
+      if (other && other.club !== mine.club) return reply(i, V.vmGiveSelect(`<@${target}> gehört schon zu einer anderen Mannschaft.`));
+      const { value, result: r } = await mutate("clubs", (cl) => {
+        const c = cl[mine.club]; if (!c || c.manager !== uid) return null;
+        const wasCo = removeCo(c, target), wasLead = removeLead(c, target);
+        const old = { id: c.manager, base: c.managerBase || null, orig: c.managerOrigNick ?? null };
+        c.manager = target; c.managerBase = wasCo?.base || pend.base; c.managerOrigNick = wasCo?.orig ?? wasLead?.orig ?? pend.orig ?? null; c.managerName = null;
+        const toCo = coIds(c).length < MAX_CO;
+        if (toCo) addCo(c, { id: old.id, base: old.base, orig: old.orig });
+        return { old, toCo, wasCo: !!wasCo, wasLead: !!wasLead, base: c.managerBase, badge: c.badge };
+      }, { initial: {} });
+      if (!r) return reply(i, { content: "Das hat nicht geklappt – die Mannschaft hat sich inzwischen geändert.", embeds: [], components: [] });
+      await del(`vmgive:${uid}`).catch(() => {});
+      const jobs = [{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler, ...(r.wasLead ? [cfg.roles.gruppenleiter] : [])].filter(Boolean), why: `Neuer VM von ${mine.club}` }];
+      if (!r.toCo) jobs.push({ u: r.old.id, add: [cfg.roles.spieler], rem: [cfg.roles.manager, cfg.roles.vmarea].filter(Boolean), why: `VM von ${mine.club} abgegeben` });
+      await enqueue(jobs);
+      later(context, async () => {
+        await setNick(target, nickFor(r.base, "manager", mine.club, r.badge));
+        await setNick(r.old.id, r.toCo ? nickFor(r.old.base, "co", mine.club, r.badge) : r.old.orig);
+        await F.refreshOverview();
+        await (await import("../lib/teamlog.mjs")).teamLog(r.old.id, `👑 **VM gewechselt:** ${flagOf(mine.club)} **${V.esc(mine.club)}** · neuer VM <@${target}>${r.toCo ? ` · <@${r.old.id}> ist jetzt Co-VM` : ` · <@${r.old.id}> ist raus`}`);
+        if (!r.wasCo) await (await import("../lib/vmarea.mjs")).requestVmAreaCo(target, mine.club, "vm");
+      });
+      if (adminClub) return reply(i, { ...detail({ ...mine, data: value[mine.club] }, `👑 <@${target}> ist jetzt VM von **${V.esc(mine.club)}**${r.toCo ? ` – <@${r.old.id}> ist jetzt Co-VM.` : ` – <@${r.old.id}> ist raus.`}`) });
+      return reply(i, { content: `👑 <@${target}> ist jetzt VM von **${V.esc(mine.club)}**.${r.toCo ? " Du bist jetzt **Co-VM**." : " Du hast jetzt wieder die Rolle **Spieler**."}`, embeds: [], components: [] });
     }
     const busy = async () => { for (const t of await F.allTournaments()) if (!["fertig", "abgesagt", "geloescht"].includes(t.status) && (t.reg.includes(mine.club) || t.playing.includes(mine.club))) return true; return false; };
     if (id === "team_leave") return reply(i, V.confirmView(coIds(mine.data).length ? `Mannschaft verlassen? <@${coIds(mine.data)[0]}> wird neuer Manager.` : `Mannschaft verlassen? ${V.esc(mine.club)} wird für alle frei.`, "team_leave_ok", "Verlassen"));

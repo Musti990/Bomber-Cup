@@ -240,7 +240,8 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
       ? [
           row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= MAX_CO }), btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
           row(btn("Gruppenleiter hinzufügen", "team_gl_add", 1, { disabled: leadIds(data).length >= MAX_LEADS }), btn("Gruppenleiter entfernen", "team_gl_rem", 2, { disabled: !leadIds(data).length })),
-          row(btn("Co-VM entfernen", "team_co_rem", 2, { disabled: !coIds(data).length }), btn("Mannschaft verlassen", "team_leave", 4), btn("Mannschaft löschen", "team_del", 4)),
+          row(btn("Co-VM entfernen", "team_co_rem", 2, { disabled: !coIds(data).length }), btn("VM übergeben", "team_vm_give", 2, { emoji: { name: "👑" } })),
+          row(btn("Mannschaft verlassen", "team_leave", 4), btn("Mannschaft löschen", "team_del", 4)),
         ]
       : role === "lead"
         ? [row(btn("Als Gruppenleiter austreten", "team_gl_quit", 4))]
@@ -281,6 +282,15 @@ export function coRemoveSelect(cos) {
       row({ type: 3, custom_id: "team_co_rem_pick", placeholder: "Co-VM auswählen", min_values: 1, max_values: 1, options: cos.map((x) => ({ label: (x.base || x.id).slice(0, 100), value: x.id })) }),
       row(btn("Zurück", "team_open")),
     ],
+  };
+}
+
+/** 👑 Haupt-VM übergeben: neues Mitglied auswählen */
+export function vmGiveSelect(note = "") {
+  return {
+    content: `${note ? note + "\n\n" : ""}👑 **Wer soll neuer VM werden?** Wähle ein Mitglied (auch dein Co-VM oder ein Gruppenleiter geht).\nDu wirst danach **Co-VM**, wenn der Platz frei ist – sonst bekommst du wieder die Rolle Spieler.`,
+    embeds: [],
+    components: [row({ type: 5, custom_id: "team_vm_pick", placeholder: "Neuen VM auswählen", min_values: 1, max_values: 1 }), row(btn("Zurück", "team_open"))],
   };
 }
 
