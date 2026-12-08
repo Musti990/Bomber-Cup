@@ -321,10 +321,10 @@ export function overviewMessages(clubs) {
   for (const b of blocks) {
     let part = `### ${b.L}\n`;
     for (const line of b.lines) {
-      if (cur.length + part.length + line.length > 3800) { cur += part; flush(); part = ""; }
+      if (cur.length + part.length + line.length > 1400) { cur += part; flush(); part = ""; }
       part += line + "\n";
     }
-    if (cur.length + part.length > 3800) flush();
+    if (cur.length + part.length > 1400) flush();
     cur += part;
   }
   flush();
@@ -332,7 +332,7 @@ export function overviewMessages(clubs) {
   const size = (m) => m.embeds.reduce((s, e) => s + (e.title || "").length + (e.description || "").length + (e.footer?.text || "").length, 0);
   let mi = 0;
   for (const e of embeds) {
-    while (mi < 2 && (size(msgs[mi]) + e.description.length > 5600 || msgs[mi].embeds.length >= 10)) mi++;
+    while (mi < 2 && (size(msgs[mi]) + e.description.length > 3000 || msgs[mi].embeds.length >= 10)) mi++;
     msgs[mi].embeds.push(e);
   }
   // Sicherheitsnetz: sehr viele Teams → letzte Nachricht kürzen statt an der Discord-Grenze zu scheitern
