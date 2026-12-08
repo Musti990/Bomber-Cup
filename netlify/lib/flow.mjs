@@ -54,10 +54,16 @@ export async function refreshTeamPanel() {
 }
 export async function refreshOverview() {
   const cfg = await getConfig(); if (!cfg.channels.over) return;
-  const p = await panels(), clubs = await getClubs();
-  const msgs = V.overviewMessages(clubs), ids = [];
-  for (let i = 0; i < msgs.length; i++) ids.push(await upsertMessage(cfg.channels.over, p.over?.[i], msgs[i]));
-  if (JSON.stringify(ids) !== JSON.stringify(p.over)) await savePanel("over", ids);
+  // Mehrere Änderungen gleichzeitig (z. B. zwei neue Teams): ein langsamer Lauf mit altem Stand könnte den neueren überschreiben.
+  // Darum nach dem Schreiben nochmal prüfen und bei geändertem Stand neu schreiben.
+  for (let round = 0; round < 4; round++) {
+    const p = await panels(), clubs = await getClubs();
+    const msgs = V.overviewMessages(clubs), ids = [];
+    for (let i = 0; i < msgs.length; i++) ids.push(await upsertMessage(cfg.channels.over, p.over?.[i], msgs[i]));
+    if (JSON.stringify(ids) !== JSON.stringify(p.over)) await savePanel("over", ids);
+    const now = V.overviewMessages(await getClubs());
+    if (JSON.stringify(now) === JSON.stringify(msgs)) break;
+  }
   await refreshTeamStats().catch((e) => console.error("Team-Statistik:", e?.message || e));
   await refreshEaLinks().catch((e) => console.error("EA-Verknüpfungen:", e?.message || e));
   await refreshStreams().catch((e) => console.error("Streams:", e?.message || e));
