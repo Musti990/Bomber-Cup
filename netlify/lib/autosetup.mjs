@@ -64,7 +64,7 @@ const PLAN = [
   { key: "mkhelp", name: "🆘・" + fancy("Aushilfe-gesucht"), cat: "market", prof: "vmpost" },
   { key: "mkplayers", name: "🔍・" + fancy("Spielersuche"), cat: "market", prof: "vmpost" },
   { key: "mkfriendly", name: "🤝・" + fancy("Freundschaftsspiele"), cat: "market", prof: "vmtalk" },
-  { key: "mkoffer", name: "🙋・" + fancy("Aushilfe-sucht"), cat: "market", prof: "playerpost" },
+  { key: "mkoffer", name: "🙋・" + fancy("Aushilfe-sucht"), cat: "market", prof: "allpost" }, // auch VMs können sich als Aushilfe melden
   { key: "mkclub", name: "🏠・" + fancy("Vereinssuche"), cat: "market", prof: "playerpost" },
   { key: "feedback", name: "💬・" + fancy("Feedback"), cat: "support", prof: "memberschat" }, // alle mit Rolle schreiben
   { key: "support", name: "🎫・" + fancy("Support"), cat: "support", prof: "members" },
@@ -143,6 +143,7 @@ function overwrites0(prof, roles) {
   const seeReact = (id) => (id ? { id, type: 0, allow: bits(P.VIEW, P.HISTORY, P.REACT), deny: bits(P.SEND, P.PUB_THREADS, P.PRIV_THREADS, P.SEND_THREADS) } : null);
   if (prof === "vmpost") return [hide, see(roles.manager, P.SEND, P.FILES, P.REACT), seeReact(roles.spieler), seeReact(roles.gruppenleiter), lead].filter(Boolean);
   if (prof === "vmtalk") return [hide, see(roles.manager, P.SEND, P.FILES, P.REACT), lead].filter(Boolean);
+  if (prof === "allpost") return [hide, see(roles.spieler, P.SEND, P.FILES, P.REACT), see(roles.gruppenleiter, P.SEND, P.FILES, P.REACT), see(roles.manager, P.SEND, P.FILES, P.REACT), lead].filter(Boolean);
   if (prof === "playerpost") return [hide, see(roles.spieler, P.SEND, P.FILES, P.REACT), see(roles.gruppenleiter, P.SEND, P.FILES, P.REACT), seeReact(roles.manager), lead].filter(Boolean);
   if (prof === "vmonly") return [hide, seeRO(roles.manager), lead].filter(Boolean); // z. B. Premium: nur VMs
   // VM-Abteilung: VM + Co-VM (Rolle Manager)
