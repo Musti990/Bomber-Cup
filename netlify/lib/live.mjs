@@ -1,7 +1,7 @@
 // =========================================================
 // 🟢 Live-Anzeige im Kanal „Streams“
 // Alle 2 Minuten wird geprüft, welche eingetragenen Streams gerade live sind:
-// - Twitch: über die öffentliche Kanal-Seite (ohne Anmeldung), Ersatz: decapi.me
+// - Twitch: über das öffentliche Vorschaubild (ohne Anmeldung), Ersatz: Kanal-Seite + decapi.me
 // - YouTube: über die öffentliche Seite „/live“ des Kanals
 // Kick und TikTok werden (noch) nicht geprüft und bleiben rot.
 // Klappt eine Abfrage nicht, bleibt der letzte bekannte Stand stehen.
@@ -47,12 +47,27 @@ export function parseDecapi(text) {
   return null; // z. B. „User not found“ oder Fehler
 }
 
+/** true = live, false = offline, null = unbekannt */
+async function previewLive(login) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), TIMEOUT);
+  try {
+    const r = await fetch(`https://static-cdn.jtvnw.net/previews-ttv/live_user_${encodeURIComponent(login)}-80x45.jpg?t=${Date.now()}`, { redirect: "manual", signal: ctl.signal, headers: { "User-Agent": UA } });
+    if (r.status === 200) return true;
+    if (r.status >= 300 && r.status < 400) return /404_preview/.test(r.headers.get("location") || "") ? false : null;
+    if (r.status === 404) return false;
+    return null;
+  } catch { return null; } finally { clearTimeout(tm); }
+}
+
 export async function checkOne(url) {
   const tw = twitchLogin(url);
   if (tw) {
-    // Zwei Quellen, live sobald EINE „live“ sagt: die öffentliche Twitch-Seite („isLiveBroadcast“:true)
-    // und decapi.me. Beide liegen allein manchmal daneben (decapi meldete kleine Kanäle fälschlich offline,
-    // die Seite enthält die Angabe nicht bei jedem Abruf).
+    // 1) Vorschaubild von Twitch: gibt es nur, solange der Kanal live ist (offline → Umleitung auf „404_preview“).
+    //    Zuverlässiger als die Kanal-Seite (zeigt nach Stream-Ende noch eine Weile „live“) und decapi.me
+    //    (meldete kleine Kanäle fälschlich offline).
+    const pv = await previewLive(tw);
+    if (pv !== null) return pv;
+    // 2) Ersatz, falls das Vorschaubild nicht erreichbar ist: Kanal-Seite + decapi.me
     const [page, dec] = await Promise.all([
       fetchText(`https://www.twitch.tv/${encodeURIComponent(tw)}`),
       fetchText(`https://decapi.me/twitch/uptime/${encodeURIComponent(tw)}`),
