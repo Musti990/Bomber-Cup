@@ -31,8 +31,8 @@ export async function allTimeList() {
 }
 
 /** Nach einem Cup: in die Chronik eintragen (zählt damit auch in der All-Time-Statistik) */
-export async function addWin(team) {
-  return addCup(team);
+export async function addWin(team, special = null) {
+  return addCup(team, special);
 }
 
 /** Eine Nachricht mit bis zu 10 Bildern posten und die alte (panels[slot]) ersetzen */

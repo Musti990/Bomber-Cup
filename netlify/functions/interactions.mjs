@@ -730,6 +730,19 @@ async function manualCup(i, context) {
   const { viennaParts } = await import("../lib/time.mjs");
   const { signupChannelFor, DAYS: WD } = await import("../lib/data.mjs");
   const cfgA = await getConfig(), wd = viennaParts(kickoff).weekday;
+  // 🎄 Special Cup: eigener Kanal „Anmeldung-Special“, jeder Wochentag, darf sich zeitlich nicht mit einem anderen Cup überschneiden
+  if (o.special) {
+    const sx = cfgA.channels.signupx;
+    if (!sx) return eph("❌ Es gibt noch keinen Kanal **Anmeldung-Special**. Bitte zuerst anlegen (`/cup-einrichten alles`).");
+    const clash = (await F.allTournaments()).find((t) => t.channelId !== sx && !["fertig", "abgesagt", "geloescht"].includes(t.status) && Math.abs((t.times?.kickoff || 0) - kickoff) < 6 * 3600000);
+    if (clash) return eph(`❌ Der Special Cup würde sich mit **${clash.name}** überschneiden. Bitte einen anderen Tag oder eine andere Uhrzeit wählen.`);
+    return background(i, context, async () => {
+      let t = await F.launchTournament({ channelId: sx, name: o.name.trim(), times: F.timesFromKickoff(kickoff) });
+      const { value } = await mutate(tKey(sx), (x) => { x.special = true; });
+      await F.refreshSignup(value);
+      return `✅ 🎄 Special Cup **${t.name}** ist erstellt – Anmeldung in <#${sx}>. Er bekommt keine Cup-Nummer und steht in der Chronik mit eigenem Schild.`;
+    });
+  }
   const dayCh = signupChannelFor(cfgA.channels, wd);
   if (!dayCh && (cfgA.channels.signup5 || cfgA.channels.signup6)) return eph(`❌ Für **${WD[wd - 1]}** gibt es keinen Anmelde-Kanal – Cups gibt es am **Freitag** und **Samstag**. Bitte das Datum prüfen.`);
   return background(i, context, async () => {

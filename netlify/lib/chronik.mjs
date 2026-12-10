@@ -42,7 +42,7 @@ export async function addCup(winner, special = null) {
   await chronik();
   const { result } = await mutate("chronik", (s) => {
     const known = s.cups.find((c) => key(c.winner) === key(winner));
-    const nr = Math.max(0, ...s.cups.map((c) => c.nr || 0)) + 1;
+    const nr = special ? null : Math.max(0, ...s.cups.map((c) => c.nr || 0)) + 1; // Special Cups: ohne Nummer
     const entry = { nr, winner: known ? known.winner : winner, special, at: Date.now() };
     s.cups.push(entry);
     s.updated = Date.now();

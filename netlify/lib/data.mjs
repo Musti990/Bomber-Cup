@@ -132,6 +132,7 @@ export const BASE_CHANNEL_TYPES = {
 export const CHANNEL_TYPES = {
   signup5: "Anmeldung Freitag",
   signup6: "Anmeldung Samstag",
+  signupx: "Anmeldung Special (Special Cups)",
   reg: "Team-registrieren",
   team: "Meine-Mannschaft",
   over: "Mannschaftsübersicht",

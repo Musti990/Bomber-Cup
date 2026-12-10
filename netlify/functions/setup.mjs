@@ -47,6 +47,7 @@ const COMMANDS = [
     options: [
       { type: 3, name: "name", description: "Name des Turniers", required: true, max_length: 60 },
       { type: 3, name: "anpfiff", description: "Anpfiff, z. B. 31.10.2026 21:00", required: true },
+      { type: 5, name: "special", description: "Special Cup: eigener Kanal, jeder Wochentag, ohne Cup-Nummer" },
     ],
   },
   { name: "cup-ergebnis", description: "Ergebnis deines Spiels melden" },

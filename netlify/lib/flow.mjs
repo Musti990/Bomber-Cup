@@ -812,7 +812,7 @@ async function finishCup(t, cfg) {
     const badgesBefore = await BD.snapshot().catch(() => ({}));
     await TR.recordCup(t);
     await BD.announceNew(badgesBefore).catch((e) => console.error("Abzeichen:", e));
-    try { const AT = await import("./alltime.mjs"); await AT.addWin(t.champion); /* Anzeige: am nächsten Morgen (1x pro Tag) */ } catch (e) { console.error("All-Time:", e); }
+    try { const AT = await import("./alltime.mjs"); await AT.addWin(t.champion, t.special ? t.name : null); /* Anzeige: am nächsten Morgen (1x pro Tag) */ } catch (e) { console.error("All-Time:", e); }
     await refreshTeamStats().catch(() => {});
     await TR.refreshTrophyPanel();
   }
@@ -826,7 +826,7 @@ async function finishCup(t, cfg) {
   await refreshSignup(t);
   if (hofCh) {
     // Cup-Nummer: der Cup steht schon in der Chronik (addWin oben) → höchste Nummer; Test-Cup: die nächste
-    const cupNr = await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + (t.test ? 1 : 0)).catch(() => null);
+    const cupNr = t.special ? null : await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + (t.test ? 1 : 0)).catch(() => null);
     const { hofPodiumImage } = await import("./hofpodium.mjs"); // erst hier laden, damit der Bot auch ohne Bild-Modul startet
     const img = await hofPodiumImage({
       podium: t.podium.map((c) => ({ club: c })), cupNr: cupNr || null,
