@@ -417,7 +417,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   return {
     flags: V2,
     components: [box(
-      gallery(`${site()}/banner-anmeldung.jpg`),
+      gallery(`${site()}/${t.banner && /^[a-z0-9-]+\.jpg$/.test(t.banner) ? t.banner : "banner-anmeldung.jpg"}`), // eigenes Bild je Cup (z. B. Special-Cup-Plakat)
       txt(head),
       line(),
       txt(format),
