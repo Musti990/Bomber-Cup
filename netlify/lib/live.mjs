@@ -1,7 +1,7 @@
 // =========================================================
 // 🟢 Live-Anzeige im Kanal „Streams“
 // Alle 2 Minuten wird geprüft, welche eingetragenen Streams gerade live sind:
-// - Twitch: über den kostenlosen Dienst decapi.me (ohne Anmeldung)
+// - Twitch: über die öffentliche Kanal-Seite (ohne Anmeldung), Ersatz: decapi.me
 // - YouTube: über die öffentliche Seite „/live“ des Kanals
 // Kick und TikTok werden (noch) nicht geprüft und bleiben rot.
 // Klappt eine Abfrage nicht, bleibt der letzte bekannte Stand stehen.
@@ -49,7 +49,19 @@ export function parseDecapi(text) {
 
 export async function checkOne(url) {
   const tw = twitchLogin(url);
-  if (tw) return parseDecapi(await fetchText(`https://decapi.me/twitch/uptime/${encodeURIComponent(tw)}`));
+  if (tw) {
+    // Zwei Quellen, live sobald EINE „live“ sagt: die öffentliche Twitch-Seite („isLiveBroadcast“:true)
+    // und decapi.me. Beide liegen allein manchmal daneben (decapi meldete kleine Kanäle fälschlich offline,
+    // die Seite enthält die Angabe nicht bei jedem Abruf).
+    const [page, dec] = await Promise.all([
+      fetchText(`https://www.twitch.tv/${encodeURIComponent(tw)}`),
+      fetchText(`https://decapi.me/twitch/uptime/${encodeURIComponent(tw)}`),
+    ]);
+    const p = page && page.length > 50000 ? /"isLiveBroadcast":true/.test(page) : null, d = parseDecapi(dec);
+    if (p === true || d === true) return true;
+    if (p === false || d === false) return false;
+    return null;
+  }
   const yt = youtubePath(url);
   if (yt) {
     const html = await fetchText(`https://www.youtube.com/${yt}/live`, { "Accept-Language": "de-DE", Cookie: "SOCS=CAI; CONSENT=PENDING+987" });
