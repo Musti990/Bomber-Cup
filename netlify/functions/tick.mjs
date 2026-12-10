@@ -35,6 +35,7 @@ export default async () => {
   await step("Mod-Log Protokoll", async () => (await import("../lib/moderation.mjs")).auditToModlog());
   await step("Benachrichtigungen löschen", () => runAutoDelete());
   await step("Kurze Nachrichten löschen", async () => (await import("../lib/flow.mjs")).runTempDeletes());
+  await step("Streams live", async () => { if (await (await import("../lib/live.mjs")).updateLive()) await (await import("../lib/flow.mjs")).refreshStreams(); }); // alle 2 Min.
   await step("Admin-Panel", async () => (await import("../lib/flow.mjs")).refreshAdminPanel());
   await step("Rollen-Warteschlange", () => processQueue(Math.max(3000, 26000 - (Date.now() - start))));
 };
