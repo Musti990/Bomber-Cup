@@ -36,6 +36,7 @@ const PLAN = [
   { key: "goodbye", name: "🚪・" + fancy("Tschuess"), cat: "info", prof: "entry" },
   { key: "rules", name: "📜・" + fancy("Regelwerk"), cat: "info", prof: "entry" },
   { key: "roles", name: "🎭・" + fancy("Rollenauswahl"), cat: "info", prof: "entry" },
+  { key: "invite", name: "🔗・" + fancy("Einladungslink"), cat: "info", prof: "entry" }, // dauerhafter Server-Link
   { key: "reg", name: "✍️・" + fancy("Team-registrieren"), cat: "teams", prof: "managers" },
   { key: "team", name: "🛡️・" + fancy("Meine-Mannschaft"), cat: "teams", prof: "managers" },
   { key: "over", name: "👥・" + fancy("Mannschaftsuebersicht"), cat: "teams", prof: "members" },
@@ -113,7 +114,7 @@ export function detectKey(rawName) {
   if (sd >= 0) return "signup" + (sd + 1);
   const day = DAYS.findIndex((d) => n === d.toLowerCase());
   if (day >= 0) return "day" + (day + 1);
-  const map = [["anmeldungspecial", "signupx"], ["spielerchat", "pchat"], ["aushilfegesucht", "mkhelp"], ["spielersuche", "mkplayers"], ["freundschaftsspiele", "mkfriendly"], ["aushilfesucht", "mkoffer"], ["vereinssuche", "mkclub"], ["ticketarchiv", "tkarchiv"], ["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
+  const map = [["einladungslink", "invite"], ["anmeldungspecial", "signupx"], ["spielerchat", "pchat"], ["aushilfegesucht", "mkhelp"], ["spielersuche", "mkplayers"], ["freundschaftsspiele", "mkfriendly"], ["aushilfesucht", "mkoffer"], ["vereinssuche", "mkclub"], ["ticketarchiv", "tkarchiv"], ["alltime", "alltime"], ["modlog", "modlog"], ["botlog", "botlog"], ["auditlog", "auditlog"], ["teamlog", "teamlog"], ["vmchat", "vmchat"], ["vminfos", "vminfo"], ["vmblacklist", "vmblack"], ["feedback", "feedback"], ["streams", "streams"], ["adminpanel", "adminpanel"], ["eastatus", "eastatus"], ["eaabbrueche", "eaabort"], ["anmeldung", "signup"], ["adminchat", "adminchat"], ["support", "support"], ["teamofthetournament", "tott"], ["tott", "tott"], ["willkommen", "welcome"], ["tschuess", "goodbye"], ["abschied", "goodbye"], ["rollenauswahl", "roles"], ["benachrichtigung", "notify"], ["regelwerk", "rules"], ["premium", "premium"], ["registrieren", "reg"], ["meinemannschaft", "team"], ["mannschaftsuebersicht", "over"], ["livespielplan", "live"], ["halloffame", "hof"], ["sperrliste", "ban"], ["teamsperren", "banteam"], ["spielersperren", "ban"], ["turnierleitung", "log"]];
   for (const [kw, key] of map) if (n.includes(kw)) return key;
   if (n.includes("statistiken") && !n.includes("team")) return "playerstats";
   if (n === "regeln") return "rules";
