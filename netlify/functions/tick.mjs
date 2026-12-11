@@ -14,6 +14,7 @@ export default async () => {
   // Mitglieder zuerst laden und begrüßen, damit die Willkommensnachricht nicht hinter langen Schritten wartet
   let members = null;
   await step("Mitglieder laden", async () => { members = await listMembers(); });
+  await step("Premium-Teams", async () => { const { getClubs } = await import("../lib/store.mjs"); await (await import("../lib/premium.mjs")).premiumClubNames(await getClubs()); }); // für 💎 statt 🟢
   await step("Willkommen", () => welcomeNewMembers(members));
   await step("Tschüss", () => goodbyeLeftMembers(members));
   await step("Einrichtung", () => processSetupJobs(18000)); // geplante Funktionen dürfen länger laufen (bis 30 s)

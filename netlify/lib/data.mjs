@@ -21,10 +21,13 @@ export const LEAGUES = [
 export const CLUBS = LEAGUES.flatMap((l, li) => l.clubs.map((name) => ({ name, league: l.name, li, code: l.code, flag: l.flag })));
 const BY_NAME = Object.fromEntries(CLUBS.map((c, i) => [c.name, { ...c, idx: i }]));
 // Eigene Teams: kein fester Verein → Standardwerte
-export const club = (name) => BY_NAME[name] || { name, league: "Eigenes Team", flag: "🛡️" };
+export const club = (name) => BY_NAME[name] || { name, league: "Eigenes Team", flag: "🟢" };
 export const clubIndex = (name) => BY_NAME[name]?.idx;
 export const isFreilos = (name) => String(name).startsWith("Freilos");
-export const flagOf = (name) => (isFreilos(name) ? "🎟️" : "🛡️");
+/** Premium-Teams (wird bei jeder Premium-Abfrage aktualisiert) → bekommen 💎 statt 🟢 */
+export const PREMIUM_TEAMS = new Set();
+export function setPremiumTeams(names) { PREMIUM_TEAMS.clear(); for (const n of names) PREMIUM_TEAMS.add(n); }
+export const flagOf = (name) => (isFreilos(name) ? "🎟️" : PREMIUM_TEAMS.has(name) ? "💎" : "🟢"); // Team-Zeichen (vorher 🛡️ – sah dem 💎 zu ähnlich)
 /** Kurzname für Spitznamen: "FC Barcelona" → "Barcelona" */
 export function shortClub(name) {
   return String(name).replace(/^(1\. FC|FC|AC|AS|SC|RC|RCD|OGC|OSC|SSC|CFC|US|UD|AJ|HSC|TSG|VfB|VfL|AFC)\s+/, "");

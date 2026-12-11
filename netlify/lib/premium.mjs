@@ -92,6 +92,7 @@ export async function premiumClubNames(clubs) {
   for (const [name, c] of Object.entries(clubs || {})) {
     if ([c.manager, ...coIds(c)].some((u) => u && active.has(u))) out.add(name);
   }
+  try { (await import("./data.mjs")).setPremiumTeams(out); } catch { /* egal */ }
   return out;
 }
 
