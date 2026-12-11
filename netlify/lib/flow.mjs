@@ -1,7 +1,7 @@
 // Abläufe mit Discord-Auswirkungen: Posts, Rollen, Phasenwechsel.
 import { coList, coIds, isCo, setCos, leadIds, isLead } from "./co.mjs";
 import { get, set, del, mutate, keys, getConfig, getClubs, tKey } from "./store.mjs";
-import { sendMessage, editMessage, upsertMessage, sendWithFile, deleteMessage } from "./discord.mjs";
+import { sendMessage, editMessage, upsertMessage, sendWithFile, deleteMessage, messageExists } from "./discord.mjs";
 import { enqueue } from "./roles.mjs";
 import * as T from "./tournament.mjs";
 import * as V from "./views.mjs";
@@ -637,11 +637,15 @@ async function refreshLiveGroups(t, cfg) {
     const payload = { content: `📺 **Gruppe ${g.name}** · ${t.status === "checkin" ? "Check-in läuft" : `Spieltag ${r}`} – aktualisiert sich automatisch`, components: t.status === "gruppen" ? roundButtons(t, g.name, r) : [] };
     let id = ids[g.name];
     const ok = id ? await editWithFile(ch, id, payload, file, img) : null;
-    if (!ok) { const m = await sendWithFile(ch, payload, file, img); if (!m?.id) continue; id = m.id; }
+    if (!ok) {
+      // Bearbeiten ging nicht: nur neu posten, wenn die alte Nachricht wirklich weg ist (sonst z. B. Rate-Limit → nächstes Mal nochmal versuchen, NICHT doppelt posten)
+      if (id && (await messageExists(ch, id)) !== false) continue;
+      const m = await sendWithFile(ch, payload, file, img); if (!m?.id) continue; id = m.id;
+    }
     ids[g.name] = id; sigs[g.name] = sig; changed = true;
   }
   const oldBig = t.msgs.liveImg, oldTxt = t.msgs.live;
-  if (changed || oldBig || oldTxt) await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroups = ids; x.msgs.liveSig = sigs; x.msgs.liveImg = null; x.msgs.live = null; });
+  if (changed || oldBig || oldTxt) await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroups = { ...(x.msgs.liveGroups || {}), ...ids }; x.msgs.liveSig = { ...(x.msgs.liveSig || {}), ...sigs }; x.msgs.liveImg = null; x.msgs.live = null; });
   // altes Gesamtbild / alte Text-Version weg
   if (oldBig) await deleteMessage(ch, oldBig).catch(() => {});
   if (oldTxt) await deleteMessage(ch, oldTxt).catch(() => {});
@@ -676,7 +680,16 @@ async function finalizeLiveGroups(t, cfg) {
   await mutate(tKey(t.channelId), (x) => { x.msgs.liveGroupsFinal = true; });
 }
 
-export async function refreshLive(t) {
+/** Live-Spielplan: immer nur EINE Aktualisierung gleichzeitig (sonst posten zwei gleichzeitig neue Bilder) – mit frischem Stand */
+let liveChain = Promise.resolve(), livePending = null;
+export function refreshLive(t) {
+  if (livePending) return livePending; // schon eine Aktualisierung in der Warteschlange → die nimmt den neuesten Stand mit
+  const run = liveChain.then(async () => { livePending = null; const fresh = (await get(tKey(t.channelId))) || t; return refreshLiveNow(fresh); });
+  livePending = run;
+  liveChain = run.catch(() => {});
+  return run;
+}
+async function refreshLiveNow(t) {
   const cfg = await getConfig();
   if (!cfg.channels.live) return;
   if (t.groups?.length && (t.status === "checkin" || t.status === "gruppen")) {
@@ -695,6 +708,7 @@ export async function refreshLive(t) {
     const payload = { content: `📺 **Live-Spielplan · ${t.name}** – aktualisiert sich automatisch` };
     let id = t.msgs.liveImg;
     const ok = id ? await editWithFile(cfg.channels.live, id, payload, "live-spielplan.png", img) : null;
+    if (!ok && id && (await messageExists(cfg.channels.live, id)) !== false) return; // nicht doppelt posten (z. B. Rate-Limit)
     if (!ok) { const m = await sendWithFile(cfg.channels.live, payload, "live-spielplan.png", img); id = m?.id || null; }
     if (id && id !== t.msgs.liveImg) {
       if (t.msgs.live) await deleteMessage(cfg.channels.live, t.msgs.live).catch(() => {}); // alte Text-Version weg

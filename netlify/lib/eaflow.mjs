@@ -11,7 +11,8 @@ import { allTournaments, afterResult, resultChannelOf, sendTemp } from "./flow.m
 import { isFreilos, flagOf } from "./data.mjs";
 import * as EA from "./ea.mjs";
 
-const MAX_TRIES = 20;            // pro Spiel ca. 20 Minuten lang nach den EA-Daten suchen
+const MAX_TRIES = 20;            // pro Spiel erst ca. 20 Minuten lang jede Minute nach den EA-Daten suchen …
+const SLOW_GAP = 5 * 60000;      // … danach weiter alle 5 Minuten bis Cup-Ende (auch bei von Hand eingetragenen Ergebnissen)
 const SINCE_MARGIN = 5 * 60000;  // EA-Spiel darf bis 5 Min. vor Freigabe der Runde begonnen haben
 const WAIT_AFTER_FINAL = 20 * 60000; // spätestens 20 Min. nach dem Finale wird gepostet
 const RETRY_NOT_FOUND = 6 * 3600000, RETRY_ERROR = 30 * 60000;
@@ -170,7 +171,7 @@ async function checkTournament(t, left) {
   }
 
   // 2) Beendete Spiele, zu denen noch EA-Daten fehlen
-  const cand = t.matches.filter((m) => m.status === "fertig" && !m.ff && !isFreilos(m.home) && !isFreilos(m.away) && !s.links[m.id] && (s.tries[m.id] || 0) < MAX_TRIES);
+  const cand = t.matches.filter((m) => m.status === "fertig" && !m.ff && !isFreilos(m.home) && !isFreilos(m.away) && !s.links[m.id] && ((s.tries[m.id] || 0) < MAX_TRIES || (t.status !== "fertig" && Date.now() - (s.lastTry?.[m.id] || 0) >= SLOW_GAP)));
 
   if (cand.length) {
     let clubs = await getClubs();
@@ -197,7 +198,8 @@ async function checkTournament(t, left) {
     }
     if (missed.length || found.length) {
       ({ value: s } = await mutateState(t, (x) => {
-        for (const id of missed) { x.tries[id] = (x.tries[id] || 0) + 1; if (x.tries[id] === MAX_TRIES) (x.gaveUp ||= []).push(id); }
+        x.lastTry ||= {};
+        for (const id of missed) { x.tries[id] = (x.tries[id] || 0) + 1; x.lastTry[id] = Date.now(); if (x.tries[id] === MAX_TRIES) (x.gaveUp ||= []).push(id); }
         for (const f of found) {
           if (x.links[f.id] || x.used.includes(f.eid)) continue;
           x.links[f.id] = f.eid; x.used.push(f.eid);
@@ -210,7 +212,7 @@ async function checkTournament(t, left) {
   // 2b) Spiele ohne EA-Daten (nach allen Versuchen) einmal melden
   if (s.gaveUp?.length) {
     const ids = s.gaveUp.filter((id) => !(s.gaveUpPosted || []).includes(id));
-    for (const id of ids) { const m = t.matches.find((z) => z.id === id); if (m) await eaStatusPost(`❌ **Keine EA-Daten · Spiel #${id}** ${m.home} ${m.h}:${m.a} ${m.away} – EA hat das Spiel nicht geliefert (andere Plattform/Modus, falscher Club oder nicht gespielt). Zählt nicht fürs TOTT.`); }
+    for (const id of ids) { const m = t.matches.find((z) => z.id === id); if (m) await eaStatusPost(`❌ **Keine EA-Daten · Spiel #${id}** ${m.home} ${m.h}:${m.a} ${m.away} – EA hat das Spiel bisher nicht geliefert (andere Plattform/Modus, falscher Club, abgebrochen oder nicht gespielt). Der Bot sucht bis Cup-Ende alle 5 Minuten weiter.`); }
     if (ids.length) ({ value: s } = await mutateState(t, (x) => { x.gaveUpPosted = [...(x.gaveUpPosted || []), ...ids]; }));
   }
 

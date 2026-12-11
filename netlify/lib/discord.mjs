@@ -89,6 +89,16 @@ export async function editWithFile(ch, id, payload, filename, buffer, type = "im
   return discord(`/channels/${ch}/messages/${id}`, "PATCH", undefined, { form });
 }
 
+/** Gibt es die Nachricht noch? true / false (gelöscht) / null (unklar, z. B. Rate-Limit) */
+export async function messageExists(ch, id) {
+  try {
+    const res = await fetch(API + `/channels/${ch}/messages/${id}`, { headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` } });
+    if (res.ok) return true;
+    if (res.status === 404) return false;
+    return null;
+  } catch { return null; }
+}
+
 const guild = () => process.env.DISCORD_GUILD_ID;
 export const addRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "PUT", undefined, { reason });
 export const removeRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "DELETE", undefined, { reason });
