@@ -46,17 +46,20 @@ export const koMin = (groups) => { let n = 4; while (n < 2 * groups) n *= 2; ret
  * top = so viele Plätze pro Gruppe komplett weiter, ex = so viele Beste des nächsten Platzes zusätzlich.
  * Zu kleine Wunschgröße → die kleinste passende; zu große (zu wenige Teams) → die nächstkleinere.
  */
-export function koRule(fmt, choice = 0) {
+// Neue Regel (ko32): 48–60 Teams (8–10 Gruppen) → automatisch Sechzehntelfinale (32):
+// 48 = Platz 1–4 · 54 = Platz 1–3 + 5 beste Vierte · 60 = Platz 1–3 + 2 beste Vierte. Gilt nur für Cups, die das Merkmal ko32 haben.
+export const autoKo = (G, ko32 = false) => (ko32 && G >= 8 && G <= 10 ? 32 : koMin(G));
+export function koRule(fmt, choice = 0, ko32 = false) {
   const f = FORMATS[fmt];
   if (!f) return null;
-  const G = f.g.length, MAX_TOP = 4, min = koMin(G);
+  const G = f.g.length, MAX_TOP = 4, min = autoKo(G, ko32);
   let ko = Math.max(min, Number(choice) || 0);
   while (ko > min && ko > G * MAX_TOP) ko /= 2;
   const top = Math.min(MAX_TOP, Math.floor(ko / G)), ex = ko - top * G;
   return { g: f.g, top, ex, ko, choice: Number(choice) || 0, reduced: !!Number(choice) && ko !== Number(choice) };
 }
 // K.-o.-Größe bei „Automatisch“ (nur noch zur Anzeige)
-export const KO_SIZE = Object.fromEntries(FORMAT_KEYS.map((n) => [n, koMin(FORMATS[n].g.length)]));
+export const KO_SIZE = Object.fromEntries(FORMAT_KEYS.map((n) => [n, autoKo(FORMATS[n].g.length, true)]));
 const PLACE = ["Gruppensieger", "Zweite", "Dritte", "Vierte", "Fünfte"];
 /** „Platz 1 + 2 + 4 beste Dritte“ – für Anzeigen */
 export function koRuleText(d) {

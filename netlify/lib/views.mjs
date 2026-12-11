@@ -352,7 +352,7 @@ function formatBlock(n, closed, t = null) {
     return `${"▰".repeat(fill)}${"▱".repeat(10 - fill)} noch **${to - n} ${to - n === 1 ? "Mannschaft" : "Mannschaften"}** bis zum **${to}er**`;
   };
   if (!f) return `**⚠️ Noch kein Format**\nMindestens **${MIN_TEAMS} Mannschaften** nötig, damit der Cup stattfindet.\n${prog(0, MIN_TEAMS)}`;
-  const d = closed && t?.rule ? t.rule : koRule(f, t?.koChoice || 0), mixed = new Set(d.g).size > 1;
+  const d = closed && t?.rule ? t.rule : koRule(f, t?.koChoice || 0, !!t?.ko32), mixed = new Set(d.g).size > 1;
   const grid = d.g.map((s, k) => `\`${GROUP_NAMES[k]}\` ${Array.from({ length: s }, (_, p) => (p < d.top ? SQ.g : p === d.top && d.ex ? SQ.y : SQ.x)).join("")}`);
   const rows = [];
   for (let i = 0; i < grid.length; i += 2) rows.push(grid.slice(i, i + 2).join("   "));
@@ -396,7 +396,7 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   if (!f) {
     format = `### 🎯 Turnier-Format\n⚠️ **Noch kein Format** – mindestens ${MIN_TEAMS} Teams nötig.\n${fuse(n / MIN_TEAMS)}\n**${n} von ${MIN_TEAMS}** · noch ${MIN_TEAMS - n} bis der Cup stattfindet`;
   } else {
-    const d = closed && t.rule ? t.rule : koRule(f, t?.koChoice || 0);
+    const d = closed && t.rule ? t.rule : koRule(f, t?.koChoice || 0, !!t?.ko32);
     const size = closed ? playing.length || f : f;
     format = `### 🎯 Turnier-Format\n**${size} Teams · ${d.g.length} Gruppen à 6 · danach ${KO_NAME[d.ko]}**\nWeiter: ${koRuleText(d)}`;
     if (!closed) format += next ? `\n${fuse((n - f) / (next - f))}\n**${n} angemeldet** · ${f}er-Feld steht · noch ${next - n} bis zum ${next}er-Feld` : `\n${fuse(1)}\nMaximales Feld erreicht – weitere Teams kommen auf die Nachrückerliste`;

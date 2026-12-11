@@ -58,7 +58,7 @@ export function adminPanel(t, cups = [], koChoice = 0) {
 
 /** ⚔️ K.-o.-Modus wählen: Übersicht, was bei welcher Teamzahl passiert */
 export function koTable(choice = 0) {
-  return FORMAT_KEYS.map((n) => { const d = koRule(n, choice); return `• **${n} Teams** (${d.g.length} Gruppen) → **${KO_NAME[d.ko]}** · ${koRuleText(d)}${d.reduced ? (d.ko > d.choice ? " ⚠️ größer, damit Platz 1 + 2 weiterkommen" : " ⚠️ kleiner, weil zu wenige Teams") : ""}`; }).join("\n");
+  return FORMAT_KEYS.map((n) => { const d = koRule(n, choice, true); return `• **${n} Teams** (${d.g.length} Gruppen) → **${KO_NAME[d.ko]}** · ${koRuleText(d)}${d.reduced ? (d.ko > d.choice ? " ⚠️ größer, damit Platz 1 + 2 weiterkommen" : " ⚠️ kleiner, weil zu wenige Teams") : ""}`; }).join("\n");
 }
 export function koPick(cur = 0, t = null) {
   const desc = { 0: "Empfohlen: kleinste Runde, Platz 1 + 2 immer weiter", 4: "Halbfinale – nur bei 12 Teams möglich", 8: "1/4-Finale – bis 24 Teams", 16: "1/8-Finale – bis 48 Teams", 32: "1/16-Finale – ab 30 Teams" };

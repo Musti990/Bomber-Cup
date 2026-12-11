@@ -10,12 +10,13 @@ export const koSizeOfRound = (t, r = t.koRound) => Math.max(2, Math.round((t.koS
 export function ruleOf(t) {
   if (t.rule) return t.rule;
   const f = t.fmt ?? fmtOf(t.reg?.length || 0);
-  return koRule(f, t.koChoice || 0) || { g: (t.groups || []).map((g) => g.size), top: 2, ex: 0, ko: t.koSize || 4, choice: 0 };
+  return koRule(f, t.koChoice || 0, !!t.ko32) || { g: (t.groups || []).map((g) => g.size), top: 2, ex: 0, ko: t.koSize || 4, choice: 0 };
 }
 
 export function createTournament({ channelId, name, day, date, times }) {
   return {
     channelId, name, day, date, times, // times: { close, checkinEnd, kickoff } als Zeitstempel
+    ko32: true, // neue K.-o.-Regel (48–60 Teams → 32er-K.-o.); ältere Cups haben das Merkmal nicht
     status: "anmeldung", // anmeldung → checkin → gruppen → ko → fertig | abgesagt | geloescht
     reg: [], fmt: null, playing: [], wait: [], waitChecked: [],
     groups: [], matches: [], checked: [], out: [],
@@ -85,7 +86,7 @@ export function closeAndDraw(t, prio = new Set(), koChoice = t.koChoice || 0) {
   if (!f) { t.status = "abgesagt"; return { cancelled: true }; }
   t.fmt = f;
   t.koChoice = Number(koChoice) || 0;
-  t.rule = koRule(f, t.koChoice);
+  t.rule = koRule(f, t.koChoice, !!t.ko32);
   // Echte Mannschaften zuerst, Freilose füllen nur auf
   // 💎 Premium-Vereine haben Vorrang (kommen vor allen anderen ins Feld)
   t.premium = t.reg.filter((c) => prio.has(c));
