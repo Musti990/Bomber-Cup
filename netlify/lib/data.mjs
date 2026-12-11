@@ -82,18 +82,18 @@ export const signupChannelFor = (channels = {}, weekday) => channels["signup" + 
 /** Alle Anmelde-Kanäle (auch der alte einzelne, falls noch verknüpft) */
 export const signupChannels = (channels = {}) => [...SIGNUP_DAYS.map((d) => channels["signup" + d]), channels.signup].filter(Boolean);
 
-export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/16-Finale", 64: "1/32-Finale", 128: "1/64-Finale" };
+export const KO_NAME = { 2: "Finale", 4: "Halbfinale", 8: "1/4-Finale", 16: "1/8-Finale", 32: "1/32-Finale", 64: "1/64-Finale", 128: "1/128-Finale" }; // Runde mit 32 Teams heißt beim Bomber Cup „1/32-Finale“ (eigene Kanäle)
 
-/** K.-o.-Runden mit eigenem Kanalpaar (Freigabe + Ergebnisse): Teams in der Runde → 1/16-, 1/8-, 1/4-Finale, Halbfinale, Finale (+ Platz 3) */
+/** K.-o.-Runden mit eigenem Kanalpaar (Freigabe + Ergebnisse): Teams in der Runde → 1/32-, 1/8-, 1/4-Finale, Halbfinale, Finale (+ Platz 3) */
 export const KO_ROUND_SIZES = [32, 16, 8, 4, 2];
 /** Kanalnamen: Discord löscht „/“ aus Kanalnamen → Bruchstrich „⁄“ (sieht gleich aus) */
 export const koChanName = (size) => String(KO_NAME[size] || "KO").replace("/", "⁄");
 export const koResChanName = (size) => (size >= 8 ? koChanName(size).replace("-Finale", "") : koChanName(size)) + "-Ergebnisse";
 
 export const GROUP_NAMES = "ABCDEFGHIJKLMN".split(""); // bis zu 14 Gruppen à 6 = 84 Teams
-export const ROUND_ROLES = ["1/16-Finale", "1/8-Finale", "1/4-Finale", "Halbfinale", "Finale", "Spiel um Platz 3"];
+export const ROUND_ROLES = ["1/32-Finale", "1/8-Finale", "1/4-Finale", "Halbfinale", "Finale", "Spiel um Platz 3"];
 // Frühere Namen (für bestehende Rollen auf dem Server: werden beim Einrichten umbenannt)
-export const OLD_ROUND_NAMES = { Sechzehntelfinale: "1/16-Finale", Achtelfinale: "1/8-Finale", Viertelfinale: "1/4-Finale" };
+export const OLD_ROUND_NAMES = { Sechzehntelfinale: "1/32-Finale", Achtelfinale: "1/8-Finale", Viertelfinale: "1/4-Finale" };
 export const BASE_ROLES = ["Turnierleitung", "Manager", "Spieler"];
 
 /** Kanal-Typen für /cup-einrichten kanal */
@@ -104,7 +104,7 @@ export const BASE_CHANNEL_TYPES = {
   roles: "Rollenauswahl",
   teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
   vmchat: "VM-Chat (VM + Co-VM)", vminfo: "VM-Infos (Turnierleitung → VMs)", vmblack: "VM-Blacklist (VMs warnen vor Spielern)", feedback: "Feedback (alle schreiben)", streams: "Streams (Liste der Stream-Links)",
-  ko32: "1/16-Finale (Freigabe)", kr32: "1/16-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale (Freigabe)", kr2: "Finale (Ergebnisse)", ko3: "Spiel um Platz 3 (Freigabe)", kr3: "Spiel um Platz 3 (Ergebnisse)",
+  ko32: "1/32-Finale (Freigabe)", kr32: "1/32-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale (Freigabe)", kr2: "Finale (Ergebnisse)", ko3: "Spiel um Platz 3 (Freigabe)", kr3: "Spiel um Platz 3 (Ergebnisse)",
   rules: "Regelwerk",
   invite: "Einladungslink (dauerhafter Server-Link)",
   premium: "Premium (Infos)",
@@ -151,7 +151,7 @@ export const CHANNEL_TYPES = {
   roles: "Rollenauswahl",
   teamlog: "Team-Log (nur Admins: neue Teams, An-/Abmeldungen)",
   vmchat: "VM-Chat (VM + Co-VM)", vminfo: "VM-Infos (Turnierleitung → VMs)", vmblack: "VM-Blacklist (VMs warnen vor Spielern)", feedback: "Feedback (alle schreiben)", streams: "Streams (Liste der Stream-Links)",
-  ko32: "1/16-Finale (Freigabe)", kr32: "1/16-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale (Freigabe)", kr2: "Finale (Ergebnisse)", ko3: "Spiel um Platz 3 (Freigabe)", kr3: "Spiel um Platz 3 (Ergebnisse)",
+  ko32: "1/32-Finale (Freigabe)", kr32: "1/32-Finale (Ergebnisse)", ko16: "1/8-Finale (Freigabe)", kr16: "1/8-Finale (Ergebnisse)", ko8: "1/4-Finale (Freigabe)", kr8: "1/4-Finale (Ergebnisse)", ko4: "Halbfinale (Freigabe)", kr4: "Halbfinale (Ergebnisse)", ko2: "Finale (Freigabe)", kr2: "Finale (Ergebnisse)", ko3: "Spiel um Platz 3 (Freigabe)", kr3: "Spiel um Platz 3 (Ergebnisse)",
   ko: "KO-Phase",
   kor: "KO-Phase · Ergebnisse",
   log: "Turnierleitung (Log)",

@@ -519,7 +519,7 @@ const P = [
   ["Halbfinale – nur bei 12 Teams möglich", "Semi-finals – only possible with 12 teams", "Yarı final – sadece 12 takımla mümkün"],
   ["1/4-Finale – bis 24 Teams", "1/4 final – up to 24 teams", "1/4 final – 24 takıma kadar"],
   ["1/8-Finale – bis 48 Teams", "1/8 final – up to 48 teams", "1/8 final – 48 takıma kadar"],
-  ["1/16-Finale – ab 30 Teams", "1/16 final – from 30 teams", "1/16 final – 30 takımdan itibaren"],
+  ["1/32-Finale – ab 30 Teams", "1/32 final – from 30 teams", "1/32 final – 30 takımdan itibaren"],
 
   // ---------- Admin-Panel: Ergebnis bearbeiten / festlegen ----------
   ["📝 Ergebnisse bearbeiten geht in der **Gruppenphase** (jedes Gruppenspiel) und in der **K.-o.-Phase** (aktuelle Runde).", "📝 Editing results works in the **group stage** (any group match) and in the **knockout stage** (current round).", "📝 Sonuç düzenleme **grup aşamasında** (her grup maçı) ve **eleme aşamasında** (mevcut tur) yapılabilir."],
