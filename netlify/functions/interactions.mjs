@@ -249,6 +249,14 @@ async function adminPanelClick(i, context, cfg) {
   let id = i.data.custom_id; const ch = await cupChannel(cfg);
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
   if (id.startsWith("adm:delok:")) { const enc = id.slice(10); id = "adm:delok"; i = { ...i, data: { ...i.data, custom_id: "adm:delok:" + enc } }; }
+  // ↩️ Team wieder reinnehmen (nicht eingecheckt / durch Freilos ersetzt)
+  if (id === "adm:back" || id === "adm:backpick") {
+    const t = await F.currentCup();
+    if (!t || t.status !== "gruppen") return id === "adm:back" ? eph("↩️ Das geht nur in der **Gruppenphase**.") : { type: 7, data: { content: "↩️ Das geht nur in der **Gruppenphase**.", components: [] } };
+    if (id === "adm:back") return eph("", AP.readmitPick(t));
+    const club = i.data.values?.[0];
+    return background(i, context, async () => (await F.readmitTeam(t.channelId, club, uidOf(i))).text, { update: true });
+  }
   // 📝 Ergebnis bearbeiten · 🔁 Nachrücker (mehrstufige Auswahl)
   if (["adm:edit", "adm:editg", "adm:editm", "adm:sub", "adm:subg", "adm:subo", "adm:subn", "adm:subok", "adm:subtype"].includes(id)) {
     const t = await F.currentCup();

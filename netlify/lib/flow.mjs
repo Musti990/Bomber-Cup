@@ -403,6 +403,26 @@ export async function refreshAfterLateCheckin(t, g, club, uid) {
   await refreshLive(fresh);
 }
 
+/** ↩️ Turnierleitung nimmt ein Team wieder rein (nicht eingecheckt oder durch Freilos ersetzt) */
+export async function readmitTeam(channelId, club, byUid) {
+  const clubs = await getClubs();
+  const { value: t, result } = await mutate(tKey(channelId), (x) => {
+    const r = T.readmit(x, club);
+    x.members[club] = x.members[club]?.length ? x.members[club] : membersOf(clubs, club);
+    return r;
+  });
+  const cfg = await getConfig(), g = result.group;
+  await grantRoles(channelId, (t.members[club] || []).map((u) => ({ u, add: [cfg.roles.groups?.[g]], why: `Wieder dabei Gruppe ${g}` })));
+  botLog(`↩️ **Wieder reingenommen** Gruppe ${g}: ${club}${result.via ? ` (statt ${result.via})` : ""} · ${result.reopened} Spiele wieder offen (von <@${byUid}>)`);
+  const text = `↩️ **${V.esc(club)}** spielt wieder mit (Gruppe ${g}).${result.reopened ? ` ${result.reopened} kampflos gewertete ${result.reopened === 1 ? "Spiel ist" : "Spiele sind"} wieder offen und ${result.reopened === 1 ? "wird" : "werden"} normal gespielt.` : ""}`;
+  const gch = cfg.channels["g" + g];
+  if (gch) await sendMessage(gch, { content: text, allowed_mentions: { parse: [] } }).catch(() => {});
+  await refreshSignup(t);
+  await refreshGroupCheckin(t, g); await refreshGroupPlan(t, g); await refreshResultPanel(t, g);
+  await refreshLive(t);
+  return { ...result, text };
+}
+
 /** 🎟️ Durch Freilos ersetzt: Hinweis, Pläne/Ergebnisse/Live neu, ggf. nächste Runde */
 async function substituteFreilosEffects(t, oldC, newC, result, cfg, byUid) {
   botLog(`🎟️ **Freilos** ${result.ko || "Gruppe " + result.group}: ${oldC} durch ${newC} ersetzt (${byUid ? `von <@${byUid}>` : "automatisch, nicht eingecheckt"})`);

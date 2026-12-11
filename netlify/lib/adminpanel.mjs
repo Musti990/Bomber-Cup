@@ -48,13 +48,22 @@ export function adminPanel(t, cups = [], koChoice = 0) {
       footer: { text: "Nur Turnierleitung · Antworten siehst nur du" },
     }],
     components: [
-      row(b("Neuer Cup", "adm:new", "🆕", 3, !!t && ["anmeldung", "checkin", "gruppen", "ko"].includes(st)), b("Anmeldeschluss", "adm:close", "⏩", 1, st !== "anmeldung"), b("Check-in beenden", "adm:ciend", "✅", 1, st !== "checkin"), b("Cup abbrechen", "adm:cancel", "🛑", 4, !t || st === "fertig"), b("K.-o.-Modus", "adm:ko", "⚔️", 2)),
+      row(b("Neuer Cup", "adm:new", "🆕", 3, !!t && ["anmeldung", "checkin", "gruppen", "ko"].includes(st)), b("Anmeldeschluss", "adm:close", "⏩", 1, st !== "anmeldung"), (st === "gruppen" ? b("Team wieder reinnehmen", "adm:back", "↩️", 3) : b("Check-in beenden", "adm:ciend", "✅", 1, st !== "checkin")), b("Cup abbrechen", "adm:cancel", "🛑", 4, !t || st === "fertig"), b("K.-o.-Modus", "adm:ko", "⚔️", 2)),
       row(b("Team hinzufügen", "adm:add", "➕", 2), b("Team abmelden", "adm:rem", "➖", 2), b("Freilos +", "adm:fl+", "🎟️", 2), b("Freilos −", "adm:fl-", "🎟️", 2), b("Team auflösen", "adm:del", "🗑️", 4)),
       row(b("Offene Spiele", "adm:games", "📋", 2), b("Ergebnis festlegen", "adm:result", "✏️", 1), b("Ergebnis bearbeiten", "adm:edit", "📝", 1, !["gruppen", "ko"].includes(st)), b("EA verknüpfen", "adm:ea", "🔗", 2), b("TOTT posten", "adm:tott", "⭐", 2)),
       row(b("Nachrücker setzen", "adm:sub", "🔁", 3, !["checkin", "gruppen", "ko"].includes(st)), b("Sperren", "ban_start", "🚫", 4), b("Sperre aufheben", "ban_lift", "🔓", 2), b("Test-Cup", "adm:test", "🧪", 2), b("Test-Spiele ausspielen", "adm:testgo", "▶️", 2)),
       row(b("Kanäle säubern", "adm:clean", "🧹", 2), b("Panel posten", "adm:post", "📌", 2), b("Panels aktualisieren", "adm:panels", "🔄", 2), b("Rechte setzen", "adm:perms", "🔐", 2), b("Status", "adm:status", "📊", 2)),
     ],
   };
+}
+
+/** ↩️ Nicht eingecheckt / Freilos → Team wieder reinnehmen */
+export function readmitPick(t) {
+  const list = T.readmitCandidates(t);
+  if (!list.length) return { content: "↩️ Gerade gibt es kein Team, das nicht eingecheckt hat oder durch ein Freilos ersetzt wurde.", components: [] };
+  return { content: "**↩️ Welches Team soll wieder mitspielen?**\n-# Die kampflosen 0:3-Wertungen werden aufgehoben – die Spiele sind wieder offen und werden normal gespielt.", components: [
+    row({ type: 3, custom_id: "adm:backpick", placeholder: "Team wählen…", options: list.slice(0, 25).map((x) => ({ label: x.club.slice(0, 100), value: x.club.slice(0, 100), description: `Gruppe ${x.group} · ${x.via ? "ersetzt durch " + x.via : "nicht eingecheckt ❌"}`.slice(0, 100) })) }),
+  ] };
 }
 
 /** ⚔️ K.-o.-Modus wählen: Übersicht, was bei welcher Teamzahl passiert */

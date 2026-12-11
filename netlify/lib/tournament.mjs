@@ -200,7 +200,7 @@ function reopenForfeits(t, club, from) {
   for (const m of t.matches) {
     if (m.phase !== "gruppe" || !m.ff || m.round < from || (m.home !== club && m.away !== club)) continue;
     const opp = m.home === club ? m.away : m.home;
-    if (t.out.includes(opp) || isFreilos(opp)) continue;
+    if (t.out.includes(opp) || isFreilos(opp)) { m.h = m.home === club ? 3 : 0; m.a = m.away === club ? 3 : 0; continue; } // Gegner fehlt auch → kampflos 3:0 für das Team
     Object.assign(m, { h: null, a: null, pen: null, status: "offen", ff: false, reports: {} });
     delete m.pendingBy; delete m.pendingSince;
     n++;
@@ -386,6 +386,29 @@ export const koAlive = (t) => t.status !== "ko" ? [] : [...new Set(currentMatche
  * Gruppenphase und frühere Runden bleiben unverändert (Geschichte). Nachrücker: Warteliste oder jeder andere Verein,
  * der in der K.-o.-Phase nicht mehr dabei ist (auch in der Gruppe Ausgeschiedene).
  */
+/** ↩️ Wer kann von der Turnierleitung wieder reingenommen werden? (nicht eingecheckt ❌ oder durch Freilos ersetzt) */
+export function readmitCandidates(t) {
+  if (t.status !== "gruppen") return [];
+  const out = t.out.filter((c) => !isFreilos(c) && t.playing.includes(c)).map((c) => ({ club: c, via: null, group: groupOf(t, c) }));
+  const fl = (t.subs || []).filter((s) => s.freilos && s.group && !s.undone && t.playing.includes(s.new) && !t.playing.includes(s.old)).map((s) => ({ club: s.old, via: s.new, group: s.group }));
+  return [...out, ...fl];
+}
+/** ↩️ Team wieder reinnehmen: kampflose Wertungen (alle Spieltage) werden wieder offen und normal gespielt */
+export function readmit(t, club) {
+  const c = readmitCandidates(t).find((x) => x.club === club);
+  if (!c) throw new Error(`${club} kann gerade nicht wieder reingenommen werden.`);
+  if (c.via) {
+    replaceTeam(t, c.via, club);
+    t.out = t.out.filter((x) => x !== c.via);
+    t.checked = t.checked.filter((x) => x !== c.via);
+    const s = (t.subs || []).find((x) => x.freilos && x.new === c.via && x.old === club && !x.undone); if (s) s.undone = Date.now();
+  } else t.out = t.out.filter((x) => x !== club);
+  if (!t.checked.includes(club)) t.checked.push(club);
+  const reopened = reopenForfeits(t, club, 1);
+  (t.readmits ||= []).push({ club, via: c.via, at: Date.now(), reopened });
+  return { group: c.group, reopened, via: c.via };
+}
+
 /** Nächster freier Freilos-Name (für „durch Freilos ersetzen“) */
 export function nextFreilos(t) {
   const used = new Set([...(t.reg || []), ...(t.playing || []), ...t.matches.flatMap((m) => [m.home, m.away])]);
