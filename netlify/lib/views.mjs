@@ -35,48 +35,45 @@ const REG_TXT = {
 Dein Name. Dein Logo. Dein Weg durch den Bomber Cup.
 🔥 **${n} ${n === 1 ? "Team ist" : "Teams sind"}** schon dabei`,
     how: `### 📋 Das brauchst du
-🏷️ **Teamname** – jeder Name nur einmal
+🎮 **EA-Clubname** – genau wie in EA FC Pro Clubs, wird auch dein **Teamname**
 🙋 **Dein Name** – wird zu **VM | Name | Team**
-🎮 **EA-Clubname** – genau wie in EA FC Pro Clubs
 🖼️ **Logo** – PNG oder JPG, max. 10 MB`,
     after: `### 🏁 Danach
 👔 Du bist automatisch **VM** deines Teams
 👥 In der **Teamzentrale** stellst du **1 Co-VM** und **2 Gruppenleiter** auf
 💣 Dann ab in die **Anmeldung** – Freitag oder Samstag`,
     btn: "Team gründen", foot: "Pro Person ein Team · Fragen? Ab in den Support",
-    m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau so, wie er in EA FC Pro Clubs heißt", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 10 MB"] },
+    m: { title: "Eigene Mannschaft gründen", me: ["Dein Name", "Für deinen Spitznamen: VM | Name | Team", "z. B. Musti"], name: ["Teamname", "So heißt dein Team im Cup", "z. B. Night Wolves FC"], ea: ["EA-Clubname", "Genau wie in EA FC Pro Clubs – wird auch dein Teamname", "z. B. NightWolvesFC"], logo: ["Team-Logo", "PNG oder JPG, max. 10 MB"] },
   },
   en: {
     head: (n) => `## 🧨 Found your team
 Your name. Your logo. Your road through the Bomber Cup.
 🔥 **${n} ${n === 1 ? "team is" : "teams are"}** already in`,
     how: `### 📋 What you need
-🏷️ **Team name** – every name only once
+🎮 **EA club name** – exactly as in EA FC Pro Clubs, also becomes your **team name**
 🙋 **Your name** – becomes **VM | Name | Team**
-🎮 **EA club name** – exactly as in EA FC Pro Clubs
 🖼️ **Logo** – PNG or JPG, max. 10 MB`,
     after: `### 🏁 After that
 👔 You automatically become the **VM** of your team
 👥 In the **team HQ** you set up **1 co-manager** and **2 group leaders**
 💣 Then off to the **sign-up** – Friday or Saturday`,
     btn: "Found team", foot: "One team per person · Questions? Head to support",
-    m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as it is called in EA FC Pro Clubs", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 10 MB"] },
+    m: { title: "Create your own team", me: ["Your name", "For your nickname: VM | Name | Team", "e.g. Musti"], name: ["Team name", "Your team's name in the cup", "e.g. Night Wolves FC"], ea: ["EA club name", "Exactly as in EA FC Pro Clubs – also your team name", "e.g. NightWolvesFC"], logo: ["Team logo", "PNG or JPG, max. 10 MB"] },
   },
   tr: {
     head: (n) => `## 🧨 Takımını kur
 Senin adın. Senin logon. Bomber Cup yolculuğun.
 🔥 **${n} takım** zaten burada`,
     how: `### 📋 Gerekenler
-🏷️ **Takım adı** – her isim sadece bir kez
 🙋 **Adın** – **VM | Ad | Takım** olur
-🎮 **EA kulüp adı** – EA FC Pro Clubs'taki gibi birebir
+🎮 **EA kulüp adı** – EA FC Pro Clubs'taki gibi birebir, aynı zamanda **takım adın**
 🖼️ **Logo** – PNG veya JPG, en fazla 10 MB`,
     after: `### 🏁 Sonrasında
 👔 Otomatik olarak takımının **VM**'i olursun
 👥 **Takım merkezinde** **1 yardımcı menajer** ve **2 grup lideri** belirlersin
 💣 Sonra **kayda** – Cuma veya Cumartesi`,
     btn: "Takım kur", foot: "Kişi başı bir takım · Soruların mı var? Destek kanalına",
-    m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla birebir aynı", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 10 MB"] },
+    m: { title: "Kendi takımını kur", me: ["Adın", "Takma adın için: VM | Ad | Takım", "ör. Musti"], name: ["Takım adı", "Takımının kupadaki adı", "ör. Night Wolves FC"], ea: ["EA kulüp adı", "EA FC Pro Clubs'taki adıyla aynı – takım adın da bu olur", "ör. NightWolvesFC"], logo: ["Takım logosu", "PNG veya JPG, en fazla 10 MB"] },
   },
 };
 
@@ -157,7 +154,6 @@ export function regModal(lang = "de") {
     data: {
       custom_id: "reg_new", title: M.title,
       components: [
-        label(M.name[0], M.name[1], { type: 4, custom_id: "name", style: 1, required: true, min_length: 3, max_length: 30, placeholder: M.name[2] }),
         label(M.me[0], M.me[1], { type: 4, custom_id: "vmname", style: 1, required: true, min_length: 2, max_length: 20, placeholder: M.me[2] }),
         label(M.ea[0], M.ea[1], { type: 4, custom_id: "ea", style: 1, required: true, min_length: 2, max_length: 40, placeholder: M.ea[2] }),
         label(M.logo[0], M.logo[1], { type: 19, custom_id: "logo", min_values: 1, max_values: 1, required: true }),

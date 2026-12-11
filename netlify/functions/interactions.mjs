@@ -178,6 +178,12 @@ async function uploadLogo(i, context) {
 }
 
 // ---------- Team anlegen / EA setzen ----------
+/** Teamname = Name des EA-Clubs (so wie EA ihn schreibt); ohne EA-Treffer der eingetippte Name */
+function teamNameOf(ea, typed) {
+  const n = String(ea?.name || typed || "").replace(/[<>@#`*_~|]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  return n.length >= 3 ? n : String(typed || "").trim().slice(0, 30);
+}
+
 async function createTeam(i, uid, name, ea, logo, eaGuess = "", vmName = null) {
   const cfg = await getConfig();
   const v0 = Date.now().toString(36);
@@ -978,7 +984,7 @@ async function component(i, context) {
       const d = await get(`regdraft:${uid}`);
       if (!d) return "Die Registrierung ist abgelaufen – bitte nochmal auf *Mannschaft registrieren* klicken.";
       await del(`regdraft:${uid}`).catch(() => {});
-      return createTeam(i, uid, d.name, ea, d.logo, "", d.vmName || null);
+      return createTeam(i, uid, teamNameOf(ea, d.name), ea, d.logo, "", d.vmName || null);
     }, { update: true });
   }
 
@@ -1483,13 +1489,13 @@ async function modal(i, context) {
 
   if (id === "reg_new") {
     if (!hasRole(i, cfg.roles.manager)) return reply(i, { content: "Nur Mitglieder mit der Rolle **Manager** können registrieren.", components: [] });
-    const name = String(v.name || "").replace(/\s+/g, " ").trim();
-    const eaName = String(v.ea || "").trim();
+    const eaName = String(v.ea || "").replace(/\s+/g, " ").trim();
+    let name = eaName; // Teamname = EA-Clubname (nach der EA-Suche: genau so geschrieben wie bei EA)
     const vm = cleanPersonName(v.vmname);
     if (vm.error) return eph(`❌ ${vm.error}`);
     const vmName = vm.name;
-    if (name.length < 3) return eph("Der Teamname braucht mindestens 3 Zeichen.");
-    if (/^freilos/i.test(name) || /[<>@#`*_~|]/.test(name)) return eph("Dieser Teamname ist nicht erlaubt (keine Sonderzeichen wie @ # * < >).");
+    if (name.length < 3) return eph("Der EA-Clubname braucht mindestens 3 Zeichen.");
+    if (/^freilos/i.test(name)) return eph("Dieser Name ist nicht erlaubt.");
     if (eaName.length < 2) return eph("Bitte den **EA-Clubnamen** eintragen – genau wie in EA FC.");
     const clubs0 = await getClubs();
     if (F.clubOfUser(clubs0, uid)) return eph("Du hast bereits eine Mannschaft.");
@@ -1508,7 +1514,7 @@ async function modal(i, context) {
       const pick = (l) => l.filter((c) => !taken.has(c.id));
       if (res) {
         const exact = pick(res.exact), all = pick(res.list);
-        if (exact.length === 1 || (!exact.length && all.length === 1)) return createTeam(i, uid, name, exact[0] || all[0], logo, "", vmName);
+        if (exact.length === 1 || (!exact.length && all.length === 1)) { const ea = exact[0] || all[0]; return createTeam(i, uid, teamNameOf(ea, name), ea, logo, "", vmName); }
         if (!all.length) return `❌ EA hat keinen freien Club **${V.esc(eaName)}** gefunden. Bitte den Namen **genau wie in EA FC** schreiben (Groß/Klein egal) und nochmal registrieren.`;
         // mehrere Treffer → auswählen lassen
         await set(`regdraft:${uid}`, { name, logo, vmName, at: Date.now() });
