@@ -363,8 +363,10 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
   const { value: t, result } = await mutate(tKey(channelId), (x) => {
     const r = T.substitute(x, oldC, newC);
     x.members[newC] = x.members[newC]?.length ? x.members[newC] : membersOf(clubs, newC);
+    if (r.freilos) r.events = T.advance(x); // Freilos: Runde evtl. dadurch komplett → weiter
     return r;
   });
+  if (result.freilos) return substituteFreilosEffects(t, oldC, newC, result, cfg, byUid);
   if (result.ko) return substituteKOEffects(t, oldC, newC, result, cfg, byUid);
   const g = result.group, role = cfg.roles.groups?.[g];
   if (role) {
@@ -399,6 +401,19 @@ export async function refreshAfterLateCheckin(t, g, club, uid) {
   await refreshSignup(fresh);
   await refreshGroupPlan(fresh, g); await refreshResultPanel(fresh, g);
   await refreshLive(fresh);
+}
+
+/** 🎟️ Durch Freilos ersetzt: Hinweis, Pläne/Ergebnisse/Live neu, ggf. nächste Runde */
+async function substituteFreilosEffects(t, oldC, newC, result, cfg, byUid) {
+  botLog(`🎟️ **Freilos** ${result.ko || "Gruppe " + result.group}: ${oldC} durch ${newC} ersetzt (${byUid ? `von <@${byUid}>` : "automatisch, nicht eingecheckt"})`);
+  const text = `🎟️ **${V.esc(oldC)}** wurde ${byUid ? "" : "(nicht eingecheckt) "}durch ein **Freilos** ersetzt${result.ko ? ` – der Gegner kommt kampflos weiter.` : ` (Gruppe ${result.group}) – offene Spiele werden 3:0 für die Gegner gewertet.`}`;
+  const ch = result.ko ? koRoundChannel(cfg, T.koSizeOfRound(t)) : cfg.channels["g" + result.group];
+  if (ch) await sendMessage(ch, { content: text, allowed_mentions: { parse: [] } }).catch(() => {});
+  await refreshSignup(t);
+  if (result.group) { if (t.status === "checkin") await refreshGroupCheckin(t, result.group); else { await refreshGroupPlan(t, result.group); await refreshResultPanel(t, result.group); } }
+  await refreshLive(t);
+  if (result.events?.length) await handleEvents(t, result.events);
+  return { ...result, text };
 }
 
 /** K.-o.-Nachrücker: Rollen, Hinweis im Runden-Kanal, Nachricht ans Team, Turnierbaum/Ergebnis-Panel/Live neu */
@@ -906,8 +921,33 @@ export async function cancelTournament(channelId) {
   return t;
 }
 
+/** Später hinzugefügte Co-VMs/Gruppenleiter: in die Turnier-Mitglieder aufnehmen und Gruppen-/K.-o.-Rollen nachgeben */
+export async function syncCupMembers(t) {
+  if (!["checkin", "gruppen", "ko"].includes(t.status)) return 0;
+  const clubs = await getClubs(), cfg = await getConfig();
+  const add = {};
+  for (const c of t.playing.filter((x) => !isFreilos(x))) {
+    const miss = membersOf(clubs, c).filter((u) => !(t.members[c] || []).includes(u));
+    if (miss.length) add[c] = miss;
+  }
+  if (!Object.keys(add).length) return 0;
+  await mutate(tKey(t.channelId), (x) => { for (const [c, us] of Object.entries(add)) x.members[c] = [...new Set([...(x.members[c] || []), ...us])]; });
+  const alive = new Set(T.koAlive(t)), ops = [];
+  for (const [c, us] of Object.entries(add)) {
+    const g = T.groupOf(t, c), roles = [cfg.roles.groups?.[g]];
+    if (t.status === "ko" && alive.has(c)) roles.push(cfg.roles.koPhase, cfg.roles.rounds?.[T.koRoleOf(t, c)]);
+    for (const u of us) ops.push({ u, add: roles, why: `Neu im Team ${c}` });
+  }
+  await grantRoles(t.channelId, ops);
+  return ops.length;
+}
+
+/** Nach Check-in-Ende + 30 Min. (spätestens Anpfiff): wer immer noch fehlt, wird automatisch durch ein Freilos ersetzt */
+export const freilosAt = (t) => Math.min(t.times.checkinEnd + 30 * 60000, t.times.kickoff);
+
 /** Zeitgesteuerte Schritte eines Turniers (vom Timer jede Minute aufgerufen) */
 export async function runTimers(t, now = Date.now()) {
+  try { await syncCupMembers(t); } catch (e) { console.error("Mitglieder nachziehen:", e?.message || e); }
   if (t.status === "anmeldung" && now >= drawTime(t)) return doDraw(t.channelId);
   // Anmeldeschluss erreicht, Auslosung kommt später → Anmelde-Post einmal auf „geschlossen“ umstellen
   if (t.status === "anmeldung" && now >= t.times.close && !t.closedShown) {
@@ -918,6 +958,16 @@ export async function runTimers(t, now = Date.now()) {
   }
   if (t.status === "checkin" && t.autoCheckin) await mutate(tKey(t.channelId), (x) => { for (const n of x.reg) if (!x.checked.includes(n)) { try { T.checkIn(x, n); } catch { /* schon drin */ } } });
   if (t.status === "checkin" && now >= t.times.checkinEnd) return doCheckinEnd(t.channelId);
+  if (t.status === "gruppen" && !t.test && !t.freilosAuto && now >= freilosAt(t)) {
+    await mutate(tKey(t.channelId), (x) => { x.freilosAuto = Date.now(); });
+    const late = t.out.filter((c) => !isFreilos(c) && t.playing.includes(c));
+    for (const c of late) {
+      try { const fresh = await get(tKey(t.channelId)); if (fresh.out.includes(c) && fresh.playing.includes(c)) await substituteTeam(t.channelId, c, T.nextFreilos(fresh), null); }
+      catch (e) { console.error("Auto-Freilos:", c, e?.message || e); }
+    }
+    if (late.length) botLog(`🎟️ **Automatisch durch Freilos ersetzt** (nicht eingecheckt): ${late.join(", ")}`);
+    return;
+  }
   if (t.status === "gruppen" && !t.kickoffDone && now >= t.times.kickoff) return doKickoff(t.channelId);
   if (T.roundDue(t, now)) return doClockRound(t.channelId, now);
 }

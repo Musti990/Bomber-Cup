@@ -122,11 +122,11 @@ export function subNewPick(t, oldC, clubNames = []) {
   const { wait, others } = subCandidates(t, clubNames);
   const prem = new Set(t.premium || []);
   const opts = [
+    { label: "🎟️ Freilos (Gegner gewinnen kampflos)", value: "__freilos__", description: t.status === "ko" ? "Der Gegner kommt kampflos weiter (3:0)" : "Offene Spiele werden 3:0 für die Gegner gewertet" },
     ...wait.map((c) => ({ label: `${prem.has(c) ? "💎 " : ""}${c}`.slice(0, 100), value: c.slice(0, 100), description: `Warteliste Platz ${t.wait.indexOf(c) + 1}${t.waitChecked?.includes(c) ? " · eingecheckt" : ""}` })),
     ...others.map((c) => ({ label: c.slice(0, 100), value: c.slice(0, 100), description: t.playing.includes(c) ? "ausgeschieden" : "nicht angemeldet" })),
   ];
-  if (!opts.length) return { content: "Es gibt keinen Verein, der nachrücken könnte.", components: [] };
-  const many = opts.length > 24;
+  const many = opts.length > 25;
   return { content: `🔁 **Wer rückt für ${oldC} nach?**${many ? "\n-# Nicht dabei? Über ✏️ den Vereinsnamen eintippen." : ""}`, components: [
     row({ type: 3, custom_id: "adm:subn", placeholder: "Verein wählen…", options: opts.slice(0, 25) }),
     ...(many ? [row(b("Anderen Verein eintippen", "adm:subtype", "✏️", 2))] : []),
@@ -135,6 +135,7 @@ export function subNewPick(t, oldC, clubNames = []) {
 export const subTypeModal = () => modal("admm:subtype", "Nachrücker eintippen", [{ custom_id: "club", label: "Vereinsname (wie in der Mannschaftsübersicht)", max_length: 100 }]);
 /** Schritt 3: bestätigen */
 export function subConfirm(t, oldC, newC) {
+  if (newC.startsWith("Freilos")) return { content: `🎟️ **${oldC}** durch ein **Freilos** ersetzen?\n-# ${t.status === "ko" ? "Der Gegner kommt kampflos weiter (3:0)." : "Alle offenen Spiele von " + oldC + " werden 3:0 für die Gegner gewertet. Gespielte Ergebnisse bleiben stehen."}`, components: [row({ type: 2, style: 2, label: "Abbrechen", custom_id: "adm:nop" }, { type: 2, style: 4, label: "Ja, Freilos einsetzen", custom_id: "adm:subok" })] };
   if (t.status === "ko") return { content: `🔁 **${newC}** ersetzt **${oldC}** im **${T.koRoundName(t)}**?\n-# Das offene Spiel bekommt den neuen Gegner, Gruppenphase und frühere Runden bleiben unverändert. Das neue Team bekommt die K.-o.-Rollen und eine Nachricht.`, components: [row({ type: 2, style: 2, label: "Abbrechen", custom_id: "adm:nop" }, { type: 2, style: 3, label: "Ja, einsetzen", emoji: { name: "🔁" }, custom_id: "adm:subok" })] };
   const g = t.groups.find((x) => x.teams.includes(oldC))?.name;
   const out = t.out?.includes(oldC);

@@ -275,7 +275,7 @@ async function adminPanelClick(i, context, cfg) {
     const pend = await get(SUBK);
     if (!pend || pend.cup !== t.channelId || Date.now() - pend.at > 15 * 60000) return upd({ content: "⏱️ Bitte nochmal über *Nachrücker setzen* starten.", components: [] });
     if (id === "adm:subtype") return AP.subTypeModal();
-    if (id === "adm:subn") { await set(SUBK, { ...pend, newC: val, at: Date.now() }); return upd(AP.subConfirm(t, pend.oldC, val)); }
+    if (id === "adm:subn") { const nc = val === "__freilos__" ? T.nextFreilos(t) : val; await set(SUBK, { ...pend, newC: nc, at: Date.now() }); return upd(AP.subConfirm(t, pend.oldC, nc)); }
     if (id === "adm:subok") {
       if (!pend.newC) return upd({ content: "⏱️ Bitte nochmal über *Nachrücker setzen* starten.", components: [] });
       await del(SUBK);

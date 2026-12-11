@@ -386,8 +386,26 @@ export const koAlive = (t) => t.status !== "ko" ? [] : [...new Set(currentMatche
  * Gruppenphase und frühere Runden bleiben unverändert (Geschichte). Nachrücker: Warteliste oder jeder andere Verein,
  * der in der K.-o.-Phase nicht mehr dabei ist (auch in der Gruppe Ausgeschiedene).
  */
+/** Nächster freier Freilos-Name (für „durch Freilos ersetzen“) */
+export function nextFreilos(t) {
+  const used = new Set([...(t.reg || []), ...(t.playing || []), ...t.matches.flatMap((m) => [m.home, m.away])]);
+  let k = 1; while (used.has(`Freilos ${k}`)) k++;
+  return `Freilos ${k}`;
+}
+
 function substituteKO(t, oldC, newC) {
   if (!koAlive(t).includes(oldC)) throw new Error(`${oldC} hat in der aktuellen K.-o.-Runde kein offenes Spiel.`);
+  if (isFreilos(newC)) { // 🎟️ Freilos: der Gegner kommt kampflos weiter (3:0)
+    let n = 0;
+    for (const m of currentMatches(t)) {
+      if (m.status === "fertig" || (m.home !== oldC && m.away !== oldC)) continue;
+      if (m.home === oldC) { m.home = newC; m.h = 0; m.a = 3; } else { m.away = newC; m.h = 3; m.a = 0; }
+      Object.assign(m, { pen: null, status: "fertig", ff: true, reports: {} }); delete m.pendingBy; delete m.pendingSince; n++;
+    }
+    t.qualified = (t.qualified || []).map((x) => (x === oldC ? newC : x));
+    (t.subs ||= []).push({ old: oldC, new: newC, ko: koRoundName(t), at: Date.now(), freilos: true });
+    return { group: null, ko: koRoundName(t), reopened: 0, wasOut: false, freilos: true };
+  }
   if (koAlive(t).includes(newC) || currentMatches(t).some((m) => m.home === newC || m.away === newC)) throw new Error(`${newC} spielt in dieser Runde schon mit.`);
   if (newC === oldC || isFreilos(newC)) throw new Error("Bitte einen anderen Verein wählen.");
   let n = 0;
@@ -406,8 +424,21 @@ export function substitute(t, oldC, newC) {
   if (t.status === "ko") return substituteKO(t, oldC, newC);
   if (!["checkin", "gruppen"].includes(t.status)) throw new Error("Nachrücker gehen nur im Check-in, in der Gruppenphase oder in der K.-o.-Phase.");
   if (!t.playing.includes(oldC) || isFreilos(oldC)) throw new Error(`${oldC} spielt in diesem Cup nicht mit.`);
-  if (t.playing.includes(newC) || isFreilos(newC)) throw new Error(`${newC} spielt in diesem Cup schon mit.`);
+  if (t.playing.includes(newC)) throw new Error(`${newC} spielt in diesem Cup schon mit.`);
   const group = groupOf(t, oldC), wasOut = t.out.includes(oldC);
+  if (isFreilos(newC)) { // 🎟️ durch Freilos ersetzen: offene Spiele ab jetzt kampflos 3:0 für den Gegner, gespielte Ergebnisse bleiben
+    replaceTeam(t, oldC, newC);
+    t.checked = t.checked.filter((x) => x !== oldC); if (!t.checked.includes(newC)) t.checked.push(newC);
+    t.out = t.out.filter((x) => x !== oldC); if (!t.out.includes(newC)) t.out.push(newC);
+    for (const m of t.matches) {
+      if (m.phase !== "gruppe" || (m.home !== newC && m.away !== newC) || (m.status === "fertig" && !m.ff)) continue;
+      const opp = m.home === newC ? m.away : m.home, oppOut = t.out.includes(opp) || isFreilos(opp);
+      m.h = m.home === newC ? 0 : oppOut ? 0 : 3; m.a = m.away === newC ? 0 : oppOut ? 0 : 3;
+      Object.assign(m, { pen: null, status: "fertig", ff: true, reports: {} }); delete m.pendingBy; delete m.pendingSince;
+    }
+    (t.subs ||= []).push({ old: oldC, new: newC, group, at: Date.now(), freilos: true });
+    return { group, reopened: 0, wasOut, freilos: true };
+  }
   replaceTeam(t, oldC, newC);
   t.wait = t.wait.filter((x) => x !== newC);
   t.waitChecked = (t.waitChecked || []).filter((x) => x !== newC);
