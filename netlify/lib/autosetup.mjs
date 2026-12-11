@@ -104,8 +104,8 @@ export function detectKey(rawName) {
   if ((m = n.match(/^gruppe([a-n])ergebnisse$/)) || (m = n.match(/^([a-n])ergebnisse$/))) return "r" + m[1].toUpperCase();
   if ((m = n.match(/^gruppe([a-n])info$/))) return "i" + m[1].toUpperCase();
   if ((m = n.match(/^gruppe([a-n])$/))) return "g" + m[1].toUpperCase();
-  // K.-o.-Runden: „1⁄32-Finale“ → 132finale usw. (alte „1/16“-Kanäle bleiben stehen, werden aber nicht mehr benutzt)
-  const KOK = { turnierbaum: "ko", "132finale": "ko32", "132ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2", spielumplatz3: "ko3", platz3ergebnisse: "kr3" };
+  // K.-o.-Runden: „1⁄16-Finale“ → 116finale usw.
+  const KOK = { turnierbaum: "ko", "116finale": "ko32", "116ergebnisse": "kr32", "18finale": "ko16", "18ergebnisse": "kr16", "14finale": "ko8", "14ergebnisse": "kr8", halbfinale: "ko4", halbfinaleergebnisse: "kr4", finale: "ko2", finaleergebnisse: "kr2", spielumplatz3: "ko3", platz3ergebnisse: "kr3" };
   if (KOK[n]) return KOK[n];
   if (n.includes("koergebnisse")) return "kor";
   if (n.includes("kophase")) return "ko";
@@ -214,7 +214,7 @@ export async function setupRoles() {
   const roles = { owner, turnierleitung: await find("Turnierleitung", 0xc9a227), manager: await find("Manager", 0x2f6fdc), spieler: await find("Spieler", 0x4a8a5c), groups: {}, rounds: {} };
   roles.gruppenleiter = await find("Gruppenleiter", 0x8e44ad);
   for (const g of GROUP_NAMES) roles.groups[g] = await find(`Gruppe ${g}`, 0x3ba55c);
-  const rc = { "1/32-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
+  const rc = { "1/16-Finale": 0x1abc9c, "1/8-Finale": 0x3c9ad6, "1/4-Finale": 0x5865f2, Halbfinale: 0x9b59b6, Finale: 0xc9a227, "Spiel um Platz 3": 0xb5763a };
   // Alte Rundennamen (z. B. „1 Achtelfinale“) in die neuen umbenennen statt doppelt anzulegen – nur eigene Rollen
   for (const [oldN, newN] of Object.entries(OLD_ROUND_NAMES)) {
     const o = existing.find((x) => x.name.toLowerCase() === roleName(oldN).toLowerCase());
