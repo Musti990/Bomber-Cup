@@ -140,8 +140,11 @@ export async function bracketImage(t) {
   const rounds = Math.round(Math.log2(size)); // 8 → 3 Runden (VF, HF, F)
   const side = rounds - 1;                    // Spalten pro Seite (ohne Finale)
   const ko = t.matches.filter((m) => m.phase === "ko");
-  const at = (r, s) => ko.find((m) => m.round === r && m.slot === s && !m.p3) || null;
-  const p3 = ko.find((m) => m.p3) || null;
+  const real = (r, s) => ko.find((m) => m.round === r && m.slot === s && !m.p3) || null;
+  const loserOf = (m) => { const w = winnerOf(m); return w ? (w === m.home ? m.away : m.home) : undefined; };
+  // Gibt es das Spiel noch nicht (Runde läuft noch), trotzdem schon die Sieger eintragen, die feststehen – wie advanceKO paart: Slot 2s gegen 2s+1
+  const at = (r, s) => real(r, s) || (r > 1 ? (() => { const a = at(r - 1, 2 * s), b = at(r - 1, 2 * s + 1); const h = winnerOf(a) || undefined, w = winnerOf(b) || undefined; return h || w ? { home: h, away: w, status: "offen" } : null; })() : null);
+  const p3 = ko.find((m) => m.p3) || (rounds >= 2 ? (() => { const a = at(rounds - 1, 0), b = at(rounds - 1, 1); const h = loserOf(a), w = loserOf(b); return h || w ? { home: h, away: w, status: "offen" } : null; })() : null);
   const fin = at(rounds, 0), champ = winnerOf(fin);
 
   const rowH = 42, boxH = rowH * 2, gap = 24, boxW = 280, step = 330, finW = 320, M = 50;
