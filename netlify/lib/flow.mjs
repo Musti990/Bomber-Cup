@@ -388,6 +388,19 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
   return { ...result, text };
 }
 
+/** Nachträglich eingecheckt (nach Check-in-Ende, noch nicht ersetzt): Hinweis in der Gruppe + Plan/Ergebnisse/Live neu */
+export async function refreshAfterLateCheckin(t, g, club, uid) {
+  const cfg = await getConfig();
+  const last = (t.lateCheckins || []).filter((x) => x.club === club).pop();
+  botLog(`✅ **Nachträglich eingecheckt** Gruppe ${g}: ${club} (von <@${uid}>)${last?.reopened ? ` · ${last.reopened} Spiele wieder offen` : ""}`);
+  const gch = cfg.channels["g" + g];
+  if (gch) await sendMessage(gch, { content: `✅ **Nachträglich eingecheckt:** ${flagOf(club)} **${V.esc(club)}** ist doch da!${last?.reopened ? ` ${last.reopened} ${last.reopened === 1 ? "Spiel ist" : "Spiele sind"} wieder offen und werden normal gespielt.` : ""}`, allowed_mentions: { parse: [] } });
+  const fresh = await get(tKey(t.channelId));
+  await refreshSignup(fresh);
+  await refreshGroupPlan(fresh, g); await refreshResultPanel(fresh, g);
+  await refreshLive(fresh);
+}
+
 /** K.-o.-Nachrücker: Rollen, Hinweis im Runden-Kanal, Nachricht ans Team, Turnierbaum/Ergebnis-Panel/Live neu */
 async function substituteKOEffects(t, oldC, newC, result, cfg, byUid) {
   const ops = [];

@@ -1363,8 +1363,16 @@ async function component(i, context) {
     const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
     const t0 = await resolveTournament(i);
-    const { value: t } = await mutate(tKey(t0.channelId), (t) => T.checkIn(t, mine.club));
-    later(context, () => F.refreshGroupCheckin(t, T.groupOf(t, mine.club)));
+    const { value: t, result: how } = await mutate(tKey(t0.channelId), (t) => T.checkIn(t, mine.club));
+    const gName = T.groupOf(t, mine.club);
+    if (how === "spaet") {
+      later(context, async () => {
+        await F.refreshGroupCheckin(t, gName);
+        await F.refreshAfterLateCheckin(t, gName, mine.club, uid);
+      });
+      return eph(`✅ ${flagOf(mine.club)} **${V.esc(mine.club)}** ist **nachträglich eingecheckt** – eure Spiele sind wieder offen. Viel Erfolg!`);
+    }
+    later(context, () => F.refreshGroupCheckin(t, gName));
     return eph(`✅ ${flagOf(mine.club)} **${V.esc(mine.club)}** ist eingecheckt. Viel Erfolg!`);
   }
 

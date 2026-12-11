@@ -194,8 +194,32 @@ export function swapTeams(t, a, b) {
 export const groupOf = (t, clubName) => t.groups.find((g) => g.teams.includes(clubName))?.name ?? null;
 
 // ---------- Check-in ----------
+/** 0:3-Spiele eines Teams ab Runde `from` wieder öffnen (Gegner noch dabei) */
+function reopenForfeits(t, club, from) {
+  let n = 0;
+  for (const m of t.matches) {
+    if (m.phase !== "gruppe" || !m.ff || m.round < from || (m.home !== club && m.away !== club)) continue;
+    const opp = m.home === club ? m.away : m.home;
+    if (t.out.includes(opp) || isFreilos(opp)) continue;
+    Object.assign(m, { h: null, a: null, pen: null, status: "offen", ff: false, reports: {} });
+    delete m.pendingBy; delete m.pendingSince;
+    n++;
+  }
+  return n;
+}
+
+/** Zu spät, aber noch nicht ersetzt? Nach Check-in-Ende in der Gruppenphase nachträglich einchecken → Spiele (ab aktuellem Spieltag) wieder offen */
+export const canLateCheckin = (t, clubName) => t.status === "gruppen" && t.out.includes(clubName) && t.playing.includes(clubName) && !isFreilos(clubName);
+
 export function checkIn(t, clubName) {
-  if (t.status !== "checkin") throw new Error("Der Check-in ist gerade nicht offen.");
+  if (canLateCheckin(t, clubName)) {
+    t.out = t.out.filter((x) => x !== clubName);
+    if (!t.checked.includes(clubName)) t.checked.push(clubName);
+    const reopened = reopenForfeits(t, clubName, t.round || 1);
+    (t.lateCheckins ||= []).push({ club: clubName, at: Date.now(), reopened });
+    return "spaet";
+  }
+  if (t.status !== "checkin") throw new Error(t.status === "gruppen" && t.playing.includes(clubName) ? "Deine Mannschaft ist schon eingecheckt." : t.status === "gruppen" && (t.subs || []).some((x) => x.old === clubName) ? "Deine Mannschaft wurde von der Turnierleitung ersetzt. Wende dich an die Turnierleitung." : t.status === "gruppen" ? "Deine Mannschaft ist heute nicht dabei." : "Der Check-in ist gerade nicht offen.");
   if (t.playing.includes(clubName)) {
     if (t.checked.includes(clubName)) throw new Error("Deine Mannschaft ist bereits eingecheckt.");
     t.checked.push(clubName);
