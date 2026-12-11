@@ -245,8 +245,8 @@ export async function postTott(t, { force = false } = {}) {
   if (claim === "posted") return { posted: false, reason: "schon gepostet" };
   if (claim === "busy") return { posted: false, reason: "wird gerade schon gepostet" };
   const release = (extra = {}) => mutateState(t, (x) => { x.posting = null; Object.assign(x, extra); });
-  const { pickTott, tottImage } = await import("./tott.mjs");
-  const team = pickTott(Object.values(s.players));
+  const { pickTott, tottImage, roundBonus } = await import("./tott.mjs");
+  const team = pickTott(Object.values(s.players), roundBonus(t)); // +0.1 je weitergekommener Runde
   const cfg = await getConfig();
   const ch = cfg.channels.tott || t.channelId;
   if (!team.count) {

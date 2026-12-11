@@ -23,10 +23,30 @@ const cmp = (a, b) => b.avg - a.avg || (b.goals + b.assists) - (a.goals + a.assi
  * players: gesammelte Werte je Spieler ({ club, name, games, rSum, rGames, goals, assists, mom, cs, pos: {defender: 2, …} })
  * Rückgabe: { lines: [{ key, label, players: [..|null] }], pot, count, minGames }
  */
-export function pickTott(players) {
+/**
+ * Runden-Bonus: +0.1 für jede Runde, die ein Team weitergekommen ist
+ * (Gruppe überstanden = 1, jeder K.-o.-Sieg inkl. Finale = 1; Spiel um Platz 3 zählt nicht).
+ * So kommt niemand mit einer einzigen 10er-Note aus der Gruppenphase ins TOTT.
+ */
+export const ROUND_BONUS = 0.1;
+export function roundBonus(t) {
+  const out = {};
+  const ko = (t?.matches || []).filter((m) => m.phase === "ko");
+  const add = (c, n = 1) => { if (c) out[c] = Math.round(((out[c] || 0) + n * ROUND_BONUS) * 10) / 10; };
+  for (const c of new Set(ko.filter((m) => m.round === 1).flatMap((m) => [m.home, m.away]))) add(c);
+  for (const m of ko) {
+    if (m.p3 || m.status !== "fertig") continue;
+    const w = m.h !== m.a ? (m.h > m.a ? m.home : m.away) : m.pen ? (m.pen[0] > m.pen[1] ? m.home : m.away) : null;
+    add(w);
+  }
+  return out;
+}
+
+export function pickTott(players, bonus = {}) {
   const list = players.filter((p) => p.rGames > 0).map((p) => {
     const main = Object.entries(p.pos || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { ...p, avg: p.rSum / p.rGames, main: GROUP[main] || "mid" };
+    const raw = p.rSum / p.rGames, plus = bonus[p.club] || 0;
+    return { ...p, raw, plus, avg: raw + plus, main: GROUP[main] || "mid" };
   });
   const maxGames = Math.max(0, ...list.map((p) => p.games));
   const minGames = Math.max(1, Math.ceil(maxGames / 2)); // mindestens die Hälfte der Spiele des fleißigsten Spielers
