@@ -54,9 +54,9 @@ const PLAN = [
   { key: "banteam", name: "⛔・" + fancy("Team-Sperren"), cat: "cl", prof: "members" },
   { key: "log", name: "📢・" + fancy("Turnierleitung"), cat: "cl", prof: "staff" },
   ...GROUP_NAMES.flatMap((g) => [
-    { key: "i" + g, name: "ℹ️・" + fancy("Gruppe-" + g + "-Info"), cat: "groups", prof: "groupinfo:" + g }, // Ansagen der Turnierleitung, nur lesen
-    { key: "g" + g, name: "⚽・" + fancy("Gruppe-" + g), cat: "groups", prof: "group:" + g },
+    { key: "g" + g, name: "⚽・" + fancy("Gruppe-" + g), cat: "groups", prof: "group:" + g }, // Reihenfolge: Gruppe → Ergebnisse → Info
     { key: "r" + g, name: "📥・" + fancy(g + "-Ergebnisse"), cat: "groups", prof: "groupres:" + g },
+    { key: "i" + g, name: "ℹ️・" + fancy("Gruppe-" + g + "-Info"), cat: "groups", prof: "groupinfo:" + g }, // Ansagen der Turnierleitung, nur lesen
   ]),
   { key: "vmchat", name: "💬・" + fancy("VM-Chat"), cat: "vm", prof: "vmchat" },
   { key: "vminfo", name: "📢・" + fancy("VM-Infos"), cat: "vm", prof: "vminfo" },
