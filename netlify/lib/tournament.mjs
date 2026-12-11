@@ -446,7 +446,8 @@ function substituteKO(t, oldC, newC) {
 export function substitute(t, oldC, newC) {
   if (t.status === "ko") return substituteKO(t, oldC, newC);
   if (!["checkin", "gruppen"].includes(t.status)) throw new Error("Nachrücker gehen nur im Check-in, in der Gruppenphase oder in der K.-o.-Phase.");
-  if (!t.playing.includes(oldC) || isFreilos(oldC)) throw new Error(`${oldC} spielt in diesem Cup nicht mit.`);
+  if (!t.playing.includes(oldC)) throw new Error(`${oldC} spielt in diesem Cup nicht mit.`);
+  if (isFreilos(oldC) && isFreilos(newC)) throw new Error("Das ist schon ein Freilos.");
   if (t.playing.includes(newC)) throw new Error(`${newC} spielt in diesem Cup schon mit.`);
   const group = groupOf(t, oldC), wasOut = t.out.includes(oldC);
   if (isFreilos(newC)) { // 🎟️ durch Freilos ersetzen: offene Spiele ab jetzt kampflos 3:0 für den Gegner, gespielte Ergebnisse bleiben

@@ -101,7 +101,7 @@ export function editModal(m) {
 }
 
 // ---------- 🔁 Nachrücker ----------
-const mark = (t, c) => (t.out?.includes(c) ? "❌ raus (nicht eingecheckt)" : t.status === "checkin" && !t.checked?.includes(c) ? "⏳ noch nicht eingecheckt" : "✅ dabei");
+const mark = (t, c) => (/^freilos/i.test(c) ? "🎟️ Freilos – durch Verein ersetzen" : t.out?.includes(c) ? "❌ raus (nicht eingecheckt)" : t.status === "checkin" && !t.checked?.includes(c) ? "⏳ noch nicht eingecheckt" : "✅ dabei");
 /** Schritt 1: wer wird ersetzt? (bei mehr als 25 Teams erst die Gruppe) */
 export function subOldPick(t, group = null) {
   if (t.status === "ko") {
@@ -109,12 +109,12 @@ export function subOldPick(t, group = null) {
     if (!alive.length) return { content: "In der aktuellen K.-o.-Runde sind alle Spiele schon fertig.", components: [] };
     return { content: `🔁 **Nachrücker setzen · ${T.koRoundName(t)}** – welches Team wird ersetzt?\n-# Nur Teams mit offenem Spiel in dieser Runde. Gruppenphase und frühere Runden bleiben unverändert.`, components: [row({ type: 3, custom_id: "adm:subo", placeholder: "Team wählen…", options: alive.slice(0, 25).map((c) => ({ label: c.slice(0, 100), value: c.slice(0, 100), description: T.koRoundName(t) })) })] };
   }
-  const teams = t.groups.filter((g) => !group || g.name === group).flatMap((g) => g.teams.filter((c) => !/^freilos/i.test(c)).map((c) => ({ c, g: g.name })));
+  const teams = t.groups.filter((g) => !group || g.name === group).flatMap((g) => g.teams.map((c) => ({ c, g: g.name }))); // auch 🎟️ Freilose lassen sich durch einen Verein ersetzen
   if (!group && teams.length > 25) {
     return { content: "🔁 **Nachrücker setzen** – in welcher Gruppe soll ein Team ersetzt werden?", components: [row({ type: 3, custom_id: "adm:subg", placeholder: "Gruppe wählen…", options: t.groups.slice(0, 25).map((g) => ({ label: `Gruppe ${g.name}`, value: g.name, description: `${g.teams.filter((c) => t.out?.includes(c)).length} raus · ${g.teams.length} Teams`, emoji: { name: "⚽" } })) })] };
   }
   // Teams, die raus sind oder nicht eingecheckt haben, zuerst
-  const prio = (x) => (t.out?.includes(x.c) ? 0 : t.status === "checkin" && !t.checked?.includes(x.c) ? 1 : 2);
+  const prio = (x) => (/^freilos/i.test(x.c) ? 0 : t.out?.includes(x.c) ? 0 : t.status === "checkin" && !t.checked?.includes(x.c) ? 1 : 2);
   teams.sort((a, b) => prio(a) - prio(b));
   return { content: "🔁 **Nachrücker setzen** – welches Team wird ersetzt?\n-# Gespielte Ergebnisse bleiben stehen und zählen für den Nachrücker.", components: [row({ type: 3, custom_id: "adm:subo", placeholder: "Team im Feld wählen…", options: teams.slice(0, 25).map((x) => ({ label: `${x.c} · Gruppe ${x.g}`.slice(0, 100), value: x.c.slice(0, 100), description: mark(t, x.c) })) })] };
 }
