@@ -100,8 +100,10 @@ export async function messageExists(ch, id) {
 }
 
 const guild = () => process.env.DISCORD_GUILD_ID;
-export const addRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "PUT", undefined, { reason });
-export const removeRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "DELETE", undefined, { reason });
+// Rollen: Discord-Bremse (Rate-Limit, oft ~7 s) abwarten statt aufgeben – sonst bleiben bei vielen Rollen auf einmal (z. B. KO-Start) welche hängen
+const ROLE_WAIT = 30000;
+export const addRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "PUT", undefined, { reason, maxWait: ROLE_WAIT });
+export const removeRole = (user, role, reason) => discord(`/guilds/${guild()}/members/${user}/roles/${role}`, "DELETE", undefined, { reason, maxWait: ROLE_WAIT });
 export const getRoles = () => discord(`/guilds/${guild()}/roles`);
 export const createRole = (name, color = 0) => discord(`/guilds/${guild()}/roles`, "POST", { name, color, hoist: true, mentionable: true });
 
