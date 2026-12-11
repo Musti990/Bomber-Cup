@@ -1,5 +1,5 @@
 import nacl from "tweetnacl";
-import { coList, coIds, addCo, removeCo, MAX_CO, leadIds, addLead, removeLead, MAX_LEADS } from "../lib/co.mjs";
+import { coList, coIds, addCo, removeCo, MAX_CO, maxCo, leadIds, addLead, removeLead, MAX_LEADS } from "../lib/co.mjs";
 import { get, set, del, mutate, getConfig, getClubs, tKey } from "../lib/store.mjs";
 import { editOriginal, discord, sendMessage } from "../lib/discord.mjs";
 import { enqueue, processQueue } from "../lib/roles.mjs";
@@ -1213,8 +1213,8 @@ async function component(i, context) {
       return reply(i, detail({ ...mine, data: value[mine.club] }, `<@${who}> ist kein Gruppenleiter mehr.`));
     }
     if (id === "team_co_add") {
-      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, "Ihr habt schon einen Co-VM – mehr geht nicht."));
-      return reply(i, V.coSelect());
+      if (coIds(mine.data).length >= maxCo(mine.data)) return reply(i, detail(mine, maxCo(mine.data) > 1 ? `Ihr habt schon ${maxCo(mine.data)} Co-VMs – mehr geht nicht.` : "Ihr habt schon einen Co-VM – mehr geht nicht."));
+      return reply(i, V.coSelect(maxCo(mine.data)));
     }
     if (id === "team_co_pick") {
       const target = i.data.values?.[0];
@@ -1222,7 +1222,7 @@ async function component(i, context) {
       if (!target || target === uid) return reply(i, { ...V.coSelect(), content: "Du kannst dich nicht selbst als Co-VM eintragen." });
       if (user?.bot) return reply(i, { ...V.coSelect(), content: "Bots können keine Co-VMs sein." });
       if (F.clubOfMember(clubs, target)) return reply(i, { ...V.coSelect(), content: "Dieses Mitglied gehört schon zu einer Mannschaft." });
-      if (coIds(mine.data).length >= MAX_CO) return reply(i, detail(mine, "Ihr habt schon einen Co-VM – mehr geht nicht."));
+      if (coIds(mine.data).length >= maxCo(mine.data)) return reply(i, detail(mine, maxCo(mine.data) > 1 ? `Ihr habt schon ${maxCo(mine.data)} Co-VMs – mehr geht nicht.` : "Ihr habt schon einen Co-VM – mehr geht nicht."));
       const tb = await B.findBan([target]);
       if (tb) return reply(i, { ...V.coSelect(), content: `<@${target}> ${banText(tb)} und kann gerade kein Co-VM werden.` });
       await set(`coorig:${target}`, { nick: i.data.resolved?.members?.[target]?.nick ?? null, at: Date.now() });
@@ -1234,7 +1234,7 @@ async function component(i, context) {
       const coBase = baseNameOf(tm, user);
       const { value, result: added } = await mutate("clubs", (cl) => {
         const c = cl[mine.club];
-        if (c?.manager !== uid || coIds(c).length >= MAX_CO) return false;
+        if (c?.manager !== uid || coIds(c).length >= maxCo(c)) return false;
         addCo(c, { id: target, base: coBase, orig: tm?.nick ?? null });
         return true;
       }, { initial: {} });
@@ -1271,7 +1271,7 @@ async function component(i, context) {
         if (tb) return reply(i, V.vmGiveSelect(`<@${target}> ${banText(tb)} und kann gerade kein VM werden.`));
         const inTeam = coIds(mine.data).includes(target) ? "co" : leadIds(mine.data).includes(target) ? "lead" : null;
         await set(`vmgive:${uid}`, { club: mine.club, target, base: baseNameOf(tm, user), orig: tm?.nick ?? null, at: Date.now() });
-        const coFree = coIds(mine.data).filter((x) => x !== target).length < MAX_CO;
+        const coFree = coIds(mine.data).filter((x) => x !== target).length < maxCo(mine.data);
         return reply(i, V.confirmView(`**${V.esc(mine.club)}** wirklich an <@${target}> übergeben?${inTeam === "co" ? " (bisher Co-VM)" : inTeam === "lead" ? " (bisher Gruppenleiter)" : ""}\n${coFree ? `<@${uid}> wird danach **Co-VM**.` : `<@${uid}> verlässt das Team und bekommt wieder die Rolle **Spieler** (der Co-VM-Platz ist belegt).`}`, `team_vm_ok:${target}`, "Ja, übergeben"));
       }
       const target = id.split(":")[1];
@@ -1284,7 +1284,7 @@ async function component(i, context) {
         const wasCo = removeCo(c, target), wasLead = removeLead(c, target);
         const old = { id: c.manager, base: c.managerBase || null, orig: c.managerOrigNick ?? null };
         c.manager = target; c.managerBase = wasCo?.base || pend.base; c.managerOrigNick = wasCo?.orig ?? wasLead?.orig ?? pend.orig ?? null; c.managerName = null;
-        const toCo = coIds(c).length < MAX_CO;
+        const toCo = coIds(c).length < maxCo(c);
         if (toCo) addCo(c, { id: old.id, base: old.base, orig: old.orig });
         return { old, toCo, wasCo: !!wasCo, wasLead: !!wasLead, base: c.managerBase, badge: c.badge };
       }, { initial: {} });
@@ -1585,7 +1585,7 @@ async function modal(i, context) {
     const { value, result: added } = await mutate("clubs", (cl) => {
       const c = cl[mine.club];
       if (c?.manager !== uid) return false;
-      if (co) { if (coIds(c).length >= MAX_CO) return false; addCo(c, { id: target, base: nm.name, orig }); }
+      if (co) { if (coIds(c).length >= maxCo(c)) return false; addCo(c, { id: target, base: nm.name, orig }); }
       else { if (leadIds(c).length >= MAX_LEADS) return false; addLead(c, { id: target, since: Date.now(), name: nm.name, orig }); }
       return true;
     }, { initial: {} });

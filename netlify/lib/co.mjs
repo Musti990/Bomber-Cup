@@ -1,6 +1,8 @@
 // Co-VMs eines Vereins. Neu: Liste `cos` = [{ id, base, orig }].
 // Alte Daten (Felder co / coBase / coOrigNick) werden automatisch mitgelesen und beim nächsten Speichern umgestellt.
 export const MAX_CO = 1;    // Mannschaftskartei: 1 VM + 1 Co-VM + 2 Gruppenleiter
+/** Co-VM-Grenze je Verein: Standard MAX_CO, Ausnahme per Feld maxCo am Verein (z. B. OS Brabos = 2) */
+export const maxCo = (c) => Math.max(MAX_CO, Number(c?.maxCo) || 0);
 export const MAX_LEADS = 2; // Gruppenleiter: dürfen nur einchecken und Ergebnisse eintragen / von EA holen
 
 export function coList(c) {

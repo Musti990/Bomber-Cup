@@ -1,5 +1,5 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
-import { coIds, isCo, MAX_CO, leadIds, MAX_LEADS } from "./co.mjs";
+import { coIds, isCo, MAX_CO, maxCo, leadIds, MAX_LEADS } from "./co.mjs";
 import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, TOLERANZ_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
 import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed, roundStart } from "./tournament.mjs";
 
@@ -224,7 +224,7 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
       ...(data.logoV ? { thumbnail: { url: logoUrl(c, data.logoV) } } : {}),
       fields: [
         { name: "VM", value: `<@${data.manager}>`, inline: true },
-        { name: `Co-VM (${coIds(data).length}/${MAX_CO})`, value: coIds(data).length ? coIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
+        { name: `Co-VM (${coIds(data).length}/${maxCo(data)})`, value: coIds(data).length ? coIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
         { name: `Gruppenleiter (${leadIds(data).length}/${MAX_LEADS})`, value: leadIds(data).length ? leadIds(data).map((u) => `<@${u}>`).join("\n") : "–", inline: true },
         { name: "EA-Club", value: data.eaId ? `${esc(data.eaName || data.ea || "–")}\n-# ID ${data.eaId}${data.eaVerified === false ? " · ⚠️ von EA nicht bestätigt" : " · ✅ verknüpft"}` : "–\n-# ⚠️ kein EA-Club verknüpft", inline: true },
         { name: "Cups", value: String(data.cups ?? 0), inline: true },
@@ -238,7 +238,7 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
     }],
     components: role === "manager"
       ? [
-          row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= MAX_CO }), btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
+          row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= maxCo(data) }), btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
           row(btn("Gruppenleiter hinzufügen", "team_gl_add", 1, { disabled: leadIds(data).length >= MAX_LEADS }), btn("Gruppenleiter entfernen", "team_gl_rem", 2, { disabled: !leadIds(data).length })),
           row(btn("Co-VM entfernen", "team_co_rem", 2, { disabled: !coIds(data).length }), btn("VM übergeben", "team_vm_give", 2, { emoji: { name: "👑" } })),
           row(btn("Mannschaft verlassen", "team_leave", 4), btn("Mannschaft löschen", "team_del", 4)),
@@ -249,9 +249,9 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
   };
 }
 
-export function coSelect() {
+export function coSelect(max = MAX_CO) {
   return {
-    content: `**Wähle einen Co-VM** (${MAX_CO} pro Mannschaft). Er kann die Mannschaft anmelden, einchecken und Ergebnisse melden. Er bekommt die Rolle Manager, die Rolle Spieler wird entfernt.`,
+    content: `**Wähle einen Co-VM** (${max} pro Mannschaft). Er kann die Mannschaft anmelden, einchecken und Ergebnisse melden. Er bekommt die Rolle Manager, die Rolle Spieler wird entfernt.`,
     embeds: [],
     components: [row({ type: 5, custom_id: "team_co_pick", placeholder: "Mitglied auswählen", min_values: 1, max_values: 1 }), row(btn("Zurück", "team_open"))],
   };
