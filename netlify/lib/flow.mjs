@@ -772,8 +772,24 @@ export async function afterResult(t, m, events, byAdmin = false) {
   if (ch) await sendTemp(ch, V.resultConfirmed(m, byAdmin)); // nur ca. 5 Sekunden sichtbar
   await closeAsk(t, m, m.auto ? "auto" : "bestaetigt");
   if (m.phase === "gruppe") await refreshGroupPlan(t, m.group); else { await refreshBracket(t); if (!events?.length) await refreshKOResultPanel(t); }
+  if (m?.phase === "ko") await grantNextRoundRole(t, cfg, m).catch((e) => console.error("Rolle nächste Runde:", e));
   await refreshLive(t);
   await handleEvents(t, events);
+}
+
+/** K.-o.: Sobald ein Spiel fertig ist, bekommt der Sieger gleich die Rolle der nächsten Runde (nach dem Halbfinale der Verlierer die Platz-3-Rolle) – nicht erst, wenn die ganze Runde durch ist */
+async function grantNextRoundRole(t, cfg, m) {
+  if (m.status !== "fertig" || m.final || m.p3) return;
+  const w = T.winner(m);
+  if (!w) return;
+  const next = T.koRoundName(t, m.round + 1);
+  const want = [[w, next]];
+  if (next === "Finale") want.push([w === m.home ? m.away : m.home, "Spiel um Platz 3"]);
+  const fresh = (await get(tKey(t.channelId))) || t;
+  const had = new Set(Object.entries(fresh.given || {}).flatMap(([u, rs]) => rs.map((r) => `${u}:${r}`)));
+  const ops = [];
+  for (const [c, name] of want) { const rr = cfg.roles.rounds?.[name]; for (const u of fresh.members[c] || []) if (rr && !had.has(`${u}:${rr}`)) ops.push({ u, add: [rr], why: `K.-o.: ${name}` }); }
+  await grantRoles(t.channelId, ops);
 }
 
 export async function askOpponent(t, m, reporterClub, h, a, pen) {
