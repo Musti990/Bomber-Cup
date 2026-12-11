@@ -344,8 +344,9 @@ export async function doDraw(channelId) {
     const rch = cfg.channels["r" + g.name];
     if (rch) { const rm = await sendMessage(rch, V.resultPanel(t, g)); if (rm) { ids[g.name].res = rm.id; } }
   }
-  const live = cfg.channels.live ? await sendMessage(cfg.channels.live, V.livePlan(t)) : null;
-  await mutate(tKey(channelId), (x) => { x.msgs.groups = ids; x.msgs.live = live?.id ?? null; });
+  await mutate(tKey(channelId), (x) => { x.msgs.groups = ids; x.msgs.live = null; });
+  // 📺 Live-Spielplan: gleich die Gruppenbilder posten (nur wenn das nicht klappt, kommt der Text)
+  try { await refreshLive(await get(tKey(channelId))); } catch (e) { console.error("Live nach Auslosung:", e?.message || e); }
   return t;
 }
 

@@ -215,13 +215,13 @@ function replaceTeam(t, oldC, newC) {
   t.playing = t.playing.map((x) => (x === oldC ? newC : x));
 }
 
-/** Check-in-Ende: Nachrücker einsetzen, sonst Spiele mit 0:3 werten. */
+/** Check-in-Ende: wer nicht eingecheckt hat, ist raus (Spiele 0:3). Nachrücker setzt NUR die Turnierleitung (Admin-Panel → Nachrücker), nicht der Bot. */
 export function finishCheckin(t) {
   if (t.status !== "checkin") throw new Error("Es läuft gerade kein Check-in.");
   const replaced = [], forfeited = [];
   const prem = new Set(t.premium || []);
   const queue0 = t.wait.filter((c) => t.waitChecked.includes(c));
-  const queue = [...queue0.filter((c) => prem.has(c)), ...queue0.filter((c) => !prem.has(c))]; // 💎 rückt zuerst nach
+  const queue = t.autoSub ? [...queue0.filter((c) => prem.has(c)), ...queue0.filter((c) => !prem.has(c))] : []; // automatisch nur, wenn ausdrücklich eingeschaltet (autoSub)
   for (const c of t.playing.filter((c) => !t.checked.includes(c) && !isFreilos(c))) {
     const g = groupOf(t, c);
     const rep = queue.shift();

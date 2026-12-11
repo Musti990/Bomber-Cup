@@ -445,7 +445,7 @@ export function groupCheckin(t, g, roleId) {
     allowed_mentions: { roles: open && roleId ? [roleId] : [] },
     embeds: [{
       color: COLOR, title: `🧨 Gruppe ${g.name} · Anwesenheit`,
-      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, wird durch die Warteliste ersetzt.\n\n` : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
+      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, kann von der Turnierleitung ersetzt werden.\n\n` : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
     }],
     components: open ? [row(btn("Wir sind da", "grp_ci", 3, { emoji: { name: "✅" } }))] : [],
   };
