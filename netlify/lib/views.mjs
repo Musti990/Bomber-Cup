@@ -445,7 +445,7 @@ export function groupCheckin(t, g, roleId) {
     allowed_mentions: { roles: open && roleId ? [roleId] : [] },
     embeds: [{
       color: COLOR, title: `🧨 Gruppe ${g.name} · Anwesenheit`,
-      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, kann von der Turnierleitung ersetzt werden.\n\n` : t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c)) ? "❌ = nicht eingecheckt. **Zu spät?** Einfach unten einchecken – bis **" + hhmm(Math.min(t.times.checkinEnd + 30 * 60000, t.times.kickoff)) + "**, danach wird automatisch ein 🎟️ Freilos eingesetzt.\n\n" : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
+      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, kann von der Turnierleitung ersetzt werden.\n\n` : t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c)) ? "❌ = nicht eingecheckt. **Zu spät?** Einfach unten einchecken – bis **" + hhmm(Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff)) + "**, danach wird automatisch ein 🎟️ Freilos eingesetzt.\n\n" : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
     }],
     components: open || (t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c))) ? [row(btn(open ? "Wir sind da" : "Zu spät? Jetzt noch einchecken", "grp_ci", 3, { emoji: { name: "✅" } }))] : [],
   };

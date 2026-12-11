@@ -962,8 +962,8 @@ export async function syncCupMembers(t) {
   return ops.length;
 }
 
-/** Nach Check-in-Ende + 30 Min. (spätestens Anpfiff): wer immer noch fehlt, wird automatisch durch ein Freilos ersetzt */
-export const freilosAt = (t) => Math.min(t.times.checkinEnd + 30 * 60000, t.times.kickoff);
+/** Nach Check-in-Ende + 45 Min. (spätestens Anpfiff): wer immer noch fehlt, wird automatisch durch ein Freilos ersetzt */
+export const freilosAt = (t) => Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff);
 
 /** Zeitgesteuerte Schritte eines Turniers (vom Timer jede Minute aufgerufen) */
 export async function runTimers(t, now = Date.now()) {

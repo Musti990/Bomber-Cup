@@ -1269,6 +1269,7 @@ async function component(i, context) {
       await enqueue([{ u: target, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: `Co-VM von ${mine.club}` }]);
       later(context, async () => (await import("../lib/vmarea.mjs")).requestVmAreaCo(target, mine.club));
       later(context, async () => { await setNick(target, nickFor(coBase, "co", mine.club, value[mine.club]?.badge)); await F.refreshOverview(); });
+      later(context, async () => { const t = await F.currentCup(); if (t) await F.syncCupMembers(t); }); // laufender Cup: Gruppen-/K.-o.-Rollen sofort
       return reply(i, detail({ ...mine, data: value[mine.club] }, `✅ <@${target}> ist jetzt Co-VM – Rolle Manager vergeben, Rolle Spieler entfernt.`));
     }
     if (id === "team_co_rem" || id === "team_co_rem_pick") {
@@ -1629,6 +1630,7 @@ async function modal(i, context) {
     else if (cfg.roles.gruppenleiter) await enqueue([{ u: target, add: [cfg.roles.gruppenleiter], why: `Gruppenleiter von ${mine.club}` }]);
     const nick = nickFor(nm.name, co ? "co" : "lead", mine.club);
     later(context, async () => { await setNick(target, nick); await F.refreshOverview(); });
+    later(context, async () => { const t = await F.currentCup(); if (t) await F.syncCupMembers(t); }); // laufender Cup: Gruppen-/K.-o.-Rollen sofort
     const teamStats = ((await get("stats")) || {}).clubs || {};
     const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: (adminClub ? ADMIN_TZ_HEAD(adminClub) : "") + (co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**. Für den VM-Bereich öffnet sich ein Ticket für die Turnierleitung.` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**`) };
     return { type: 4, data: { flags: 64, ...d } };
