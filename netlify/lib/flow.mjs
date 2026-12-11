@@ -364,6 +364,7 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
     x.members[newC] = x.members[newC]?.length ? x.members[newC] : membersOf(clubs, newC);
     return r;
   });
+  if (result.ko) return substituteKOEffects(t, oldC, newC, result, cfg, byUid);
   const g = result.group, role = cfg.roles.groups?.[g];
   if (role) {
     // Nur hinzufügen – entfernt wird erst am Turnierende (weniger Arbeit für den Bot während des Cups)
@@ -382,6 +383,28 @@ export async function substituteTeam(channelId, oldC, newC, byUid) {
   await refreshSignup(t);
   if (t.status === "checkin") await refreshGroupCheckin(t, g);
   else { await refreshGroupPlan(t, g); await refreshResultPanel(t, g); }
+  await refreshLive(t);
+  return { ...result, text };
+}
+
+/** K.-o.-Nachrücker: Rollen, Hinweis im Runden-Kanal, Nachricht ans Team, Turnierbaum/Ergebnis-Panel/Live neu */
+async function substituteKOEffects(t, oldC, newC, result, cfg, byUid) {
+  const ops = [];
+  for (const u of t.members[newC] || []) ops.push({ u, add: [cfg.roles.rounds?.[T.koRoleOf(t, newC)], cfg.roles.koPhase], why: `Nachrücker ${result.ko}` });
+  await grantRoles(t.channelId, ops);
+  botLog(`🔁 **Nachrücker** ${result.ko}: ${newC} ersetzt ${oldC} (von <@${byUid}>)`);
+  const m = T.currentMatches(t).find((x) => x.home === newC || x.away === newC);
+  const opp = m ? (m.home === newC ? m.away : m.home) : null;
+  const text = `🔁 **Nachrücker im ${result.ko}:** ${flagOf(newC)} **${V.esc(newC)}** ersetzt ${flagOf(oldC)} ${V.esc(oldC)}${opp ? ` und spielt gegen **${V.esc(opp)}**` : ""}.`;
+  const ch = koRoundChannel(cfg, T.koSizeOfRound(t));
+  const pings = (t.members[newC] || []).map((u) => `<@${u}>`).join(" ");
+  if (ch) await sendMessage(ch, { content: `${text}${pings ? "\n" + pings : ""}`, allowed_mentions: { users: t.members[newC] || [] } });
+  try {
+    const { notify } = await import("./notify.mjs");
+    await notify(t.members[newC] || [], { embeds: [{ color: COLOR, title: "🔁 Ihr rückt nach!", description: `**${newC}** spielt jetzt im **${result.ko}** mit (${t.name}) und ersetzt ${oldC}${opp ? ` – Gegner: **${opp}**` : ""}. Schaut in den K.-o.-Kanal.` }] });
+  } catch (e) { console.error("Nachrücker-Hinweis:", e?.message || e); }
+  await refreshBracket(t);
+  await refreshKOResultPanel(t);
   await refreshLive(t);
   return { ...result, text };
 }

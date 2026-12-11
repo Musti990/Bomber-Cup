@@ -244,7 +244,7 @@ async function adminPanelClick(i, context, cfg) {
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
   if (id.startsWith("adm:delok:")) { const enc = id.slice(10); id = "adm:delok"; i = { ...i, data: { ...i.data, custom_id: "adm:delok:" + enc } }; }
   // 📝 Ergebnis bearbeiten · 🔁 Nachrücker (mehrstufige Auswahl)
-  if (["adm:edit", "adm:editg", "adm:editm", "adm:sub", "adm:subg", "adm:subo"].includes(id) || id.startsWith("adm:subn:") || id.startsWith("adm:subok:")) {
+  if (["adm:edit", "adm:editg", "adm:editm", "adm:sub", "adm:subg", "adm:subo", "adm:subn", "adm:subok", "adm:subtype"].includes(id)) {
     const t = await F.currentCup();
     const upd = (data) => ({ type: 7, data });
     const val = i.data.values?.[0];
@@ -260,17 +260,20 @@ async function adminPanelClick(i, context, cfg) {
       return AP.editModal(m);
     }
     if (id === "adm:sub") {
-      if (!["checkin", "gruppen"].includes(t.status)) return eph("🔁 Nachrücker gehen nur im **Check-in** oder in der **Gruppenphase**.");
-      if (!t.wait?.length) return eph("🔁 Die Warteliste ist leer – es gibt niemanden zum Nachrücken.");
+      if (!["checkin", "gruppen", "ko"].includes(t.status)) return eph("🔁 Nachrücker gehen im **Check-in**, in der **Gruppenphase** und in der **K.-o.-Phase**.");
       return eph("", AP.subOldPick(t));
     }
+    const SUBK = `subpend:${uidOf(i)}`;
     if (id === "adm:subg") return upd(AP.subOldPick(t, val));
-    if (id === "adm:subo") return upd(AP.subNewPick(t, val));
-    if (id.startsWith("adm:subn:")) { const oldC = t.playing[Number(id.split(":")[2])]; if (!oldC) return upd({ content: "Das Team spielt nicht mehr mit.", components: [] }); return upd(AP.subConfirm(t, oldC, val)); }
-    if (id.startsWith("adm:subok:")) {
-      const [, , pi, wi] = id.split(":"), oldC = t.playing[Number(pi)], newC = t.wait[Number(wi)];
-      if (!oldC || !newC) return upd({ content: "Die Liste hat sich inzwischen geändert – bitte nochmal über *Nachrücker setzen*.", components: [] });
-      return background(i, context, async () => (await F.substituteTeam(t.channelId, oldC, newC, uidOf(i))).text, { update: true });
+    if (id === "adm:subo") { await set(SUBK, { cup: t.channelId, oldC: val, at: Date.now() }); return upd(AP.subNewPick(t, val, Object.keys(await getClubs()))); }
+    const pend = await get(SUBK);
+    if (!pend || pend.cup !== t.channelId || Date.now() - pend.at > 15 * 60000) return upd({ content: "⏱️ Bitte nochmal über *Nachrücker setzen* starten.", components: [] });
+    if (id === "adm:subtype") return AP.subTypeModal();
+    if (id === "adm:subn") { await set(SUBK, { ...pend, newC: val, at: Date.now() }); return upd(AP.subConfirm(t, pend.oldC, val)); }
+    if (id === "adm:subok") {
+      if (!pend.newC) return upd({ content: "⏱️ Bitte nochmal über *Nachrücker setzen* starten.", components: [] });
+      await del(SUBK);
+      return background(i, context, async () => (await F.substituteTeam(t.channelId, pend.oldC, pend.newC, uidOf(i))).text, { update: true });
     }
   }
   // 🔀 Gruppen ändern: Tauschen oder komplett selbst einteilen (ab Auslosung bis zum Anpfiff)
@@ -442,6 +445,16 @@ async function adminPanelModal(i, context, cfg, v) {
     }
     const d = await openAdminTeam(i, club);
     return { type: 4, data: { flags: 64, allowed_mentions: { parse: [] }, ...d } };
+  }
+  if (id === "admm:subtype") { // 🔁 Nachrücker per Namen eintippen
+    const t = await F.currentCup(), pend = await get(`subpend:${uidOf(i)}`);
+    if (!t || !pend || pend.cup !== t.channelId) return eph("⏱️ Bitte nochmal über *Nachrücker setzen* starten.");
+    const want = String(v.club || "").trim(), norm = (s) => String(s).normalize("NFKC").toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
+    const { wait, others } = AP.subCandidates(t, Object.keys(await getClubs()));
+    const hit = [...wait, ...others].find((c) => norm(c) === norm(want));
+    if (!hit) return eph(`❌ **${V.esc(want)}** kann nicht nachrücken – Verein nicht gefunden oder spielt schon mit.\n-# Bitte den Namen so schreiben wie in der Mannschaftsübersicht.`);
+    await set(`subpend:${uidOf(i)}`, { ...pend, newC: hit, at: Date.now() });
+    return eph("", AP.subConfirm(t, pend.oldC, hit));
   }
   if (id === "admm:ged") {
     const t = await F.currentCup();

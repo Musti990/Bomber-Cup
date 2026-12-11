@@ -355,10 +355,34 @@ export function editableMatches(t, group = null) {
  * Bereits gespielte Ergebnisse bleiben stehen und zählen für den Nachrücker. War das alte Team schon „raus“
  * (nicht eingecheckt, alles 0:3), werden dessen kampflos gewertete Spiele ab dem aktuellen Spieltag wieder geöffnet.
  */
+/** K.-o.: Teams, die in der aktuellen Runde noch ein offenes Spiel haben (nur die kann man ersetzen) */
+export const koAlive = (t) => t.status !== "ko" ? [] : [...new Set(currentMatches(t).filter((m) => m.status !== "fertig").flatMap((m) => [m.home, m.away]))].filter((c) => c && !isFreilos(c));
+/**
+ * K.-o.-Phase: Team in der laufenden Runde ersetzen. Nur offene Spiele der aktuellen Runde bekommen den neuen Namen,
+ * Gruppenphase und frühere Runden bleiben unverändert (Geschichte). Nachrücker: Warteliste oder jeder andere Verein,
+ * der in der K.-o.-Phase nicht mehr dabei ist (auch in der Gruppe Ausgeschiedene).
+ */
+function substituteKO(t, oldC, newC) {
+  if (!koAlive(t).includes(oldC)) throw new Error(`${oldC} hat in der aktuellen K.-o.-Runde kein offenes Spiel.`);
+  if (koAlive(t).includes(newC) || currentMatches(t).some((m) => m.home === newC || m.away === newC)) throw new Error(`${newC} spielt in dieser Runde schon mit.`);
+  if (newC === oldC || isFreilos(newC)) throw new Error("Bitte einen anderen Verein wählen.");
+  let n = 0;
+  for (const m of currentMatches(t)) {
+    if (m.status === "fertig") continue;
+    if (m.home === oldC) { m.home = newC; n++; } else if (m.away === oldC) { m.away = newC; n++; } else continue;
+    Object.assign(m, { h: null, a: null, pen: null, status: "offen", reports: {} }); delete m.pendingBy; delete m.pendingSince;
+  }
+  t.qualified = (t.qualified || []).map((x) => (x === oldC ? newC : x));
+  t.wait = t.wait.filter((x) => x !== newC);
+  (t.subs ||= []).push({ old: oldC, new: newC, ko: koRoundName(t), at: Date.now() });
+  return { group: null, ko: koRoundName(t), reopened: 0, wasOut: false };
+}
+
 export function substitute(t, oldC, newC) {
-  if (!["checkin", "gruppen"].includes(t.status)) throw new Error("Nachrücker gehen nur im Check-in oder in der Gruppenphase.");
+  if (t.status === "ko") return substituteKO(t, oldC, newC);
+  if (!["checkin", "gruppen"].includes(t.status)) throw new Error("Nachrücker gehen nur im Check-in, in der Gruppenphase oder in der K.-o.-Phase.");
   if (!t.playing.includes(oldC) || isFreilos(oldC)) throw new Error(`${oldC} spielt in diesem Cup nicht mit.`);
-  if (!t.wait.includes(newC)) throw new Error(`${newC} steht nicht (mehr) auf der Warteliste.`);
+  if (t.playing.includes(newC) || isFreilos(newC)) throw new Error(`${newC} spielt in diesem Cup schon mit.`);
   const group = groupOf(t, oldC), wasOut = t.out.includes(oldC);
   replaceTeam(t, oldC, newC);
   t.wait = t.wait.filter((x) => x !== newC);
