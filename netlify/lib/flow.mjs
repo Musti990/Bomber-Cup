@@ -318,6 +318,11 @@ export async function doDraw(channelId) {
     return r;
   }, { missing: "Turnier nicht gefunden." });
   await refreshSignup(t);
+  // 🎯 Gruppen-Vorgabe: Ergebnis nur privat an den Admin, der sie gemacht hat
+  if (t.presetBy && t.presetLog && !result.cancelled) {
+    const L = t.presetLog;
+    (await import("./notify.mjs")).notify(t.presetBy, { content: `🎯 **Gruppen-Vorgabe · ${t.name}**\n${L.placed.length ? L.placed.map((x) => `✅ ${x.c} → Gruppe ${x.g}`).join("\n") : "_Nichts gesetzt._"}${L.skipped.length ? "\n" + L.skipped.map((x) => `⚠️ ${x.c} (Gruppe ${x.g}): ${x.why} – normal zugelost`).join("\n") : ""}` }).catch(() => {});
+  }
   if (result.cancelled) {
     await sendMessage(channelId, { content: result.busy ? "⚠️ **Der Cup fällt aus** – es läuft gerade noch ein anderer Cup." : `⚠️ **Der Cup fällt heute aus** – nur ${t.reg.length} ${t.reg.length === 1 ? "Mannschaft" : "Mannschaften"} angemeldet, mindestens 12 nötig (immer volle 6er-Gruppen).` });
     await scheduleCleanup(t);

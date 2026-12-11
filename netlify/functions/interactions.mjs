@@ -103,10 +103,11 @@ export default async (req, context) => {
   // Zweiter Auslöser für die automatische Bestätigung (zusätzlich zum Minuten-Timer)
   if (context?.waitUntil) context.waitUntil(F.runAutoConfirm().catch((e) => console.error("Auto-Bestätigung:", e)));
   // 📋 Audit-Log: jede Aktion von jedem (Befehl, Knopf, Auswahl, Formular)
-  { const p = AU.auditAll(i); if (context?.waitUntil) context.waitUntil(p); }
+  const secret = i.type === 2 && i.data?.name === "vorgabe"; // Gruppen-Vorgabe: bewusst nirgends protokollieren
+  if (!secret) { const p = AU.auditAll(i); if (context?.waitUntil) context.waitUntil(p); }
   // Protokoll für die Admins: Aktionen von Turnierleitung & Staff in den Admin-Kanal
   try {
-    const text = auditEntry(i, await getConfig());
+    const text = secret ? null : auditEntry(i, await getConfig());
     if (text) { const p = AU.audit(uidOf(i), text, i.channel_id).catch((e) => console.error("Protokoll:", e)); if (context?.waitUntil) context.waitUntil(p); }
   } catch (e) { console.error("Protokoll:", e); }
   try {
@@ -562,6 +563,10 @@ async function command(i, context) {
   if (name === "cup-ergebnis") return resultOpen(i);
   if (name === "cup-logo") return uploadLogo(i, context);
   if (name === "profil") return profileCmd(i);
+  if (name === "vorgabe") { // 🎯 nur der Owner (wie /undercover)
+    if (!(await import("../lib/undercover.mjs")).canUndercover(uidOf(i))) return eph("❌ Diesen Befehl kannst du nicht benutzen.");
+    return groupPreset(i, cfg, opts(i.data.options));
+  }
   if (name === "undercover") {
     const U = await import("../lib/undercover.mjs");
     const me = uidOf(i);
@@ -719,6 +724,37 @@ async function schedule(i, context) {
     });
   }
   return eph("Unbekannter Befehl.");
+}
+
+/** 🎯 Gruppen-Vorgabe: Vereine vor der Auslosung fest in eine Gruppe setzen. Antwort nur für den Admin, kein Protokoll. */
+async function groupPreset(i, cfg, o) {
+  const ch = cfg.channels[o.cup];
+  const t0 = ch ? await get(tKey(ch)) : null;
+  if (!t0 || t0.status !== "anmeldung") return eph("❌ Für diesen Cup ist gerade keine Anmeldung offen.");
+  const show = (t) => {
+    const p = t.preset || {}, ks = Object.keys(p).filter((g) => p[g]?.length).sort();
+    return `🎯 **Gruppen-Vorgabe · ${V.esc(t.name)}**\n${ks.length ? ks.map((g) => `**Gruppe ${g}:** ${p[g].map(V.esc).join(", ")}`).join("\n") : "_Keine Vorgabe._"}\n-# Nur für dich sichtbar · wird bei der Auslosung angewendet · nicht im Audit-Log`;
+  };
+  if (!o.gruppe) return eph(show(t0));
+  const raw = String(o.vereine ?? "").trim();
+  const norm = (s) => String(s).normalize("NFKC").toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
+  let list = [];
+  if (raw && raw !== "-") {
+    const missing = [];
+    for (const part of raw.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+      const hit = t0.reg.find((c) => norm(c) === norm(part));
+      if (hit) { if (!list.includes(hit)) list.push(hit); } else missing.push(part);
+    }
+    if (missing.length) return eph(`❌ Nicht in der Anmeldeliste: ${missing.map((m) => `**${V.esc(m)}**`).join(", ")}\n-# Nichts gespeichert. Bitte den Namen so schreiben wie in der Liste.`);
+    if (list.length > 6) return eph("❌ Höchstens 6 Vereine pro Gruppe.");
+  }
+  const { value } = await mutate(tKey(ch), (t) => {
+    t.preset = t.preset || {};
+    for (const g of Object.keys(t.preset)) t.preset[g] = (t.preset[g] || []).filter((c) => !list.includes(c)); // ein Verein nur in einer Gruppe
+    if (list.length) t.preset[o.gruppe] = list; else delete t.preset[o.gruppe];
+    t.presetBy = uidOf(i);
+  });
+  return eph(show(value));
 }
 
 async function manualCup(i, context) {

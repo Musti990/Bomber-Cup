@@ -101,6 +101,11 @@ const COMMANDS = [
     { type: 1, name: "entfernen", description: "Premium wegnehmen", options: [{ type: 6, name: "mitglied", description: "Mitglied", required: true }] },
     { type: 1, name: "liste", description: "Alle Premium-Mitglieder anzeigen" },
   ] },
+  { name: "vorgabe", description: "🎯 Gruppen vor der Auslosung festlegen", default_member_permissions: "8", options: [
+    { type: 3, name: "cup", description: "Welcher Cup?", required: true, choices: [{ name: "Freitag", value: "signup5" }, { name: "Samstag", value: "signup6" }, { name: "Special", value: "signupx" }] },
+    { type: 3, name: "gruppe", description: "Gruppe – leer lassen = Vorgabe nur anzeigen", choices: GROUP_NAMES.map((g) => ({ name: "Gruppe " + g, value: g })) },
+    { type: 3, name: "vereine", description: "Vereine mit Komma, z. B. Ulm ESports, OS Brabos · „-“ = Gruppe leeren", max_length: 300 },
+  ] },
   { name: "undercover", description: "🕶️ Unsichtbar-Modus: deine Aktionen tauchen in keinem Log auf (nur für den Owner)", default_member_permissions: "8", options: [
     { type: 3, name: "status", description: "an = unsichtbar · aus = normal · leer = anzeigen", required: false, choices: [{ name: "an (unsichtbar)", value: "an" }, { name: "aus (normal)", value: "aus" }] },
   ] },
