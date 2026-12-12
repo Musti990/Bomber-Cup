@@ -531,27 +531,55 @@ function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length *
  * Treffen zwei Teams aus derselben Gruppe aufeinander, wird der Gegner mit einem
  * möglichst ähnlich gesetzten Gegner aus einem anderen Spiel getauscht.
  */
-// Feste 1/16-Finale-Paarungen bei 8 Gruppen × 4 Weiterkommende (Wunsch Bomber Cup, Vorlage-Turnierbaum).
-// [Gruppe-Index, Platz] – A=0 … H=7, Platz 1–4. Spiel 1+2 → Achtelfinale 1, 3+4 → Achtelfinale 2 usw.
-const KO32_8x4 = [
-  [[0, 1], [1, 4]], [[2, 2], [3, 3]], [[4, 1], [5, 4]], [[6, 2], [7, 3]],
-  [[0, 2], [1, 3]], [[2, 1], [3, 4]], [[4, 2], [5, 3]], [[6, 1], [7, 4]],
-  [[0, 3], [1, 2]], [[2, 4], [3, 1]], [[4, 3], [5, 2]], [[6, 4], [7, 1]],
-  [[0, 4], [1, 1]], [[2, 3], [3, 2]], [[4, 4], [5, 1]], [[6, 3], [7, 2]],
-];
-function fixedPairs8x4(t, q) {
-  const d = ruleOf(t);
-  if ((t.groups || []).length !== 8 || q.length !== 32 || d.top !== 4 || d.ex) return null;
-  const tabs = [...t.groups].sort((a, b) => String(a.name).localeCompare(String(b.name))).map((g) => standings(t, g.name).filter((r) => !t.out.includes(r.id)).map((r) => r.id));
-  const inQ = new Set(q);
-  const pairs = KO32_8x4.map(([[ga, pa], [gb, pb]]) => [tabs[ga]?.[pa - 1], tabs[gb]?.[pb - 1]]);
-  const all = pairs.flat();
-  // Nur wenn genau die 32 Weitergekommenen drinstehen (jede Gruppe hat ihre 4) – sonst normale Setzliste
-  return all.every((c) => c && inQ.has(c)) && new Set(all).size === 32 ? pairs : null;
+// Feste K.-o.-Paarungen (Vorlagen der Bomber-Turnierleitung) je nach Gruppenzahl / Weiterkommenden.
+// Schlüssel "Gruppen,top,ex". "A1" = Erster Gruppe A, "W2" = zweitbester der Zusatzplätze (beste Dritte bzw. Vierte).
+// Spiel 1+2 → nächste Runde Spiel 1, 3+4 → Spiel 2 usw. Zusatzplätze werden so getauscht, dass keiner auf ein Team der eigenen Gruppe trifft.
+const KO_TEMPLATES = {
+  "3,2,2": [["A1","W1"],["B1","C2"],["C1","W2"],["B2","A2"]],                                                    // 18 Teams → Viertelfinale
+  "4,4,0": [["A1","B4"],["C2","D3"],["A2","B3"],["C1","D4"],["B2","A3"],["D1","C4"],["B1","A4"],["D2","C3"]],   // 24 Teams (K.-o. 16)
+  "5,3,1": [["A1","E3"],["B2","C2"],["D1","C3"],["A2","D2"],["B1","W1"],["E1","A3"],["C1","B3"],["E2","D3"]],   // 30 Teams
+  "6,2,4": [["A1","W4"],["B2","C2"],["D1","W1"],["E2","F2"],["C1","A2"],["B1","W3"],["E1","D2"],["F1","W2"]],   // 36 Teams
+  "7,2,2": [["A1","W2"],["B1","C2"],["D2","E2"],["F1","G2"],["C1","W1"],["A2","E1"],["F2","G1"],["D1","B2"]],   // 42 Teams
+  "8,4,0": [["A1","B4"],["C2","D3"],["E1","F4"],["G2","H3"],["A2","B3"],["C1","D4"],["E2","F3"],["G1","H4"],
+            ["A3","B2"],["C4","D1"],["E3","F2"],["G4","H1"],["A4","B1"],["C3","D2"],["E4","F1"],["G3","H2"]],  // 48 Teams
+  "9,3,5": [["A1","W1"],["I1","D3"],["B1","W2"],["E3","C2"],["C1","W5"],["F3","D2"],["D1","W4"],["G3","E2"],
+            ["E1","W3"],["H3","F2"],["F1","A3"],["I3","G2"],["G1","B3"],["A2","H2"],["H1","C3"],["B2","I2"]],  // 54 Teams
+  "10,3,2": [["A1","C3"],["F1","W2"],["I1","H3"],["C1","F3"],["E1","A3"],["C2","G2"],["B1","E3"],["D2","H2"],
+             ["D1","G3"],["F2","J2"],["W1","G1"],["J3","B2"],["H1","B3"],["I3","A2"],["J1","D3"],["I2","E2"]], // 60 Teams
+};
+function perms(a) { if (a.length <= 1) return [a]; return a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])); }
+function templatePairs(t, q) {
+  const d = ruleOf(t), groups = [...(t.groups || [])].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const tpl = KO_TEMPLATES[`${groups.length},${d.top},${d.ex || 0}`];
+  if (!tpl || tpl.length * 2 !== q.length) return null;
+  const G = groups.length, tabs = groups.map((g) => standings(t, g.name).filter((r) => !t.out.includes(r.id)).map((r) => r.id));
+  const grp = (c) => groups.find((g) => (g.teams || []).includes(c))?.name ?? null;
+  const same = (a, b) => a && b && grp(a) !== null && grp(a) === grp(b);
+  const wild = q.slice(d.top * G); // Zusatzplätze in Rangfolge (wie qualification sortiert)
+  const fill = (wOrder) => tpl.map((pr) => pr.map((code) => code[0] === "W" ? wOrder[Number(code.slice(1)) - 1] : tabs[code.charCodeAt(0) - 65]?.[Number(code.slice(1)) - 1]));
+  let pairs = null;
+  // Zusatzplätze tauschen, bis keiner gegen die eigene Gruppe spielt (erste gültige Reihenfolge nach Rang)
+  for (const w of (wild.length <= 6 ? perms(wild) : [wild])) { const pp = fill(w); if (!pp.some(([a, b]) => same(a, b))) { pairs = pp; break; } }
+  if (!pairs) {
+    // z. B. nur ein Zusatzplatz (30 Teams): mit einem Gegner aus einem anderen Spiel tauschen
+    pairs = fill(wild);
+    const W = new Set(wild);
+    for (let i = 0; i < pairs.length; i++) {
+      if (!same(pairs[i][0], pairs[i][1])) continue;
+      const wi = W.has(pairs[i][1]) ? 1 : 0;
+      for (let j = 0; j < pairs.length; j++) {
+        if (j === i) continue;
+        for (const k of [1, 0]) { const a = [...pairs[i]], b = [...pairs[j]]; [a[wi], b[k]] = [b[k], a[wi]]; if (!same(a[0], a[1]) && !same(b[0], b[1])) { pairs[i] = a; pairs[j] = b; j = pairs.length; break; } }
+      }
+    }
+  }
+  const all = pairs.flat(), inQ = new Set(q);
+  // Nur wenn genau die Weitergekommenen drinstehen – sonst normale Setzliste
+  return all.every((c) => c && inQ.has(c)) && new Set(all).size === q.length ? pairs : null;
 }
 
 export function koPairs(t, q) {
-  const fixed = fixedPairs8x4(t, q);
+  const fixed = templatePairs(t, q);
   if (fixed) return fixed;
   const o = seedOrder(q.length);
   const pairs = [];
