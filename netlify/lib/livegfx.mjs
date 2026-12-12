@@ -111,17 +111,17 @@ export async function liveImage(t, opts = {}) {
       // Tabelle
       y += 6; x.font = "700 13px Montserrat"; x.fillStyle = MUTED; x.textAlign = "left";
       x.fillText("#", PX + 14, y + 10); x.fillText("TEAM", PX + 90, y + 10); x.textAlign = "center";
-      [["SP", 700], ["S", 770], ["U", 830], ["N", 890], ["TD", 960], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, sx(cx), y + 10)); y += 24;
+      [["SP", 640], ["S", 700], ["U", 755], ["N", 810], ["TORE", 890], ["TD", 970], ["PKT", 1040]].forEach(([l, cx]) => x.fillText(l, sx(cx), y + 10)); y += 24;
       for (const [k, row] of standings(view, g.name).entries()) {
         const out = isFreilos(row.id) || t.out?.includes(row.id), q = !out && k < d.top, maybe = !out && !!d.ex && k === d.top;
         x.fillStyle = k % 2 ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.06)"; rr(x, PX, y, PW, 36, 6); x.fill();
         if (q || maybe) { x.fillStyle = q ? GREEN : GOLD; x.fillRect(PX, y + 4, 4, 28); }
         x.textAlign = "left"; x.font = '24px "Bebas Neue"'; x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(k + 1), PX + 14, y + 19);
         await logoAt(x, row.id, PX + 46, y + 5, 26);
-        fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, sx(600) - PX - 90); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
+        fit(x, String(row.id).toUpperCase(), '{s}px "Bebas Neue"', 24, sx(600) - PX - 110); x.fillStyle = out ? MUTED : "#fff"; x.fillText(String(row.id).toUpperCase(), PX + 90, y + 19);
         x.textAlign = "center"; x.font = '24px "Bebas Neue"';
         const td = row.t - row.gt;
-        [[row.sp, 700], [row.s, 770], [row.u, 830], [row.n, 890], [(td > 0 ? "+" : "") + td, 960]].forEach(([v, cx]) => { x.fillStyle = out ? MUTED : TEXT; x.fillText(String(v), sx(cx), y + 19); });
+        [[row.sp, 640], [row.s, 700], [row.u, 755], [row.n, 810], [`${row.t}:${row.gt}`, 890], [(td > 0 ? "+" : "") + td, 970]].forEach(([v, cx]) => { x.fillStyle = out ? MUTED : TEXT; x.fillText(String(v), sx(cx), y + 19); });
         x.fillStyle = q ? GOLD : out ? MUTED : "#fff"; x.font = '28px "Bebas Neue"'; x.fillText(String(row.p), sx(1040), y + 19);
         y += 40;
       }
