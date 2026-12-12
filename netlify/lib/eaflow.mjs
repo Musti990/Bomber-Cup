@@ -257,9 +257,10 @@ export async function postTott(t, { force = false } = {}) {
     return { posted: false, reason: "keine EA-Daten" };
   }
   // 👟 All-Time-Bestenlisten: Werte dieses Cups dazuzählen (nicht bei Test-Cups)
-  if (!t.test) { try { const PS = await import("./playerstats.mjs"); await PS.addCupPlayers(s.players, t.createdAt || t.channelId + ":" + t.times?.kickoff); await PS.refreshPlayerBoards(); } catch (e) { console.error("Bestenlisten:", e); } }
+  if (!t.test) { try { const PS = await import("./playerstats.mjs"); await PS.addCupPlayers(s.players, t.createdAt || t.channelId + ":" + t.times?.kickoff); await PS.refreshPlayerBoards({ ping: !t.noPing }); } catch (e) { console.error("Bestenlisten:", e); } }
   const potT = team.pot;
-  const text = { content: `⭐ **TOTT · ${t.name}**\n🏅 Spieler des Turniers: **${potT.name}** · ${flagOf(potT.club)} ${potT.club} · Ø ${potT.avg.toFixed(1)} · ${potT.goals} T · ${potT.assists} V\n-# Aus ${Object.keys(s.links).length} Spielen mit EA-Daten · 4-3-3` };
+  const ping = !t.test && !t.noPing; // noPing: Cups vor Einführung der Markierung – 📣 TOTT: alle markieren (nur echte Cups)
+  const text = { ...(ping ? { allowed_mentions: { parse: ["everyone"] } } : {}), content: `${ping ? "@everyone\n" : ""}⭐ **TOTT · ${t.name}**\n🏅 Spieler des Turniers: **${potT.name}** · ${flagOf(potT.club)} ${potT.club} · Ø ${potT.avg.toFixed(1)} · ${potT.goals} T · ${potT.assists} V\n-# Aus ${Object.keys(s.links).length} Spielen mit EA-Daten · 4-3-3` };
   try {
     // Cup-Nummer: nach dem Finale steht der Cup schon in der Chronik → höchste Nummer; läuft er noch (oder Test-Cup) → die nächste
     const cupNr = await (await import("./chronik.mjs")).chronik().then((cs) => Math.max(0, ...cs.map((y) => y.nr || 0)) + (t.status === "fertig" && !t.test ? 0 : 1)).catch(() => null);
@@ -269,7 +270,7 @@ export async function postTott(t, { force = false } = {}) {
     try { const AW = await import("./awards.mjs"); const aw = AW.computeAwards(s.players); if (aw) await sendWithFile(ch, { content: `💣 **Bomber Awards · ${t.name}**` }, "bomber-awards.png", await AW.awardsImage(aw, { title: t.name, cupNr })); } catch (e) { console.error("Awards:", e); }
   } catch (e) {
     console.error("TOTT-Bild:", e);
-    const m = await sendMessage(ch, { content: text.content + "\n\n" + team.lines.map((l) => `**${l.label}:** ${l.players.map((p) => p ? `${p.name} (${p.club}, ${p.avg.toFixed(1)})` : "–").join(" · ")}`).join("\n") }).catch((e2) => { console.error("TOTT-Text:", e2); return null; });
+    const m = await sendMessage(ch, { ...(text.allowed_mentions ? { allowed_mentions: text.allowed_mentions } : {}), content: text.content + "\n\n" + team.lines.map((l) => `**${l.label}:** ${l.players.map((p) => p ? `${p.name} (${p.club}, ${p.avg.toFixed(1)})` : "–").join(" · ")}`).join("\n") }).catch((e2) => { console.error("TOTT-Text:", e2); return null; });
     if (!m) {
       await release(); // gar nichts gepostet → beim nächsten Lauf nochmal versuchen
       return { posted: false, reason: "Discord-Fehler beim Posten" };

@@ -945,6 +945,7 @@ async function finishCup(t, cfg) {
       title: t.name, sub: `Finale: ${finalLine}`,
     }).catch((e) => { console.error("Siegerbild:", e); return null; });
     const text = V.hofText(t, t.members, titleNo, finalLine, cupNr);
+    if (!t.test && !t.noPing) { text.content = `@everyone\n${text.content}`; text.allowed_mentions = { ...(text.allowed_mentions || {}), parse: ["everyone"] }; } // 📣 Hall of Fame: alle markieren (nur echte Cups)
     if (img) await sendWithFile(hofCh, text, "hall-of-fame.png", img); else await sendMessage(hofCh, text);
   }
 }

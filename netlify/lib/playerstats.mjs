@@ -51,7 +51,7 @@ export async function boards(n = 10) {
 }
 
 /** Bilder bauen und im Kanal „Statistiken“ die alte Bestenlisten-Nachricht ersetzen */
-export async function refreshPlayerBoards() {
+export async function refreshPlayerBoards({ ping = false } = {}) {
   const cfg = await getConfig();
   const ch = cfg.channels?.playerstats;
   if (!ch) return false;
@@ -66,7 +66,8 @@ export async function refreshPlayerBoards() {
   ];
   const form = new FormData();
   form.append("payload_json", JSON.stringify({
-    allowed_mentions: { parse: [] },
+    allowed_mentions: { parse: ping ? ["everyone"] : [] }, // 📣 nach dem Cup: alle markieren
+    ...(ping ? { content: "@everyone" } : {}),
     embeds: [{ color: COLOR, title: "👟 All-Time-Bestenlisten", description: `Torschützen, Vorlagengeber, Torhüter (Zu-null-Spiele) und Mittelfeldspieler (Passquote, ab ${MIN_MF_PASSES} Pässen) über alle Cups – Daten direkt von EA, aktualisiert sich nach jedem Cup.`, footer: { text: `Stand: ${new Date().toLocaleDateString("de-AT", { timeZone: "Europe/Vienna" })}` } }],
     attachments: pages.map((_, i) => ({ id: i, filename: `bestenliste-${i + 1}.png` })),
   }));
