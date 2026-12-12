@@ -531,7 +531,28 @@ function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length *
  * Treffen zwei Teams aus derselben Gruppe aufeinander, wird der Gegner mit einem
  * möglichst ähnlich gesetzten Gegner aus einem anderen Spiel getauscht.
  */
+// Feste 1/16-Finale-Paarungen bei 8 Gruppen × 4 Weiterkommende (Wunsch Bomber Cup, Vorlage-Turnierbaum).
+// [Gruppe-Index, Platz] – A=0 … H=7, Platz 1–4. Spiel 1+2 → Achtelfinale 1, 3+4 → Achtelfinale 2 usw.
+const KO32_8x4 = [
+  [[0, 1], [1, 4]], [[2, 2], [3, 3]], [[4, 1], [5, 4]], [[6, 2], [7, 3]],
+  [[0, 2], [1, 3]], [[2, 1], [3, 4]], [[4, 2], [5, 3]], [[6, 1], [7, 4]],
+  [[0, 3], [1, 2]], [[2, 4], [3, 1]], [[4, 3], [5, 2]], [[6, 4], [7, 1]],
+  [[0, 4], [1, 1]], [[2, 3], [3, 2]], [[4, 4], [5, 1]], [[6, 3], [7, 2]],
+];
+function fixedPairs8x4(t, q) {
+  const d = ruleOf(t);
+  if ((t.groups || []).length !== 8 || q.length !== 32 || d.top !== 4 || d.ex) return null;
+  const tabs = [...t.groups].sort((a, b) => String(a.name).localeCompare(String(b.name))).map((g) => standings(t, g.name).filter((r) => !t.out.includes(r.id)).map((r) => r.id));
+  const inQ = new Set(q);
+  const pairs = KO32_8x4.map(([[ga, pa], [gb, pb]]) => [tabs[ga]?.[pa - 1], tabs[gb]?.[pb - 1]]);
+  const all = pairs.flat();
+  // Nur wenn genau die 32 Weitergekommenen drinstehen (jede Gruppe hat ihre 4) – sonst normale Setzliste
+  return all.every((c) => c && inQ.has(c)) && new Set(all).size === 32 ? pairs : null;
+}
+
 export function koPairs(t, q) {
+  const fixed = fixedPairs8x4(t, q);
+  if (fixed) return fixed;
   const o = seedOrder(q.length);
   const pairs = [];
   for (let i = 0; i < q.length / 2; i++) pairs.push([q[o[2 * i] - 1], q[o[2 * i + 1] - 1]]);
