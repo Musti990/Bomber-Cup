@@ -347,6 +347,7 @@ async function adminPanelClick(i, context, cfg) {
       return background(i, context, async () => {
         const { value: t } = await mutate(tKey(ch), (x) => { if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name, { force: true }); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
         await F.refreshSignup(t);
+        { const g = t.groups?.length ? T.groupOf(t, name) : null; if (g) await F.refreshGroupCheckin(t, g); }
         await (await import("../lib/teamlog.mjs")).teamLog(uidOf(i), `✅ **Angemeldet (durch Turnierleitung <@${uidOf(i)}>):** ${flagOf(name)} **${V.esc(name)}** · ${V.esc(t.name)} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`);
         return `✅ **${V.esc(name)}** ist jetzt auf der Liste${t.status === "checkin" ? " und eingecheckt" : ""}.`;
       }, { update: true });
@@ -1358,7 +1359,7 @@ async function component(i, context) {
       if (id === "cup_leave") { T.unregister(t, mine.club); return "Deine Mannschaft wurde abgemeldet."; }
       const r = T.checkIn(t, mine.club); return r === "warteliste" ? "✅ Auf der Warteliste eingecheckt – du rückst nach, falls eine Mannschaft nicht eincheckt." : "✅ Eingecheckt.";
     }, { missing: "In diesem Kanal gibt es gerade keine Anmeldung." });
-    later(context, () => F.refreshSignup(t));
+    later(context, async () => { await F.refreshSignup(t); const g = t.groups?.length ? T.groupOf(t, mine.club) : null; if (g) await F.refreshGroupCheckin(t, g); }); // Check-in hier → auch „Bereit: x von 6“ im Gruppenkanal
     if (id !== "cup_waitci") {
       const f = T.fmtOf(t.reg.length), pos = t.reg.indexOf(mine.club) + 1;
       const where = id === "cup_join" ? (f && pos > f ? ` · Warteliste Platz ${pos - f}` : ` · Platz ${pos}`) : "";

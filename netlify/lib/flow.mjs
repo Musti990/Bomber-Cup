@@ -352,9 +352,10 @@ export async function doDraw(channelId) {
 
 // ---------- Check-in ----------
 export async function refreshGroupCheckin(t, gName) {
+  t = (await get(tKey(t.channelId))) || t; // neuester Stand – gleichzeitige Check-ins sollen sich nicht gegenseitig überschreiben
   const cfg = await getConfig();
   const g = t.groups.find((x) => x.name === gName), ch = cfg.channels["g" + gName], id = t.msgs.groups?.[gName]?.checkin;
-  if (g && ch && id) await editMessage(ch, id, V.groupCheckin(t, g, cfg.roles.groups?.[gName]));
+  if (g && ch && id) await (await import("./discord.mjs")).discord(`/channels/${ch}/messages/${id}`, "PATCH", { allowed_mentions: { parse: [] }, ...V.groupCheckin(t, g, cfg.roles.groups?.[gName]) }, { maxWait: 20000 });
 }
 
 /** Nachrücker von der Warteliste einsetzen (Turnierleitung) – Rollen, Hinweise, Bilder */
