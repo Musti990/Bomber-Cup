@@ -602,6 +602,19 @@ export function koPairs(t, q) {
   return pairs;
 }
 
+/** 🔮 K.-o.-Vorschau während der Gruppenphase: so sähe die erste K.-o.-Runde nach dem JETZIGEN Tabellenstand aus (nur Anzeige, ändert nichts am Cup) */
+export function koPreview(t) {
+  if (!t.groups?.length) return null;
+  const c = structuredClone(t);
+  const q = qualification(c); if (q.length < 2) return null;
+  const pos = {};
+  for (const g of c.groups) standings(c, g.name).filter((r) => !c.out.includes(r.id)).forEach((r, i) => { pos[r.id] = `${g.name}${i + 1}`; });
+  const pairs = koPairs(c, q);
+  c.koSize = q.length; c.koRound = 1; c.koPreview = true;
+  c.matches = [...c.matches.filter((m) => m.phase !== "ko"), ...pairs.map(([home, away], slot) => ({ phase: "ko", round: 1, slot, home, away, status: "offen", codes: [pos[home], pos[away]] }))];
+  return { t: c, sig: JSON.stringify(pairs.map(([h, a]) => [h, pos[h], a, pos[a]])) };
+}
+
 function startKO(t) {
   const q = qualification(t);
   t.koSize = q.length;

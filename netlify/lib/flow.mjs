@@ -652,6 +652,23 @@ async function refreshLiveGroups(t, cfg) {
   if (oldTxt) await deleteMessage(ch, oldTxt).catch(() => {});
   return true;
 }
+/** 🔮 K.-o.-Vorschau im Live-Kanal (unter den Gruppenbildern) – neu gezeichnet, sobald sich eine Paarung oder ein Tabellenplatz ändert */
+async function refreshLiveKoPreview(t, cfg) {
+  t = (await get(tKey(t.channelId))) || t;
+  const p = T.koPreview(t); if (!p) return;
+  const ch = cfg.channels.live;
+  if (t.msgs.liveKo && t.msgs.liveKoSig === p.sig) return;
+  const img = await (await import("./bracketgfx.mjs")).bracketImage(p.t);
+  const { editWithFile } = await import("./discord.mjs");
+  const payload = { content: "🔮 **K.-o.-Vorschau** – so würde die K.-o.-Runde **jetzt** aussehen. Aktualisiert sich nach jedem Ergebnis, beim K.-o.-Start wird daraus der echte Turnierbaum." };
+  let id = t.msgs.liveKo;
+  const ok = id ? await editWithFile(ch, id, payload, "ko-vorschau.png", img) : null;
+  if (!ok) {
+    if (id && (await messageExists(ch, id)) !== false) return; // z. B. Rate-Limit → nächstes Mal, nicht doppelt
+    const m = await sendWithFile(ch, payload, "ko-vorschau.png", img); if (!m?.id) return; id = m.id;
+  }
+  await mutate(tKey(t.channelId), (x) => { x.msgs.liveKo = id; x.msgs.liveKoSig = p.sig; });
+}
 /** Knöpfe „Spieltag 1 … n“ unter einem Gruppenbild: Klick zeigt (nur dem Klickenden) Ergebnisse + Tabelle dieses Spieltags */
 export function roundButtons(t, gName, cur) {
   const btns = [];
@@ -694,7 +711,7 @@ async function refreshLiveNow(t) {
   const cfg = await getConfig();
   if (!cfg.channels.live) return;
   if (t.groups?.length && (t.status === "checkin" || t.status === "gruppen")) {
-    try { if (await refreshLiveGroups(t, cfg)) return; } catch (e) { console.error("Live-Gruppen:", e?.message || e); }
+    try { if (await refreshLiveGroups(t, cfg)) { if (t.status === "gruppen") await refreshLiveKoPreview(t, cfg).catch((e) => console.error("K.-o.-Vorschau:", e?.message || e)); return; } } catch (e) { console.error("Live-Gruppen:", e?.message || e); }
   }
   if (t.status === "ko" || t.status === "fertig") await finalizeLiveGroups(t, cfg);
   // Live-Spielplan als Bild (Bomber-Cup-Look); falls das Bild nicht klappt: Text wie bisher
@@ -707,13 +724,13 @@ async function refreshLiveNow(t) {
   if (img) {
     const { editWithFile, deleteMessage } = await import("./discord.mjs");
     const payload = { content: `📺 **Live-Spielplan · ${t.name}** – aktualisiert sich automatisch` };
-    let id = t.msgs.liveImg;
+    let id = t.msgs.liveImg || (t.koSize && t.msgs.liveKo) || null; // K.-o.-Vorschau wird zum echten Turnierbaum (gleiche Nachricht)
     const ok = id ? await editWithFile(cfg.channels.live, id, payload, "live-spielplan.png", img) : null;
     if (!ok && id && (await messageExists(cfg.channels.live, id)) !== false) return; // nicht doppelt posten (z. B. Rate-Limit)
     if (!ok) { const m = await sendWithFile(cfg.channels.live, payload, "live-spielplan.png", img); id = m?.id || null; }
     if (id && id !== t.msgs.liveImg) {
       if (t.msgs.live) await deleteMessage(cfg.channels.live, t.msgs.live).catch(() => {}); // alte Text-Version weg
-      await mutate(tKey(t.channelId), (x) => { x.msgs.liveImg = id; x.msgs.live = null; });
+      await mutate(tKey(t.channelId), (x) => { x.msgs.liveImg = id; x.msgs.live = null; if (x.msgs.liveKo === id) x.msgs.liveKo = null; });
     }
     return;
   }
@@ -998,6 +1015,21 @@ export async function syncCupMembers(t) {
 export const freilosAt = (t) => Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff);
 
 /** Zeitgesteuerte Schritte eines Turniers (vom Timer jede Minute aufgerufen) */
+/** ⏰ Check-in-Erinnerung: pro Gruppe ein Ping an Manager + Co-VMs der Teams, die noch fehlen */
+export async function checkinReminder(t) {
+  const cfg = await getConfig(), clubs = await getClubs();
+  let n = 0;
+  for (const g of t.groups || []) {
+    const miss = g.teams.filter((c) => !isFreilos(c) && !t.checked.includes(c)), ch = cfg.channels["g" + g.name];
+    if (!miss.length || !ch) continue;
+    const ids = [...new Set(miss.flatMap((c) => [clubs[c]?.manager, ...coIds(clubs[c] || {})].filter(Boolean)))];
+    await sendMessage(ch, { content: `${ids.map((u) => `<@${u}>`).join(" ")}\n⏰ **Erinnerung: Check-in endet um <t:${Math.floor(t.times.checkinEnd / 1000)}:t>!**\nNoch nicht eingecheckt: ${miss.map((c) => `${flagOf(c)} **${V.esc(c)}**`).join(", ")}\nBitte jetzt oben auf **✅ Wir sind da** drücken.`, allowed_mentions: { users: ids } });
+    n += miss.length;
+  }
+  if (n) botLog(`⏰ **Check-in-Erinnerung** an ${n} ${n === 1 ? "Team" : "Teams"} geschickt`);
+  return n;
+}
+
 export async function runTimers(t, now = Date.now()) {
   try { await syncCupMembers(t); } catch (e) { console.error("Mitglieder nachziehen:", e?.message || e); }
   if (t.status === "anmeldung" && now >= drawTime(t)) return doDraw(t.channelId);
@@ -1010,6 +1042,12 @@ export async function runTimers(t, now = Date.now()) {
   }
   if (t.status === "checkin" && t.autoCheckin) await mutate(tKey(t.channelId), (x) => { for (const n of x.reg) if (!x.checked.includes(n)) { try { T.checkIn(x, n); } catch { /* schon drin */ } } });
   if (t.status === "checkin" && now >= t.times.checkinEnd) return doCheckinEnd(t.channelId);
+  // ⏰ 10 Min. vor Check-in-Ende: einmal alle erinnern, die noch nicht eingecheckt sind (im Gruppenkanal, Manager + Co-VMs gepingt)
+  if (t.status === "checkin" && !t.test && !t.ciReminded && now >= t.times.checkinEnd - 10 * 60000) {
+    const { result: first } = await mutate(tKey(t.channelId), (x) => { if (x.ciReminded) return false; x.ciReminded = Date.now(); return true; });
+    if (first) await checkinReminder(await get(tKey(t.channelId))).catch((e) => console.error("Check-in-Erinnerung:", e?.message || e));
+    return;
+  }
   if (t.status === "gruppen" && !t.test && !t.freilosAuto && now >= freilosAt(t)) {
     await mutate(tKey(t.channelId), (x) => { x.freilosAuto = Date.now(); });
     const late = t.out.filter((c) => !isFreilos(c) && t.playing.includes(c));

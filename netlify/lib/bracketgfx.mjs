@@ -40,8 +40,9 @@ async function matchBox(x, m, X, Y, W, rowH, highlight) {
   const w = winnerOf(m);
   const pens = m?.pen ? [m.pen[0], m.pen[1]] : null;
   const sc = (k) => (m?.status === "fertig" ? `${k === 0 ? m.h : m.a}${pens ? "*" : ""}` : null);
-  await teamRow(x, m?.home, sc(0), X, Y, W, rowH, !w ? "open" : w === m.home ? "win" : "lose");
-  await teamRow(x, m?.away, sc(1), X, Y + rowH, W, rowH, !w ? "open" : w === m.away ? "win" : "lose");
+  // Vorschau: statt Ergebnis den Tabellenplatz (z. B. „A1“) rechts zeigen
+  await teamRow(x, m?.home, sc(0) ?? m?.codes?.[0] ?? null, X, Y, W, rowH, !w ? "open" : w === m.home ? "win" : "lose");
+  await teamRow(x, m?.away, sc(1) ?? m?.codes?.[1] ?? null, X, Y + rowH, W, rowH, !w ? "open" : w === m.away ? "win" : "lose");
 }
 
 // ---------- Turniersieger (Mitte über dem Finale) ----------
@@ -167,8 +168,8 @@ export async function bracketImage(t) {
   // Kopf: Logo links, Titel mittig
   try { const lg = await loadImage(path.join(assetDir(), "logo.png")); x.save(); x.shadowColor = "rgba(255,90,31,.5)"; x.shadowBlur = 24; x.drawImage(lg, 40, 26, 150, 150 * lg.height / lg.width); x.restore(); } catch {}
   x.textAlign = "center"; x.textBaseline = "alphabetic";
-  x.font = '78px "Bebas Neue"'; x.fillStyle = "#fff"; x.shadowColor = "rgba(255,90,31,.55)"; x.shadowBlur = 22; x.fillText("TURNIERBAUM", W / 2, 104); x.shadowBlur = 0;
-  x.font = "800 16px Montserrat"; x.fillStyle = ACC; x.fillText(`${String(t.name).toUpperCase()} · K.-O.-RUNDE`, W / 2, 138);
+  x.font = '78px "Bebas Neue"'; x.fillStyle = "#fff"; x.shadowColor = "rgba(255,90,31,.55)"; x.shadowBlur = 22; x.fillText(t.koPreview ? "K.-O.-VORSCHAU" : "TURNIERBAUM", W / 2, 104); x.shadowBlur = 0;
+  x.font = "800 16px Montserrat"; x.fillStyle = ACC; x.fillText(t.koPreview ? `${String(t.name).toUpperCase()} · NACH AKTUELLEM TABELLENSTAND · ÄNDERT SICH NACH JEDEM ERGEBNIS` : `${String(t.name).toUpperCase()} · K.-O.-RUNDE`, W / 2, 138);
   x.fillRect(W / 2 - 50, 152, 100, 4);
   const champTop = finY - 40 - 26 - CH;
   champGlow(x, W / 2, champTop + CH / 2, !!champ); // Strahlen hinter dem Siegerfeld
@@ -208,6 +209,6 @@ export async function bracketImage(t) {
   label("SPIEL UM PLATZ 3", finX, finW, p3Y);
   await matchBox(x, p3, finX, p3Y, finW, rowH, false);
 
-  x.textAlign = "right"; x.textBaseline = "alphabetic"; x.font = "600 13px Montserrat"; x.fillStyle = MUTED; x.fillText("* nach Elfmeterschießen", W - 40, H - 26);
+  x.textAlign = "right"; x.textBaseline = "alphabetic"; x.font = "600 13px Montserrat"; x.fillStyle = MUTED; x.fillText(t.koPreview ? "Platz in der Gruppe (z. B. A1 = Erster Gruppe A)" : "* nach Elfmeterschießen", W - 40, H - 26);
   return c.toBuffer("image/png");
 }
