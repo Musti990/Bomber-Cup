@@ -14,6 +14,24 @@ export async function enqueue(ops) {
   await mutate(KEY, (q) => {
     for (const o of clean) q.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, tries: 0, ...o });
   }, { initial: [] });
+  drainSoon(); // sofort loslegen, nicht erst beim nächsten Minuten-Takt
+}
+
+// Läuft gerade schon jemand die Warteschlange ab? (verhindert, dass zwei Durchläufe sich gegenseitig ausbremsen)
+let busy = false, draining = false;
+/** Warteschlange im Hintergrund am Stück abarbeiten, bis sie leer ist (max. 10 Min.) */
+export function drainSoon() {
+  if (draining) return;
+  draining = true;
+  setTimeout(async () => {
+    const until = Date.now() + 10 * 60000;
+    try {
+      while (Date.now() < until) {
+        const n = await processQueue(30000);
+        if (!n) { const q = (await get(KEY)) || []; if (!q.length) break; const next = Math.min(...q.map((x) => x.nextAt || 0)); await new Promise((r) => setTimeout(r, Math.max(1000, Math.min(next - Date.now(), 30000)))); }
+      }
+    } catch (e) { console.error("Rollen-Warteschlange:", e?.message || e); } finally { draining = false; }
+  }, 50);
 }
 
 const MAX_TRIES = 6;                       // ca. 20 Minuten lang immer wieder versuchen
@@ -25,6 +43,11 @@ const backoff = (tries) => Math.min(15000 * 2 ** tries, 5 * 60000); // 15 s, 30 
  * - Pro Person bleibt die Reihenfolge erhalten: eine spätere Änderung wartet, bis die frühere durch ist.
  */
 export async function processQueue(budgetMs = 8000) {
+  if (busy) return 0; // es arbeitet schon jemand die Warteschlange ab
+  busy = true;
+  try { return await runQueue(budgetMs); } finally { busy = false; }
+}
+async function runQueue(budgetMs) {
   const deadline = Date.now() + budgetMs;
   let done = 0;
   while (Date.now() < deadline - 800) {
