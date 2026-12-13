@@ -143,20 +143,18 @@ export async function hofPodiumImage({ podium = [], cupNr = null, title = "", su
     if (!p) continue;
     const cx = pl.cx * S, size = pl.logo * S, bottom = pl.bottom * S;
     const raw = await teamLogo(p.club).catch(() => null);
-    const logo = raw ? cutout(raw, 512) : null;
-    // Lichtschein hinter dem Logo
+    // Logo so wie hochgeladen (nicht freigestellt) als Kachel mit Rahmen in Gold / Silber / Bronze – so ist jedes Logo gut zu sehen, auch dunkle
+    const logo = raw;
     const gy = bottom - size * 0.5;
     const halo = x.createRadialGradient(cx, gy, 0, cx, gy, size * 0.95);
     halo.addColorStop(0, `rgba(${pl.glow},.55)`); halo.addColorStop(0.5, `rgba(${pl.glow},.18)`); halo.addColorStop(1, `rgba(${pl.glow},0)`);
     x.fillStyle = halo; x.fillRect(cx - size, gy - size, size * 2, size * 2);
     if (logo) {
-      const b = logo.box; // sichtbarer Bereich des Logos (ohne leeren Rand)
-      const k = size / Math.max(b.w, b.h), dw = b.w * k, dh = b.h * k;
-      const top = bottom - dh;
-      x.save(); x.shadowColor = `rgba(${pl.glow},.9)`; x.shadowBlur = 22 * S;
-      x.drawImage(logo.canvas, b.x, b.y, b.w, b.h, cx - dw / 2, top, dw, dh); x.restore();
-      x.save(); x.shadowColor = "rgba(0,0,0,.8)"; x.shadowBlur = 10 * S; x.shadowOffsetY = 4 * S;
-      x.drawImage(logo.canvas, b.x, b.y, b.w, b.h, cx - dw / 2, top, dw, dh); x.restore();
+      const d = size * 0.92, X = cx - d / 2, Y = bottom - d, r = d * 0.12, bw = Math.max(3, d * 0.035);
+      const rr = () => { x.beginPath(); x.roundRect(X, Y, d, d, r); };
+      x.save(); x.shadowColor = `rgba(${pl.glow},.95)`; x.shadowBlur = 28 * S; x.fillStyle = "#0b0b0f"; rr(); x.fill(); x.restore();
+      x.save(); rr(); x.clip(); x.fillStyle = "#0b0b0f"; x.fillRect(X, Y, d, d); drawFit(x, logo, X, Y, d); x.restore();
+      x.save(); x.lineWidth = bw; x.strokeStyle = `rgb(${pl.glow})`; x.shadowColor = `rgba(${pl.glow},.9)`; x.shadowBlur = 12 * S; rr(); x.stroke(); x.restore();
     } else {
       // kein Logo: Kürzel im Schild
       const ini = String(p.club).replace(/[^A-Za-z0-9ÄÖÜäöü ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join("").toUpperCase() || "?";
