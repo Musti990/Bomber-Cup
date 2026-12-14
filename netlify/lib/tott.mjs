@@ -17,6 +17,12 @@ const LINES = [ // 3-4-1-2
 const NEIGH = { gk: [], def: ["mid"], mid: ["def", "fwd"], cam: ["mid", "fwd"], fwd: ["mid"] };
 
 /** Beste Durchschnittsnote, bei Gleichstand Torbeteiligungen, dann Einsätze */
+// TOTT-System (Vorgabe Turnierleitung): je Position zuerst die Bewertung (wie angezeigt, 1 Nachkommastelle), bei Gleichstand der Reihe nach:
+//  TW: Paraden > Zu null · IV: Tore > Vorlagen > Zweikämpfe > Zu null · ZDM/Flügel (MF): Tore > Vorlagen > Pässe > Zu null
+//  ZOM: Tore > Vorlagen > Pässe · ST: Tore > Vorlagen > Schüsse  (danach: mehr Spiele, mehr MOTM)
+const TIE = { gk: ["saves", "cs"], def: ["goals", "assists", "tackles", "cs"], mid: ["goals", "assists", "passes", "cs"], cam: ["goals", "assists", "passes"], fwd: ["goals", "assists", "shots"] };
+const r1 = (v) => Math.round(v * 10);
+const cmpFor = (line) => (a, b) => r1(b.avg) - r1(a.avg) || TIE[line].reduce((d, f) => d || (b[f] || 0) - (a[f] || 0), 0) || b.games - a.games || b.mom - a.mom;
 const cmp = (a, b) => b.avg - a.avg || (b.goals + b.assists) - (a.goals + a.assists) || b.games - a.games || b.mom - a.mom;
 
 /**
@@ -54,7 +60,7 @@ export function pickTott(players, bonus = {}) {
   const taken = new Set(), key = (p) => `${p.club}|${p.name}`;
   const slots = Object.fromEntries(LINES.map((l) => [l.key, []]));
   const take = (line, pool) => {
-    for (const p of pool.sort(cmp)) {
+    for (const p of pool.sort(cmpFor(line.key))) {
       if (slots[line.key].length >= line.n) break;
       if (taken.has(key(p))) continue;
       taken.add(key(p)); slots[line.key].push(p);
