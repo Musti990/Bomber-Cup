@@ -210,12 +210,12 @@ export async function askKi(question, uid) {
 }
 
 /** Antwort als Discord-Nachricht */
-export function kiMessage(question, ans, askedBy) {
+export function kiMessage(question, ans, askedBy, vanish = false) {
   const rows = ans.fixes.length ? [{ type: 1, components: ans.fixes.map((f) => ({ type: 2, style: 3, label: `✅ ${f.label}`.slice(0, 80), custom_id: `ki_fix:${f.id}` })) }] : [];
   rows.push({ type: 1, components: [{ type: 2, style: 2, label: "Weitere Frage", emoji: { name: "🤖" }, custom_id: "ki_ask" }] });
   return {
     content: askedBy ? `<@${askedBy}>` : "",
-    embeds: [{ color: COLOR, author: { name: "🤖 KI-Helfer" }, description: `**❓ ${question.slice(0, 300)}**\n\n${ans.text}`.slice(0, 4000), footer: { text: ans.fixes.length ? "Reparatur nur nach Klick · KI kann sich irren" : "KI kann sich irren – im Zweifel nachprüfen" } }],
+    embeds: [{ color: COLOR, author: { name: "🤖 KI-Helfer" }, description: `**❓ ${question.slice(0, 300)}**\n\n${ans.text}`.slice(0, 4000), footer: { text: `${ans.fixes.length ? "Reparatur nur nach Klick · " : ""}KI kann sich irren${vanish ? " · verschwindet nach 2 Minuten" : ""}` } }],
     components: rows, allowed_mentions: { parse: [] },
   };
 }
@@ -242,7 +242,7 @@ export function kiPanel() {
       "• **Anleitungen** – *„Wie setze ich einen Nachrücker ein?“*",
       "",
       "Reparaturen mache ich **nur nach eurem Klick**. Ergebnisse, Teams und Gruppen ändert ihr weiter im Admin-Panel.",
-      "-# Auch per Befehl: `/ki frage: …` · Die KI kann sich irren – im Zweifel nachprüfen.",
+      "-# Auch per Befehl: `/ki frage: …` · Fragen und Antworten verschwinden hier nach 2 Minuten · Die KI kann sich irren.",
     ].join("\n") }],
     components: [{ type: 1, components: [{ type: 2, style: 1, label: "KI fragen", emoji: { name: "🤖" }, custom_id: "ki_ask" }] }],
   };

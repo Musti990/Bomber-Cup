@@ -959,6 +959,8 @@ async function resultOpen(i) {
 
 // ---------- Buttons & Menüs ----------
 // ---------- 🤖 KI-Helfer (nur Turnierleitung) ----------
+/** 🧹 KI-Kanal sauber halten: Frage/Antwort nach 2 Minuten löschen */
+const kiDeleteLater = (ch, id, ms = 120000) => setTimeout(() => discord(`/channels/${ch}/messages/${id}`, "DELETE").catch(() => {}), ms);
 async function kiAsk(i, context, cfg, question) {
   if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen.");
   const KI = await import("../lib/ki.mjs");
@@ -966,7 +968,7 @@ async function kiAsk(i, context, cfg, question) {
   if (question.length < 3) return eph("🤖 Bitte eine Frage eingeben.");
   const pub = !!cfg.channels.ki && i.channel_id === cfg.channels.ki;
   const work = async () => {
-    try { const ans = await KI.askKi(question, uidOf(i)); await editOriginal(i, KI.kiMessage(question, ans, uidOf(i))); }
+    try { const ans = await KI.askKi(question, uidOf(i)); const m = await editOriginal(i, KI.kiMessage(question, ans, uidOf(i), pub)); if (pub && m?.id) kiDeleteLater(i.channel_id, m.id); }
     catch (e) { console.error("KI:", e.message); await editOriginal(i, { content: `🤖 ❌ ${e.message}`, embeds: [], components: [] }); }
   };
   if (context?.waitUntil) context.waitUntil(work()); else work();
@@ -980,7 +982,8 @@ async function kiFix(i, context, cfg, fixId) {
     (await import("../lib/botlog.mjs")).botLog(`🤖 **KI-Reparatur** von <@${uidOf(i)}>: ${out}`);
     const comps = (i.message?.components || []).map((r) => ({ type: 1, components: r.components.map((c) => (c.custom_id === `ki_fix:${fixId}` ? { ...c, disabled: true, style: 2 } : c)) }));
     if (i.message?.id) await discord(`/channels/${i.channel_id}/messages/${i.message.id}`, "PATCH", { components: comps }).catch(() => {});
-    await sendMessage(i.channel_id, { content: out, message_reference: { message_id: i.message?.id, fail_if_not_exists: false } }).catch(() => {});
+    const rep = await sendMessage(i.channel_id, { content: out, message_reference: { message_id: i.message?.id, fail_if_not_exists: false } }).catch(() => null);
+    if (rep?.id && i.channel_id === cfg.channels.ki) kiDeleteLater(i.channel_id, rep.id);
     await processQueue(6000);
   };
   if (context?.waitUntil) context.waitUntil(work()); else work();
