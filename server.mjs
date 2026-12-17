@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 process.env.URL ||= process.env.PUBLIC_URL || ""; // öffentliche HTTPS-Adresse (für Bilder in Discord)
+import("./netlify/lib/ki.mjs").then((m) => m.installErrorBuffer()).catch(() => {}); // 🤖 letzte Fehler für den KI-Helfer merken
 const PORT = Number(process.env.PORT || 3000);
 const fn = (f) => import(`./netlify/functions/${f}.mjs`).then((m) => m.default);
 const routes = { "/api/interactions": "interactions", "/api/setup": "setup", "/api/logo": "logo" };

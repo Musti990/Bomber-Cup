@@ -588,6 +588,7 @@ async function modCmd(i, context, cfg) {
 async function command(i, context) {
   const cfg = await getConfig();
   const name = i.data.name;
+  if (name === "ki") return kiAsk(i, context, cfg, String(opts(i.data.options).frage || "").trim());
   if (name === "cup-ergebnis") return resultOpen(i);
   if (name === "cup-logo") return uploadLogo(i, context);
   if (name === "profil") return profileCmd(i);
@@ -957,10 +958,41 @@ async function resultOpen(i) {
 }
 
 // ---------- Buttons & Menüs ----------
+// ---------- 🤖 KI-Helfer (nur Turnierleitung) ----------
+async function kiAsk(i, context, cfg, question) {
+  if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen.");
+  const KI = await import("../lib/ki.mjs");
+  if (!KI.kiEnabled()) return eph("🤖 Die KI ist noch nicht eingerichtet.");
+  if (question.length < 3) return eph("🤖 Bitte eine Frage eingeben.");
+  const pub = !!cfg.channels.ki && i.channel_id === cfg.channels.ki;
+  const work = async () => {
+    try { const ans = await KI.askKi(question, uidOf(i)); await editOriginal(i, KI.kiMessage(question, ans, uidOf(i))); }
+    catch (e) { console.error("KI:", e.message); await editOriginal(i, { content: `🤖 ❌ ${e.message}`, embeds: [], components: [] }); }
+  };
+  if (context?.waitUntil) context.waitUntil(work()); else work();
+  return { type: 5, data: pub ? {} : { flags: 64 } };
+}
+async function kiFix(i, context, cfg, fixId) {
+  if (!isAdmin(i, cfg)) return eph("Das darf nur die **Turnierleitung**.");
+  const KI = await import("../lib/ki.mjs");
+  const work = async () => {
+    let out; try { out = await KI.runFix(fixId); } catch (e) { console.error("KI-Fix:", e.message); out = `❌ ${e.message}`; }
+    (await import("../lib/botlog.mjs")).botLog(`🤖 **KI-Reparatur** von <@${uidOf(i)}>: ${out}`);
+    const comps = (i.message?.components || []).map((r) => ({ type: 1, components: r.components.map((c) => (c.custom_id === `ki_fix:${fixId}` ? { ...c, disabled: true, style: 2 } : c)) }));
+    if (i.message?.id) await discord(`/channels/${i.channel_id}/messages/${i.message.id}`, "PATCH", { components: comps }).catch(() => {});
+    await sendMessage(i.channel_id, { content: out, message_reference: { message_id: i.message?.id, fail_if_not_exists: false } }).catch(() => {});
+    await processQueue(6000);
+  };
+  if (context?.waitUntil) context.waitUntil(work()); else work();
+  return { type: 6 };
+}
+
 async function component(i, context) {
   const cfg = await getConfig();
   const id = i.data.custom_id;
   let uid = uidOf(i);
+  if (id === "ki_ask") { if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen."); return (await import("../lib/ki.mjs")).kiModal(); }
+  if (id.startsWith("ki_fix:")) return kiFix(i, context, cfg, id.slice(7));
   if (id.startsWith("adm:")) return adminPanelClick(i, context, cfg);
   // 🛠️ Teamzentrale als Admin: Klicks in der Teamzentrale laufen im Namen des VMs des gewählten Teams
   let adminClub = null;
@@ -1488,6 +1520,7 @@ async function modal(i, context) {
   const cfg = await getConfig();
   const id = i.data.custom_id, v = modalValues(i);
   let uid = uidOf(i), adminClub = null;
+  if (id === "ki_modal") return kiAsk(i, context, cfg, String(v.frage || "").trim());
   if (id.startsWith("admm:")) return adminPanelModal(i, context, cfg, v);
   // 🛠️ Teamzentrale als Admin: Formulare der Teamzentrale im Namen des VMs
   if (id.startsWith("team_")) { const as = await adminTeamSession(i, cfg); if (as) { adminClub = as.club; uid = as.manager; adminTeamLog(i, as.club, id); } }
