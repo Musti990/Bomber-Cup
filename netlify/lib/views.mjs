@@ -324,16 +324,15 @@ export function overviewMessages(clubs) {
     cur += part;
   }
   flush();
-  const msgs = [{ embeds: [head] }, { embeds: [] }, { embeds: [] }];
+  // So viele Nachrichten wie nötig (je max. 10 Embeds / ~5800 Zeichen) – damit nie Teams abgeschnitten werden
+  const msgs = [{ embeds: [head] }];
   const size = (m) => m.embeds.reduce((s, e) => s + (e.title || "").length + (e.description || "").length + (e.footer?.text || "").length, 0);
-  let mi = 0;
   for (const e of embeds) {
-    while (mi < 2 && (size(msgs[mi]) + e.description.length > 3000 || msgs[mi].embeds.length >= 10)) mi++;
-    msgs[mi].embeds.push(e);
+    let m = msgs[msgs.length - 1];
+    if (size(m) + e.description.length > (msgs.length === 1 ? 3000 : 5800) || m.embeds.length >= 10) { m = { embeds: [] }; msgs.push(m); }
+    m.embeds.push(e);
   }
-  // Sicherheitsnetz: sehr viele Teams → letzte Nachricht kürzen statt an der Discord-Grenze zu scheitern
-  while (msgs[2].embeds.length > 1 && size(msgs[2]) > 5900) msgs[2].embeds.pop();
-  if (size(msgs[2]) > 5900) msgs[2].embeds = [{ color: COLOR, description: "-# … und weitere Mannschaften" }];
+  while (msgs.length < 3) msgs.push({ embeds: [] });
   if (!names.length) msgs[0].embeds.push({ color: COLOR, description: "-# Noch keine Mannschaften registriert." });
   return msgs.map((m) => (m.embeds.length ? m : { embeds: [{ color: COLOR, description: "​" }] }));
 }

@@ -60,6 +60,7 @@ export async function refreshOverview() {
     const p = await panels(), clubs = await getClubs();
     const msgs = V.overviewMessages(clubs), ids = [];
     for (let i = 0; i < msgs.length; i++) ids.push(await upsertMessage(cfg.channels.over, p.over?.[i], msgs[i]));
+    for (const old of (p.over || []).slice(msgs.length)) await deleteMessage(cfg.channels.over, old).catch(() => {}); // überzählige alte Nachrichten weg
     if (JSON.stringify(ids) !== JSON.stringify(p.over)) await savePanel("over", ids);
     const now = V.overviewMessages(await getClubs());
     if (JSON.stringify(now) === JSON.stringify(msgs)) break;
