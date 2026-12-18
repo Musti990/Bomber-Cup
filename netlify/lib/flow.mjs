@@ -527,6 +527,18 @@ export async function doCheckinEnd(channelId) {
   return fresh;
 }
 
+/** 👥 Ansprechpartner (VM + Co-VMs) als anklickbare Markierungen – ohne Ping (allowed_mentions nur für Rollen) */
+async function contactLines(teams) {
+  const clubs = await getClubs();
+  return teams.filter((c) => !isFreilos(c) && clubs[c]).map((c) => { const k = clubs[c], ids = [k.manager, ...coIds(k)].filter(Boolean); return `• ${flagOf(c)} **${V.esc(c)}**: ${ids.map((u, i) => `${i ? "🤝" : "👔"} <@${u}>`).join(" ")}`; });
+}
+/** Lange Liste auf mehrere Nachrichten verteilen (Discord-Grenze 2000 Zeichen) */
+function chunkLines(head, lines, max = 1900) {
+  const out = []; let cur = head;
+  for (const l of lines) { if (cur.length + l.length + 1 > max) { out.push(cur); cur = ""; } cur += (cur ? "\n" : "") + l; }
+  if (cur) out.push(cur); return out;
+}
+
 /** Gruppenkanal leeren (Spielplan und ggf. Ergebnis-Panel bleiben) und Freigabe posten */
 async function postGroupFreigabe(t, g, round, cfg) {
   const ch = cfg.channels["g" + g.name], role = cfg.roles.groups?.[g.name];
@@ -538,7 +550,8 @@ async function postGroupFreigabe(t, g, round, cfg) {
   const playing = new Set(t.matches.filter((m) => m.group === g.name && m.round === round).flatMap((m) => [m.home, m.away]));
   const bye = g.teams.filter((c) => !playing.has(c) && !isFreilos(c));
   const rch = cfg.channels["r" + g.name];
-  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}💥 **Anpfiff frei · Gruppe ${g.name} · Spieltag ${round}**${rch ? ` Nach dem Spiel in <#${rch}> auf **🔎 Ergebnis von EA holen** drücken.` : ""}\n${V.freigabeWindow(T.fixedSchedule(t) ? T.roundStart(t, round) : Date.now())}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}`, allowed_mentions: { roles: role ? [role] : [] } });
+  const contacts = await contactLines(g.teams.filter((c) => !t.out?.includes(c))).catch(() => []);
+  await sendMessage(ch, { content: `${role ? `<@&${role}> ` : ""}💥 **Anpfiff frei · Gruppe ${g.name} · Spieltag ${round}**${rch ? ` Nach dem Spiel in <#${rch}> auf **🔎 Ergebnis von EA holen** drücken.` : ""}\n${V.freigabeWindow(T.fixedSchedule(t) ? T.roundStart(t, round) : Date.now())}${bye.length ? `\n-# Spielfrei: ${bye.map((c) => V.esc(c)).join(", ")}` : ""}${contacts.length ? `\n\n👥 **Ansprechpartner**\n${contacts.join("\n")}` : ""}`.slice(0, 2000), allowed_mentions: { roles: role ? [role] : [] } });
 }
 
 /** KO-Kanal leeren (Turnierbaum und ggf. Ergebnis-Panel bleiben) und die neue Runde posten */
@@ -556,10 +569,14 @@ async function postKoFreigabe(t, cfg) {
   // Finalrunde mit eigenen Platz-3-Kanälen: Finale und Spiel um Platz 3 getrennt posten
   const split = size === 2 && cfg.channels.ko3 && T.currentMatches(t).some((m) => m.p3);
   await sendMessage(ch, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch !== ch ? rch : null, split ? "final" : null));
+  const koTeams = (ms) => [...new Set(ms.flatMap((m) => [m.home, m.away]).filter(Boolean))];
+  const postContacts = async (c, ms) => { for (const txt of chunkLines("👥 **Ansprechpartner**", await contactLines(koTeams(ms)).catch(() => []))) if (txt.includes("•")) await sendMessage(c, { content: txt, allowed_mentions: { parse: [] } }); };
+  await postContacts(ch, T.currentMatches(t).filter((m) => !split || !m.p3));
   if (split) {
     const ch3 = cfg.channels.ko3, rch3 = cfg.channels.kr3 || rch;
     try { await purgeExcept(ch3, []); if (cfg.channels.kr3) await purgeExcept(cfg.channels.kr3, []); } catch { /* egal */ }
     await sendMessage(ch3, V.koRoundPost(t, t.members, cfg.roles.rounds || {}, rch3, "p3"));
+    await postContacts(ch3, T.currentMatches(t).filter((m) => m.p3));
   }
 }
 

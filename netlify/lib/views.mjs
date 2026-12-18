@@ -725,7 +725,7 @@ export const banTeamStep2 = (club) => ({
 });
 export const banTeamStep3 = (club, r) => ({
   content: `**Schritt 3 · Dauer** für ${flagOf(club)} **${esc(club)}** – ${BAN_REASONS[r]}`, embeds: [],
-  components: [row({ type: 3, custom_id: `bant_d:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d), default: d === BAN_DEFAULT_DAYS })) })],
+  components: [row({ type: 3, custom_id: `bant_d:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d) })) })],
 });
 export const banTeamStep4 = (club, r, d) => ({
   content: `**Bestätigen:** Team ${flagOf(club)} **${esc(club)}** ${d === 0 ? "**unbefristet** (bis zur Aufhebung)" : `für **${banDur(d)}**`} sperren – ${BAN_REASONS[r]}\n-# VM, Co-VM und Gruppenleiter bekommen eine Nachricht.`,
@@ -747,7 +747,7 @@ export const banStep2 = (u) => ({
 
 export const banStep3 = (u, r) => ({
   content: `**Schritt 3 · Dauer** für <@${u}> – ${BAN_REASONS[r]}`, embeds: [],
-  components: [row({ type: 3, custom_id: `ban_d:${u}:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d), default: d === BAN_DEFAULT_DAYS })) })],
+  components: [row({ type: 3, custom_id: `ban_d:${u}:${r}`, placeholder: "Dauer auswählen", options: BAN_DAYS.map((d) => ({ label: d === 0 ? "Unbefristet" : `${banDur(d)}${d === BAN_DEFAULT_DAYS ? " (Standard)" : ""}`, description: d === 0 ? "Gilt, bis die Turnierleitung die Sperre aufhebt" : undefined, emoji: { name: d === 0 ? "🔒" : "⏳" }, value: String(d) })) })],
 });
 
 export const banStep4 = (u, r, d, partners = []) => ({
