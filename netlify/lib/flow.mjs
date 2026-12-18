@@ -805,7 +805,7 @@ export async function afterResult(t, m, events, byAdmin = false) {
   if (m) botLog(`⚽ **Ergebnis** ${t.test ? "(Test) " : ""}${m.phase === "gruppe" ? `Gruppe ${m.group}` : "K.-o."} · ${m.home} **${m.h}:${m.a}**${m.pen ? ` (${m.pen[0]}:${m.pen[1]} i.E.)` : ""} ${m.away}${byAdmin ? " · festgelegt/EA" : " · bestätigt"}`);
   const cfg = await getConfig();
   const ch = resultChannelOf(cfg, m);
-  if (ch) await sendTemp(ch, V.resultConfirmed(m, byAdmin)); // nur ca. 5 Sekunden sichtbar
+  if (ch) await sendMessage(ch, V.resultConfirmed(m, byAdmin)); // bleibt stehen
   await closeAsk(t, m, m.auto ? "auto" : "bestaetigt");
   if (m.phase === "gruppe") await refreshGroupPlan(t, m.group); else { await refreshBracket(t); if (!events?.length) await refreshKOResultPanel(t); }
   if (m?.phase === "ko") await grantNextRoundRole(t, cfg, m).catch((e) => console.error("Rolle nächste Runde:", e));
