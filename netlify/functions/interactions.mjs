@@ -249,6 +249,20 @@ async function adminPanelClick(i, context, cfg) {
   let id = i.data.custom_id; const ch = await cupChannel(cfg);
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
   if (id.startsWith("adm:delok:")) { const enc = id.slice(10); id = "adm:delok"; i = { ...i, data: { ...i.data, custom_id: "adm:delok:" + enc } }; }
+  // ➖ Team abmelden: erst den Cup wählen (z. B. Xmas Cup neben dem normalen Cup), dann das Team (auch bei mehr als 25 Teams)
+  if (id === "adm:rem" || id === "adm:remcup" || id.startsWith("adm:rempick")) {
+    if (id.startsWith("adm:rempick")) return admin(asCmd(i, id.split(":")[2] || ch, "cup-admin", "abmelden", [{ name: "verein", value: i.data.values?.[0] }]), context, cfg);
+    const open = (await F.allTournaments()).filter((x) => !x.test && ["anmeldung", "checkin"].includes(x.status) && x.reg?.some((n) => !/^freilos/i.test(n)));
+    if (!open.length) return eph("Gerade ist bei keinem Cup jemand angemeldet.");
+    const cupCh = id === "adm:remcup" ? i.data.values?.[0] : open.length === 1 ? open[0].channelId : null;
+    if (!cupCh) return eph("", { components: [{ type: 1, components: [{ type: 3, custom_id: "adm:remcup", placeholder: "Cup wählen…", options: open.slice(0, 25).map((x) => ({ label: x.name.slice(0, 100), value: x.channelId, description: `${x.reg.length} Teams · ${x.status === "anmeldung" ? "Anmeldung offen" : "Check-in"}`.slice(0, 100) })) }] }], content: "**➖ Aus welchem Cup soll ein Team abgemeldet werden?**" });
+    const t = open.find((x) => x.channelId === cupCh);
+    if (!t) return { type: 7, data: { content: "Dieser Cup hat gerade keine offene Anmeldung mehr.", components: [] } };
+    const names = t.reg.filter((n) => !/^freilos/i.test(n)).sort((a, b) => a.localeCompare(b, "de"));
+    const rows = []; for (let k = 0; k < names.length && rows.length < 5; k += 25) rows.push({ type: 1, components: [{ type: 3, custom_id: `adm:rempick:${t.channelId}:${rows.length}`, placeholder: `Team wählen… (${k + 1}–${Math.min(k + 25, names.length)})`, options: names.slice(k, k + 25).map((n) => ({ label: n.slice(0, 100), value: n.slice(0, 100) })) }] });
+    const payload = { content: `**➖ Welches Team soll aus ${V.esc(t.name)} abgemeldet werden?**${t.status === "checkin" ? "\n-# Im Check-in geht das nur noch für Teams auf der Warteliste." : ""}`, components: rows };
+    return id === "adm:remcup" ? { type: 7, data: payload } : eph("", payload);
+  }
   // ↩️ Team wieder reinnehmen (nicht eingecheckt / durch Freilos ersetzt)
   if (id === "adm:back" || id === "adm:backpick") {
     const t = await F.currentCup();
