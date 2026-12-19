@@ -51,7 +51,8 @@ export const koMin = (groups) => { let n = 4; while (n < 2 * groups) n *= 2; ret
  */
 // Neue Regel (ko32): 48–60 Teams (8–10 Gruppen) → automatisch Sechzehntelfinale (32):
 // 48 = Platz 1–4 · 54 = Platz 1–3 + 5 beste Vierte · 60 = Platz 1–3 + 2 beste Vierte. Gilt nur für Cups, die das Merkmal ko32 haben.
-export const autoKo = (G, ko32 = false) => (ko32 && G >= 8 && G <= 10 ? 32 : koMin(G));
+// 24 Teams (4 Gruppen) → immer Achtelfinale (16): Platz 1–4 kommen weiter (Vorgabe Turnierleitung, 19.12.2026)
+export const autoKo = (G, ko32 = false) => (G === 4 ? 16 : ko32 && G >= 8 && G <= 10 ? 32 : koMin(G));
 export function koRule(fmt, choice = 0, ko32 = false) {
   const f = FORMATS[fmt];
   if (!f) return null;
