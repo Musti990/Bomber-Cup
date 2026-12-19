@@ -173,6 +173,7 @@ async function uploadLogo(i, context) {
     await set(`logo:${mine.club}`, { type: small.type, b64: small.buf.toString("base64"), v });
     await mutate("clubs", (cl) => { if (cl[mine.club]) cl[mine.club].logoV = v; }, { initial: {} });
     await F.refreshOverview().catch(() => {});
+    await (await import("../lib/logochannel.mjs")).postLogo(mine.club);
     return { content: `🖼️ Logo für **${V.esc(mine.club)}** gespeichert!`, embeds: [{ color: COLOR, title: mine.club, thumbnail: { url: V.logoUrl(mine.club, v) } }], components: [] };
   });
 }
@@ -197,7 +198,7 @@ async function createTeam(i, uid, name, ea, logo, eaGuess = "", vmName = null) {
   if (result === "vergeben") return `Den Namen **${V.esc(name)}** gibt es schon – bitte einen anderen wählen.`;
   if (result === "schon") return "Du hast bereits eine Mannschaft.";
   if (result === "eavergeben") return "Dieser EA-Club ist schon bei einem anderen Team eingetragen.";
-  if (logo) await set(`logo:${name}`, { ...logo, v: v0 });
+  if (logo) { await set(`logo:${name}`, { ...logo, v: v0 }); await (await import("../lib/logochannel.mjs")).postLogo(name); }
   (await import("../lib/botlog.mjs")).botLog(`🛡️ **Neues Team** „${name}“ von <@${uid}>${ea ? ` · EA: ${ea.name}` : " · ohne EA"}${logo ? " · mit Logo" : ""}`);
   await (await import("../lib/teamlog.mjs")).teamLog(uid, `🛡️ **Neues Team:** ${flagOf(name)} **${V.esc(name)}** · Manager <@${uid}>${ea ? ` · EA-Club: ${V.esc(ea.name || "?")}` : " · ohne EA-Club"}`);
   await setNick(uid, nickFor(vmName || baseNameOf(i.member), "manager", name));
@@ -227,6 +228,7 @@ async function dissolveTeam(name, reason, by) {
   }
   await F.releaseClub(name, { reason: reason || "Von der Turnierleitung aufgelöst" });
   await del(`logo:${name}`).catch(() => {});
+  await (await import("../lib/logochannel.mjs")).removeLogo(name);
   await F.refreshOverview().catch(() => {});
   // Manager per DM informieren (klappt nicht, wenn er DMs gesperrt hat – dann einfach weiter)
   try {
