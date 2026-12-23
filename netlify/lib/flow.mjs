@@ -54,19 +54,24 @@ export async function refreshTeamPanel() {
   if (id && id !== p.team) { await savePanel("team", id); }
 }
 const overviewNames = async (clubs) => (await import("./namecache.mjs")).memberNames([...new Set(Object.values(clubs).flatMap((c) => [c.manager, coIds(c)[0]]).filter(Boolean))]).catch(() => new Map());
-export async function refreshOverview() {
+let overJob = Promise.resolve();
+/** Mannschaftsübersicht: [Verzeichnis, Seite 1, Seite 2 …]. Nur geänderte Seiten werden neu geschrieben (panels.overSig = letzter Inhalt je Nachricht). */
+async function drawOverview(ch, force) {
+  const { createHash } = await import("node:crypto"), sig = (m) => createHash("sha1").update(JSON.stringify(m)).digest("hex").slice(0, 12);
+  const clubs = await getClubs(), { head, pages } = V.overviewPages(clubs, await overviewNames(clubs)), p = await panels();
+  const old = p.over || [], olds = force ? [] : p.overSig || [], ids = [], sigs = [];
+  const put = async (k, msg) => { const s = sig(msg); if (old[k] && olds[k] === s) { ids[k] = old[k]; sigs[k] = s; return; } ids[k] = await upsertMessage(ch, old[k], msg); sigs[k] = ids[k] ? s : null; };
+  if (!old[0]) { ids[0] = await upsertMessage(ch, null, head()); old[0] = ids[0]; } // Verzeichnis muss oben stehen, Links kommen danach
+  for (const [k, x] of pages.entries()) await put(k + 1, x.msg);
+  const links = {}; for (const [k, x] of pages.entries()) if (!links[x.letter] && ids[k + 1]) links[x.letter] = `https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/${ch}/${ids[k + 1]}`;
+  await put(0, head(links));
+  for (const x of old.slice(pages.length + 1)) if (x) await deleteMessage(ch, x).catch(() => {}); // überzählige alte Nachrichten weg
+  if (JSON.stringify([ids, sigs]) !== JSON.stringify([p.over, p.overSig])) await mutate("panels", (x) => { x.over = ids; x.overSig = sigs; }, { initial: { over: [] } });
+}
+export async function refreshOverview({ force = false } = {}) {
   const cfg = await getConfig(); if (!cfg.channels.over) return;
-  // Mehrere Änderungen gleichzeitig (z. B. zwei neue Teams): ein langsamer Lauf mit altem Stand könnte den neueren überschreiben.
-  // Darum nach dem Schreiben nochmal prüfen und bei geändertem Stand neu schreiben.
-  for (let round = 0; round < 4; round++) {
-    const p = await panels(), clubs = await getClubs();
-    const msgs = V.overviewMessages(clubs, await overviewNames(clubs)), ids = [];
-    for (let i = 0; i < msgs.length; i++) ids.push(await upsertMessage(cfg.channels.over, p.over?.[i], msgs[i]));
-    for (const old of (p.over || []).slice(msgs.length)) await deleteMessage(cfg.channels.over, old).catch(() => {}); // überzählige alte Nachrichten weg
-    if (JSON.stringify(ids) !== JSON.stringify(p.over)) await savePanel("over", ids);
-    const cl = await getClubs(), now = V.overviewMessages(cl, await overviewNames(cl));
-    if (JSON.stringify(now) === JSON.stringify(msgs)) break;
-  }
+  // Mehrere Änderungen gleichzeitig (z. B. zwei neue Teams): nacheinander, jeder Lauf liest den neuesten Stand
+  await (overJob = overJob.catch(() => {}).then(() => drawOverview(cfg.channels.over, force)));
   await refreshTeamStats().catch((e) => console.error("Team-Statistik:", e?.message || e));
   await refreshEaLinks().catch((e) => console.error("EA-Verknüpfungen:", e?.message || e));
   await refreshStreams().catch((e) => console.error("Streams:", e?.message || e));

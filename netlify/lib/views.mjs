@@ -303,46 +303,37 @@ export function confirmView(text, okId, okLabel) {
 const nameLink = (id, names) => { const nm = names.get(id); return nm ? `[${esc(nm.replace(/[\[\]]/g, (x) => (x === "[" ? "(" : ")")).replace(/:\/\//g, " ").slice(0, 40))}](https://discord.com/users/${id})` : `<@${id}>`; };
 
 // ---------- Mannschaftsübersicht ----------
-/** 🗂️ Mannschaftsübersicht: nach Anfangsbuchstaben gruppiert, je Team eine Zeile „Verein — VM · 🤝 Co-VM“ mit Namen als Link wie in der Anmeldeliste. Mindestens 3 Nachrichten, innerhalb der Discord-Grenzen. */
-export function overviewMessages(clubs, people = new Map()) {
+/** Spitzname „VM | Firas | Abus Aynek FC“ → nur „Firas“ (Rolle und Verein stehen in der Übersicht schon daneben) */
+export function shortNick(nick, club) {
+  const parts = String(nick).split("|").map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 1 && /^(co[- ]?vm|vm)$/i.test(parts[0])) parts.shift();
+  const same = (x) => { const s = x.replace(/…$|\.{2,3}$/, "").trim().toLowerCase(); return s.length > 1 && club.toLowerCase().startsWith(s); };
+  if (parts.length > 1 && same(parts.at(-1))) parts.pop();
+  return parts.join(" | ") || String(nick);
+}
+/**
+ * 🗂️ Mannschaftsübersicht: je Buchstabe eine eigene Nachricht (große Buchstaben in Teilen), je Team ein Block mit
+ * Verein, 👔 VM und 🤝 Co-VM (Name als Link) und einer Leerzeile Abstand. Ganz oben ein Verzeichnis zum Springen.
+ * Ergebnis: { head(links), pages: [{ letter, part, msg }] }
+ */
+export function overviewPages(clubs, people = new Map()) {
   const names = Object.keys(clubs).sort((x, y) => x.localeCompare(y, "de"));
   const letter = (n) => { const ch = n.normalize("NFD").replace(/[^A-Za-z0-9]/g, "")[0]?.toUpperCase() || "#"; return /[0-9]/.test(ch) ? "0–9" : ch; };
-  const head = {
-    color: COLOR,
-    title: "🗂️ MANNSCHAFTSÜBERSICHT",
-    description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} beim Bomber Cup\n**Verein** — VM · 🤝 Co-VM\nName antippen, um das Profil zu öffnen`,
-    footer: { text: "Aktualisiert sich automatisch" },
-  };
-  const blocks = [];
-  for (const n of names) {
-    const L = letter(n), c = clubs[n], co = coIds(c)[0];
-    const team = `🔸 **${esc(n)}**${streamTag(c)}${c.manager ? ` — ${nameLink(c.manager, people)}` : ""}${co ? ` · 🤝 ${nameLink(co, people)}` : ""}`;
-    if (!blocks.length || blocks[blocks.length - 1].L !== L) blocks.push({ L, lines: [] });
-    blocks[blocks.length - 1].lines.push(team);
+  const by = new Map();
+  for (const n of names) { const L = letter(n); if (!by.has(L)) by.set(L, []); by.get(L).push(n); }
+  const letters = [...by.keys()].sort((x, y) => (x === "0–9" ? -1 : y === "0–9" ? 1 : x.localeCompare(y)));
+  const link = (id, club) => nameLink(id, new Map(people.has(id) ? [[id, shortNick(people.get(id), club)]] : []));
+  const block = (n) => { const c = clubs[n], co = coIds(c)[0]; return [`**${esc(n)}**${streamTag(c)}`, ...(c.manager ? [`👔 ${link(c.manager, n)}`] : []), ...(co ? [`🤝 ${link(co, n)}`] : [])].join("\n"); };
+  const pages = [];
+  for (const L of letters) {
+    const parts = [[]]; let len = 0;
+    for (const n of by.get(L)) { const b = block(n); if (parts.at(-1).length && (parts.at(-1).length >= 12 || len + b.length > 3500)) { parts.push([]); len = 0; } parts.at(-1).push(b); len += b.length + 2; }
+    const n = by.get(L).length;
+    parts.forEach((p, k) => pages.push({ letter: L, part: k, msg: { embeds: [{ color: COLOR, title: `${L}  ·  ${n} ${n === 1 ? "Team" : "Teams"}${parts.length > 1 ? `  ·  Teil ${k + 1} von ${parts.length}` : ""}`, description: p.join("\n\n") }] } }));
   }
-  const embeds = []; let cur = "";
-  const flush = () => { if (cur) embeds.push({ color: COLOR, description: cur }); cur = ""; };
-  for (const b of blocks) {
-    let part = `### ${b.L}\n`;
-    for (const line of b.lines) {
-      if (cur.length + part.length + line.length > 1400) { cur += part; flush(); part = ""; }
-      part += line + "\n";
-    }
-    if (cur.length + part.length > 1400) flush();
-    cur += part;
-  }
-  flush();
-  // So viele Nachrichten wie nötig (je max. 10 Embeds / ~5800 Zeichen) – damit nie Teams abgeschnitten werden
-  const msgs = [{ embeds: [head] }];
-  const size = (m) => m.embeds.reduce((s, e) => s + (e.title || "").length + (e.description || "").length + (e.footer?.text || "").length, 0);
-  for (const e of embeds) {
-    let m = msgs[msgs.length - 1];
-    if (size(m) + e.description.length > (msgs.length === 1 ? 3000 : 5800) || m.embeds.length >= 10) { m = { embeds: [] }; msgs.push(m); }
-    m.embeds.push(e);
-  }
-  while (msgs.length < 3) msgs.push({ embeds: [] });
-  if (!names.length) msgs[0].embeds.push({ color: COLOR, description: "-# Noch keine Mannschaften registriert." });
-  return msgs.map((m) => (m.embeds.length ? m : { embeds: [{ color: COLOR, description: "​" }] }));
+  const head = (links = {}) => ({ embeds: [{ color: COLOR, title: "🗂️ MANNSCHAFTSÜBERSICHT", footer: { text: "Aktualisiert sich automatisch" },
+    description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} beim Bomber Cup\n\n👔 VM\n🤝 Co-VM\nName antippen, um das Profil zu öffnen\n\n**Direkt zum Buchstaben springen:**\n${letters.map((L) => (links[L] ? `**[${L}](${links[L]})**` : `**${L}**`)).join("  ·  ") || "-# Noch keine Mannschaften registriert."}` }] });
+  return { head, pages };
 }
 
 // ---------- Anmeldeliste ----------

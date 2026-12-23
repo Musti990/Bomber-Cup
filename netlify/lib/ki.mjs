@@ -164,7 +164,7 @@ export const FIXES = {
   live_neu: { label: "Live-Spielplan neu zeichnen", run: async (t) => { const f = await F(); await f.refreshLive(t); return "📺 Live-Spielplan wird neu gezeichnet."; } },
   gruppen_posts_neu: { label: "Gruppen-Posts neu zeichnen", run: async (t) => { const f = await F(); for (const g of t.groups || []) { await f.refreshGroupCheckin(t, g.name).catch(() => {}); await f.refreshGroupPlan(t, g.name).catch(() => {}); if (["checkin", "gruppen"].includes(t.status)) await f.refreshResultPanel(t, g.name).catch(() => {}); } return `⚽ ${t.groups?.length || 0} Gruppen neu gezeichnet (Check-in, Spielplan, Ergebnis-Zentrale).`; } },
   turnierbaum_neu: { label: "Turnierbaum neu zeichnen", run: async (t) => { if (!t.koSize) return "Noch keine K.-o.-Phase."; await (await F()).refreshBracket(t); return "🌳 Turnierbaum neu gezeichnet."; } },
-  teamuebersicht_neu: { label: "Teamübersicht neu zeichnen", run: async () => { await (await F()).refreshOverview(); return "👥 Teamübersicht neu gezeichnet."; } },
+  teamuebersicht_neu: { label: "Teamübersicht neu zeichnen", run: async () => { await (await F()).refreshOverview({ force: true }); return "👥 Teamübersicht neu gezeichnet."; } },
   rollen_korrigieren: { label: "Fehlende Rollen korrigieren", run: async () => {
     const { listMembers } = await import("./discord.mjs"); const M = await import("./maintenance.mjs"); const { enqueue } = await import("./roles.mjs");
     const members = await listMembers(); if (!members) return "❌ Mitgliederliste nicht lesbar.";
