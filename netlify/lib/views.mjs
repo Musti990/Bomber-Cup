@@ -519,6 +519,22 @@ export function resultConfirmed(m, byAdmin) {
 }
 
 // ---------- Live-Spielplan ----------
+/** 📋 Text-Spielplan bis zur Freigabe: je Gruppe alle Spieltage mit Uhrzeit, auf mehrere Nachrichten verteilt (Discord: 6000 Zeichen je Nachricht) */
+export function liveTextPages(t) {
+  const pages = [[{ color: COLOR, title: "📋 SPIELPLAN", description: `**${esc(t.name)}** · ${t.playing.length} Teams in ${t.groups.length} Gruppen\nAnpfiff **${hhmm(t.times.kickoff)}** – mit der Freigabe kommen hier die Grafiken.` }]];
+  const size = (e) => (e.title || "").length + (e.description || "").length;
+  for (const g of t.groups) {
+    const rounds = [];
+    for (let r = 1; r <= t.maxRounds; r++) {
+      const ms = t.matches.filter((m) => m.phase === "gruppe" && m.group === g.name && m.round === r);
+      if (ms.length) rounds.push(`**Spieltag ${r}** · ${hhmm(roundStart(t, r))}\n${ms.map((m) => `${esc(m.home)} – ${esc(m.away)}`).join("\n")}`);
+    }
+    const e = { color: COLOR, title: `⚽ Gruppe ${g.name}`, description: rounds.join("\n\n").slice(0, 4000) };
+    const cur = pages.at(-1);
+    if (cur.reduce((n, x) => n + size(x), 0) + size(e) > 5500 || cur.length >= 10) pages.push([e]); else cur.push(e);
+  }
+  return pages.map((embeds) => ({ content: "", embeds }));
+}
 export function livePlan(t) {
   // Fortschritt: ✅ Spieltag 1 › 🔴 Spieltag 2 › Spieltag 3 › Halbfinale › Finale
   const steps = [];

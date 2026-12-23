@@ -617,7 +617,9 @@ export async function doKickoff(channelId) {
   const cfg = await getConfig();
   const { value: t, result: first } = await mutate(tKey(channelId), (t) => { if (t.kickoffDone) return false; t.kickoffDone = true; return true; });
   if (!first) return;
+  const live = refreshLive(t).catch((e) => console.error("Live bei Freigabe:", e?.message || e)); // Text-Spielplan → Grafiken, gleichzeitig mit den Freigaben
   for (const g of t.groups) await postGroupFreigabe(t, g, t.round, cfg);
+  await live;
 }
 
 // ---------- Ergebniskanäle ----------
@@ -757,9 +759,26 @@ export function refreshLive(t) {
   liveChain = run.catch(() => {});
   return run;
 }
+/** Vor der Freigabe: Text-Spielplan im Live-Kanal (nur geänderte Nachrichten werden neu geschrieben) */
+async function refreshLiveText(t, ch) {
+  const pages = V.liveTextPages(t), old = t.msgs.liveText || [], sigs = t.msgs.liveTextSig || [], ids = [], next = [];
+  for (const [k, p] of pages.entries()) { const s = JSON.stringify(p); ids[k] = old[k] && sigs[k] === s ? old[k] : await upsertMessage(ch, old[k], p); next[k] = ids[k] ? s : null; }
+  for (const x of old.slice(pages.length)) if (x) await deleteMessage(ch, x).catch(() => {});
+  if (JSON.stringify([ids, next]) !== JSON.stringify([old, sigs])) await mutate(tKey(t.channelId), (x) => { x.msgs.liveText = ids; x.msgs.liveTextSig = next; });
+}
 async function refreshLiveNow(t) {
   const cfg = await getConfig();
   if (!cfg.channels.live) return;
+  // Bis zur Freigabe nur Text, die Grafiken kommen direkt mit dem Anpfiff (doKickoff)
+  if (t.groups?.length && !t.kickoffDone && !Object.keys(t.msgs.liveGroups || {}).length && (t.status === "checkin" || t.status === "gruppen")) return refreshLiveText(t, cfg.channels.live);
+  await drawLive(t, cfg);
+  const fresh = await get(tKey(t.channelId));
+  if (fresh?.msgs?.liveText?.length && (Object.keys(fresh.msgs.liveGroups || {}).length >= fresh.groups.length || fresh.msgs.liveImg)) { // Grafiken stehen → Text weg
+    for (const x of fresh.msgs.liveText) if (x) await deleteMessage(cfg.channels.live, x).catch(() => {});
+    await mutate(tKey(t.channelId), (x) => { x.msgs.liveText = []; x.msgs.liveTextSig = []; });
+  }
+}
+async function drawLive(t, cfg) {
   if (t.groups?.length && (t.status === "checkin" || t.status === "gruppen")) {
     try { if (await refreshLiveGroups(t, cfg)) { if (t.status === "gruppen") await refreshLiveKoPreview(t, cfg).catch((e) => console.error("K.-o.-Vorschau:", e?.message || e)); return; } } catch (e) { console.error("Live-Gruppen:", e?.message || e); }
   }
