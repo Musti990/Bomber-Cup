@@ -3,7 +3,7 @@
 // - AN: der Bot lost nicht selbst aus. Bei Anmeldeschluss schickt er Teamliste + leere Gruppen in den Kanal,
 //   ein Admin weist die gezogenen Teams zu, „Fertig“ postet die Gruppen und startet den Check-in
 // - Staff trägt gezogene Teams per Nummer oder Name ein oder lässt den Bot ein Team ziehen
-// - Notbremse: 25 Min. vor Check-in-Ende lost der Bot den Rest selbst aus, damit der Cup stattfindet
+// - Nichts automatisch: ohne „Fertig“ oder „Alles auslosen“ wird nie ausgelost. 35 Min. vor Check-in-Ende nur eine Erinnerung.
 // Stand liegt am Cup: t.manual = { on, order: [{ c, g }], nums: [Teams mit fester Nummer], warned }
 // =========================================================
 import { get, mutate, getConfig, getClubs, tKey } from "./store.mjs";
@@ -11,10 +11,9 @@ import { COLOR, isFreilos } from "./data.mjs";
 import * as T from "./tournament.mjs";
 import { key } from "./chronik.mjs";
 
-const SPARE = 25 * 60000;
-export const fallbackAt = (t) => t.times.checkinEnd - SPARE;
+export const remindAt = (t) => t.times.checkinEnd - 35 * 60000;
 /** Soll die automatische Auslosung warten? */
-export const holdDraw = (t, now = Date.now()) => !!t.manual?.on && now < fallbackAt(t);
+export const holdDraw = (t) => !!t.manual?.on;
 const hhmm = (ms) => `<t:${Math.floor(ms / 1000)}:t>`;
 const esc = (s) => String(s).replace(/([*_~`|\\])/g, "\\$1");
 
@@ -68,7 +67,6 @@ async function change(fn) {
 
 export async function toggle() {
   const cup = await pick(); if (!cup || cup.status !== "anmeldung") throw new Error("Gerade wartet kein Cup auf die Auslosung.");
-  if (!cup.manual?.on && Date.now() >= fallbackAt(cup)) throw new Error("Dafür ist es zu spät – der Bot lost jetzt selbst aus.");
   if (cup.manual?.on && closed(cup)) throw new Error("Die Auslosung läuft schon. Soll der Bot alles auslosen? Dann drück auf **Fertig – Check-in starten**, er lost alle offenen Teams zu.");
   const { value } = await mutate(tKey(cup.channelId), (t) => { if (t.status !== "anmeldung") throw new Error("Die Gruppen sind schon ausgelost."); t.manual ||= { on: false, order: [], nums: [] }; t.manual.on = !t.manual.on; });
   return value.manual.on;
@@ -111,7 +109,7 @@ export async function confirmView() {
   const s = await status(); if (!s?.f) throw new Error("Gerade wartet kein Cup auf die Auslosung.");
   if (!s.m.on) throw new Error("Schalte zuerst die **manuelle Auslosung an**."); if (!closed(s.t)) throw new Error(`Das geht erst nach dem Anmeldeschluss um ${hhmm(s.t.times.close)}.`);
   const n = s.open.length;
-  return { content: `**${esc(s.t.name)} – Auslosung fertig?**\n${n ? `⚠️ **${n} ${n === 1 ? "Team ist" : "Teams sind"} noch nicht eingetragen** und ${n === 1 ? "wird" : "werden"} vom Bot zugelost.` : "✅ Alle Teams sind eingetragen."}\nDanach sehen alle die Gruppen, die Rollen werden vergeben und der Check-in startet.`,
+  return { content: `**${esc(s.t.name)} – Auslosung fertig?**\n${n ? `⚠️ **${n} ${n === 1 ? "Team ist" : "Teams sind"} noch nicht eingetragen** und ${n === 1 ? "wird" : "werden"} vom Bot zugelost.` : "✅ Alle Teams sind eingetragen."}\nDanach sehen alle die Gruppen, die Rollen werden vergeben und der Check-in startet (bis ${hhmm(s.t.times.checkinEnd)}).${Date.now() > s.t.times.checkinEnd - 10 * 60000 ? "\n🚨 **Der Check-in wäre fast sofort vorbei – bitte zuerst die Zeiten verschieben!**" : ""}`,
     components: [{ type: 1, components: [{ type: 2, style: 3, label: n ? "Ja, Rest zulosen + Check-in" : "Ja, Check-in starten", custom_id: "md:ok" }, { type: 2, style: 2, label: "Abbrechen", custom_id: "md:no" }] }] };
 }
 export async function finish() {
@@ -130,14 +128,14 @@ export function panel(s) {
   if (!f) return { content: "", embeds: [{ color: COLOR, title, description: `**${esc(t.name)}** hat noch zu wenige Teams.` }], components: [] };
   const on = !!m.on, shut = closed(t), work = on && shut, last = m.order.at(-1);
   const text = [`**${esc(t.name)}** · ${f.playing.length} Teams in ${f.groups.length} Gruppen${f.wait.length ? ` · ${f.wait.length} Nachrücker` : ""}`,
-    on ? shut ? `🟢 **Die Auslosung läuft** – der Check-in startet, wenn ihr auf **Fertig** drückt. Sonst lost der Bot um ${hhmm(fallbackAt(t))} den Rest selbst aus.` : `🟢 **Ihr lost selbst aus.** Um ${hhmm(t.times.close)} kommen hier die Teamliste und die leeren Gruppen.` : `⚪ **Manuell ist AUS** – der Bot lost um ${hhmm(t.times.draw ?? t.times.close)} automatisch aus.`,
-    !on ? "Lost ein Streamer aus? Dann vorher auf **Manuell anschalten** drücken." : !shut ? "Kommt der Streamer doch nicht? Dann ausschalten, und der Bot lost automatisch aus." : "**Team eintragen:** Nummer oder Name. Ohne Gruppe geht es reihum A, B, C …\n**Team ziehen:** Der Bot zieht zufällig.\n**Kein Streamer da?** Einfach auf **Fertig** drücken, der Bot lost dann alle offenen Teams zu.",
+    on ? shut ? `🟢 **Die Auslosung läuft** – der Check-in startet, wenn ihr auf **Fertig** drückt. Von selbst passiert nichts.` : `🟢 **Ihr lost selbst aus.** Um ${hhmm(t.times.close)} kommen hier die Teamliste und die leeren Gruppen.` : `⚪ **Manuell ist AUS** – der Bot lost um ${hhmm(t.times.draw ?? t.times.close)} automatisch aus.`,
+    !on ? "Lost ein Streamer aus? Dann vorher auf **Manuell anschalten** drücken." : !shut ? "Kommt der Streamer doch nicht? Dann ausschalten, und der Bot lost automatisch aus." : "**Team eintragen:** Nummer oder Name. Ohne Gruppe geht es reihum A, B, C …\n**Team ziehen:** Der Bot zieht zufällig.\n**Alles auslosen:** Der Bot lost alle offenen Teams auf einmal zu.",
     ...(work ? [`\n**${m.order.length} von ${f.playing.length}** eingetragen${last ? ` · zuletzt **${esc(last.c)}** → Gruppe **${last.g}**` : ""}`] : [])].join("\n");
   const num = (c) => m.nums.indexOf(c) + 1;
   const embeds = [{ color: COLOR, title, description: text, ...(work ? { fields: f.groups.map((g) => ({ name: `Gruppe ${g.name} (${inGroup(m, g.name).length}/${g.size})`, value: inGroup(m, g.name).map((c) => esc(c)).join("\n") || "–", inline: true })) } : {}) }];
   if (work) embeds.push({ color: COLOR, title: `Noch nicht gezogen (${open.length})`, description: open.map((c) => `\`${num(c)}\` ${esc(c)}`).join(" · ").slice(0, 4000) || "Alle Teams sind verteilt ✅" });
   return { content: "", embeds, components: [
-    { type: 1, components: [...(work ? [] : [b(on ? "Manuell ausschalten" : "Manuell anschalten", "on", on ? "⏹️" : "▶️", on ? 2 : 3)]), b("Teamliste fürs Glücksrad", "list", "📋")] },
+    { type: 1, components: [...(work ? [] : [b(on ? "Manuell ausschalten" : "Manuell anschalten", "on", on ? "⏹️" : "▶️", on ? 2 : 3)]), b("Teamliste fürs Glücksrad", "list", "📋"), ...(work ? [b("Alles auslosen", "all", "🎰", 2, !open.length)] : [])] },
     { type: 1, components: [b("Team eintragen", "add", "✍️", 1, !work), b("Team ziehen", "draw", "🎲", 1, !work), b("Letztes zurück", "undo", "↩️", 2, !work || !m.order.length), b("Team entfernen", "rem", "➖", 2, !work || !m.order.length), b("Fertig – Check-in starten", "fin", "✅", 3, !work)] },
   ] };
 }
@@ -154,7 +152,7 @@ export function refreshManualPanel({ force = false } = {}) {
     return true;
   }));
 }
-/** Jede Minute: Panel aktuell halten + 10 Min. vor der Notbremse einmal Bescheid geben (ohne Ping) */
+/** Jede Minute: Panel aktuell halten + einmal erinnern, wenn noch nicht ausgelost ist (ohne Ping) */
 export async function manualTick(now = Date.now()) {
   const cfg = await getConfig(); if (!cfg.channels?.mdraw) return;
   const t = await pick();
@@ -164,9 +162,9 @@ export async function manualTick(now = Date.now()) {
     const old = first && ((await get("panels")) || {}).mdraw;
     if (old) { await mutate("panels", (x) => { x.mdraw = null; }, { initial: { over: [] } }); await (await import("./discord.mjs")).deleteMessage(cfg.channels.mdraw, old).catch(() => {}); shown = ""; }
   }
-  await refreshManualPanel(); if (!t || t.status !== "anmeldung" || !t.manual?.on || t.manual.warned || now < fallbackAt(t) - 10 * 60000) return;
+  await refreshManualPanel(); if (!t || t.status !== "anmeldung" || !t.manual?.on || t.manual.warned || now < remindAt(t)) return;
   const { result } = await mutate(tKey(t.channelId), (x) => { if (!x.manual?.on || x.manual.warned) return false; x.manual.warned = now; return true; });
-  if (result) await (await import("./discord.mjs")).sendMessage(cfg.channels.mdraw, { content: `⏰ **Die Auslosung ist noch nicht fertig.** Drückt auf **Fertig – Check-in starten**, sonst lost der Bot um ${hhmm(fallbackAt(t))} den Rest selbst aus.`, allowed_mentions: { parse: [] } });
+  if (result) await (await import("./discord.mjs")).sendMessage(cfg.channels.mdraw, { content: `⏰ **Die Auslosung ist noch nicht fertig.** Drückt auf **Fertig – Check-in starten**, sonst startet der Check-in nicht. Er endet um ${hhmm(t.times.checkinEnd)}.`, allowed_mentions: { parse: [] } });
 }
 
 // ---------- Knöpfe und Formulare (Rechte prüft interactions.mjs) ----------

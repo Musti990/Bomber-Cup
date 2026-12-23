@@ -1024,7 +1024,7 @@ async function manualDraw(i, context, cfg, what, v = {}) {
     if (what === "add") return M.addModal();
     if (what === "rem") return M.remModal();
     if (what === "list") { const { content, ...x } = await M.wheelList(); return eph(content, x); }
-    if (what === "fin") { const { content, ...x } = await M.confirmView(); return eph(content, x); }
+    if (what === "fin" || what === "all") { const { content, ...x } = await M.confirmView(); return eph(content, x); }
     if (what === "no") return { type: 7, data: { content: "Abgebrochen – nichts gepostet.", components: [] } };
     if (what === "ok") return background(i, context, async () => { const txt = await M.finish(); await M.refreshManualPanel().catch(() => {}); return txt; }, { update: true });
     if (what === "on") await M.toggle();
