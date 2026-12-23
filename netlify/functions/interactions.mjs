@@ -1196,7 +1196,7 @@ async function component(i, context) {
     if (panel === "roles") p = V.rolesPanel();
     else if (panel === "team") p = V.teamPanel();
     else if (panel === "ticket") p = SUP.ticketPanel();
-    else if (panel === "signup") { const t = await get(tKey(i.channel_id)); if (t) { const clubs = await getClubs(); p = V.signupPanel(t, clubs, await (await import("../lib/premium.mjs")).premiumClubNames(clubs)); } }
+    else if (panel === "signup") { const t = await get(tKey(i.channel_id)); if (t) { const clubs = await getClubs(); p = V.signupPanel(t, clubs, await (await import("../lib/premium.mjs")).premiumClubNames(clubs), await F.signupNames(t, clubs, { wait: false })); } }
     const note = { de: "🇩🇪 Sprache: **Deutsch** – private Antworten des Bots kommen jetzt auf Deutsch.", en: "🇬🇧 Language: **English** – the bot's private replies are now in English.", tr: "🇹🇷 Dil: **Türkçe** – botun özel yanıtları artık Türkçe." }[lang] || "";
     if (!p) return eph(note);
     const isV2 = ((p.flags ?? 0) & (1 << 15)) !== 0;

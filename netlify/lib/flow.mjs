@@ -290,10 +290,15 @@ export function refreshSignup(t) {
     .finally(() => { if (!job.next) signupJobs.delete(key); });
   return (job.next = p);
 }
+/** Spitznamen aller VMs der angemeldeten Teams */
+export async function signupNames(t, clubs, opts) {
+  const ids = [...new Set([...t.reg, ...(t.playing || []), ...(t.wait || [])].map((c) => clubs[c]?.manager).filter(Boolean))];
+  return (await import("./namecache.mjs")).memberNames(ids, opts).catch(() => new Map());
+}
 async function drawSignup(t0) {
   const cur = await get(tKey(t0.channelId)), t = cur?.createdAt === t0.createdAt ? cur : t0;
   const clubs = await getClubs(), ch = t.channelId, had = t.msgs.list || [];
-  const [main, ...more] = V.signupPanels(t, clubs, await prioOf(clubs));
+  const [main, ...more] = V.signupPanels(t, clubs, await prioOf(clubs), await signupNames(t, clubs));
   const id = await upsertMessage(ch, t.msgs.panel, main);
   let old = had;
   if (id && id !== t.msgs.panel) { for (const x of had) await deleteMessage(ch, x); old = []; } // Hauptpost neu → Teil 2 muss wieder darunter

@@ -377,7 +377,7 @@ export const signupPanel = (...a) => signupPanels(...a)[0];
  * Alle Anmelde-Posts: [Hauptpost, Teil 2, …]. Discord erlaubt 4000 Zeichen Text pro Nachricht – passt die Teamliste nicht
  * mehr in den Hauptpost, wird sie auf weitere Posts verteilt. So wird nie ein Team abgeschnitten.
  */
-export function signupPanels(t, clubs = {}, prio = new Set()) {
+export function signupPanels(t, clubs = {}, prio = new Set(), names = new Map()) {
   const n = t.reg.length, f = fmtOf(n), next = nextFmt(n);
   const closed = t.status !== "anmeldung";
   if (closed && t.premium) prio = new Set(t.premium);
@@ -386,10 +386,11 @@ export function signupPanels(t, clubs = {}, prio = new Set()) {
   const ordered = [...real.slice(0, f || n), ...free, ...real.slice(f || n)];
   const playing = closed ? (t.playing.length ? t.playing : t.reg) : f ? ordered.slice(0, f) : ordered;
   const wait = closed ? t.wait : f ? ordered.slice(f).filter((c) => !isFreilos(c)) : [];
-  const who = (c) => (clubs[c]?.manager ? ` — <@${clubs[c].manager}>` : "");
+  // Name als blauer Link zum Profil; kennt der Bot den Namen (noch) nicht → normale Markierung
+  const person = (id) => { const nm = names.get(id); return nm ? `[${esc(nm.replace(/[\[\]]/g, (x) => (x === "[" ? "(" : ")")).replace(/:\/\//g, " ").slice(0, 40))}](https://discord.com/users/${id})` : `<@${id}>`; };
   const tl = (c, waitList) => isFreilos(c)
     ? "🎟️ **Freilos**"
-    : `${prio.has(c) ? "💎" : flagOf(c)} **${esc(c)}**${who(c)}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
+    : `${prio.has(c) ? "💎" : flagOf(c)} **${esc(c)}**${clubs[c]?.manager ? ` — ${person(clubs[c].manager)}` : ""}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
   const freeCount = playing.filter(isFreilos).length;
   const times = t.times, drawAt = times.draw ?? times.close, shut = t.status === "anmeldung" && regClosed(t);
   // --- Kopf ---
