@@ -348,13 +348,13 @@ async function adminPanelClick(i, context, cfg) {
     }
     case "adm:new": return AP.newCupModal();
     case "adm:close": case "adm:ciend": {
-      const t = await F.currentCup();
+      const t = await F.currentCup(), byHand = id === "adm:close" && t?.manual?.on;
       if (!t) return eph("Gerade läuft kein Cup.");
       if (id === "adm:close" && t.status !== "anmeldung") return eph("Die Anmeldung ist schon geschlossen.");
       if (id === "adm:ciend" && t.status !== "checkin") return eph("Gerade läuft kein Check-in.");
       const now = Date.now() - 1000;
       await mutate(tKey(t.channelId), (x) => { if (id === "adm:close") { x.times.close = Math.min(x.times.close, now); x.times.draw = Math.min(x.times.draw ?? now, now); } else { x.times.checkinEnd = Math.min(x.times.checkinEnd, now); x.times.kickoff = Math.min(x.times.kickoff, now); } });
-      return eph(id === "adm:close" ? "⏩ **Anmeldeschluss gesetzt** – in der nächsten Minute wird ausgelost und der Check-in startet." : "✅ **Check-in endet jetzt** – in der nächsten Minute werden die Gruppen gepostet, danach wird **Spieltag 1** freigegeben.");
+      return eph(byHand ? "⏩ **Anmeldeschluss gesetzt** – die manuelle Auslosung ist an, der Bot wartet auf euch." : id === "adm:close" ? "⏩ **Anmeldeschluss gesetzt** – in der nächsten Minute wird ausgelost und der Check-in startet." : "✅ **Check-in endet jetzt** – in der nächsten Minute werden die Gruppen gepostet, danach wird **Spieltag 1** freigegeben.");
     }
     case "adm:cancel": return eph("⚠️ **Cup wirklich abbrechen?** Alle Turnier-Rollen werden entfernt, Ergebnisse zählen nicht.", { components: [{ type: 1, components: [{ type: 2, style: 2, label: "Nein", custom_id: "adm:nop" }, { type: 2, style: 4, label: "Ja, abbrechen", custom_id: "adm:cancelok" }] }] });
     case "adm:cancelok": { const r = await run("abbrechen"); return r; }
@@ -844,7 +844,7 @@ async function manualCup(i, context) {
 
 async function admin(i, context, cfg) {
   const sub = i.data.options[0], o = opts(sub.options);
-  if (sub.name === "anmeldeschluss") return background(i, context, async () => { const t = await get(tKey(i.channel_id)); if (!t || t.status !== "anmeldung") throw new Error("In diesem Kanal ist keine Anmeldung offen."); await F.doDraw(i.channel_id); return "✅ Anmeldung geschlossen und ausgelost."; });
+  if (sub.name === "anmeldeschluss") return background(i, context, async () => { const t = await get(tKey(i.channel_id)); if (!t || t.status !== "anmeldung") throw new Error("In diesem Kanal ist keine Anmeldung offen."); if (t.manual?.on) throw new Error("Die manuelle Auslosung ist an – bitte dort auf „Fertig – Check-in starten“ drücken."); await F.doDraw(i.channel_id); return "✅ Anmeldung geschlossen und ausgelost."; });
   if (sub.name === "checkin-ende") return background(i, context, async () => { const t = await resolveTournament(i); if (t.status !== "checkin") throw new Error("Es läuft gerade kein Check-in."); await F.doCheckinEnd(t.channelId); await F.doKickoff(t.channelId); if (t.test) await F.playVirtualMatches(t.channelId); return "✅ Check-in beendet – Spieltag 1 ist sofort freigegeben."; });
   if (sub.name === "spiele") {
     const t = await resolveTournament(i);
@@ -1015,10 +1015,35 @@ async function kiFix(i, context, cfg, fixId) {
   return { type: 6 };
 }
 
+/** 🎥 Manuelle Auslosung (Staff-Kanal) */
+async function manualDraw(i, context, cfg, what, v = {}) {
+  if (!isAdmin(i, cfg)) return eph("🎥 Die Auslosung darf nur die **Turnierleitung** machen.");
+  const M = await import("../lib/manualdraw.mjs");
+  const redraw = () => later(context, () => M.refreshManualPanel());
+  try {
+    if (what === "add") return M.addModal();
+    if (what === "rem") return M.remModal();
+    if (what === "list") { const { content, ...x } = await M.wheelList(); return eph(content, x); }
+    if (what === "fin") { const { content, ...x } = await M.confirmView(); return eph(content, x); }
+    if (what === "no") return { type: 7, data: { content: "Abgebrochen – nichts gepostet.", components: [] } };
+    if (what === "ok") return background(i, context, async () => { const txt = await M.finish(); await M.refreshManualPanel().catch(() => {}); return txt; }, { update: true });
+    if (what === "on") await M.toggle();
+    if (what === "draw") await M.drawOne();
+    if (what === "undo") await M.undo();
+    if (what === "md_rem") { const x = await M.remove(v.team); redraw(); return eph(`➖ **${V.esc(x.c)}** ist aus Gruppe ${x.g} raus.`); }
+    if (what === "md_add") {
+      const r = await M.enter(v.gruppe, v.teams); redraw();
+      return eph([...r.done.map((x) => `✅ **${V.esc(x.c)}** → Gruppe **${x.g}**${x.from ? ` (vorher ${x.from})` : ""}`), ...r.bad.map((x) => `❌ ${x}`)].join("\n").slice(0, 1900) || "Nichts eingetragen.");
+    }
+    redraw(); return { type: 6 };
+  } catch (e) { redraw(); return eph(`❌ ${e.message}`); }
+}
+
 async function component(i, context) {
   const cfg = await getConfig();
   const id = i.data.custom_id;
   let uid = uidOf(i);
+  if (id.startsWith("md:")) return manualDraw(i, context, cfg, id.slice(3));
   if (id === "ki_ask") { if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen."); return (await import("../lib/ki.mjs")).kiModal(); }
   if (id.startsWith("ki_q:")) return kiQuick(i, context, cfg, id.slice(5));
   if (id.startsWith("ki_fix:")) return kiFix(i, context, cfg, id.slice(7));
@@ -1553,6 +1578,7 @@ async function modal(i, context) {
   const cfg = await getConfig();
   const id = i.data.custom_id, v = modalValues(i);
   let uid = uidOf(i), adminClub = null;
+  if (id === "md_add" || id === "md_rem") return manualDraw(i, context, cfg, id, v);
   if (id === "ki_modal") return kiAsk(i, context, cfg, String(v.frage || "").trim());
   if (id.startsWith("admm:")) return adminPanelModal(i, context, cfg, v);
   // 🛠️ Teamzentrale als Admin: Formulare der Teamzentrale im Namen des VMs

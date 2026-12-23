@@ -22,6 +22,7 @@ export default async () => {
   await step("Turniere", async () => {
     for (const t of await allTournaments()) if (["anmeldung", "checkin", "gruppen"].includes(t.status)) await step(`Turnier ${t.channelId}`, () => runTimers(t));
   });
+  await step("Manuelle Auslosung", async () => (await import("../lib/manualdraw.mjs")).manualTick());
   await step("Ergebnisse automatisch bestätigen", () => runAutoConfirm());
   await step("KI-Warnungen", async () => (await import("../lib/kiwarn.mjs")).runKiWarnings());
   await step("Team-Historie", async () => (await import("../lib/teamhist.mjs")).watchTeams());

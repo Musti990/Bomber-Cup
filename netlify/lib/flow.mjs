@@ -20,6 +20,7 @@ export function clubOfUser(clubs, uid) {
   return null;
 }
 // Turnier-Mitglieder eines Teams (Rollen, Pings, Sperren): VM, Co-VM und Gruppenleiter
+import { holdDraw } from "./manualdraw.mjs";
 export const membersOf = (clubs, name) => [clubs[name]?.manager, ...coIds(clubs[name]), ...leadIds(clubs[name])].filter(Boolean);
 /** Wie clubOfUser, aber auch Gruppenleiter (für Check-in und Ergebnisse) */
 export function clubOfMember(clubs, uid) {
@@ -1075,7 +1076,7 @@ export async function checkinReminder(t) {
 
 export async function runTimers(t, now = Date.now()) {
   try { await syncCupMembers(t); } catch (e) { console.error("Mitglieder nachziehen:", e?.message || e); }
-  if (t.status === "anmeldung" && now >= drawTime(t)) return doDraw(t.channelId);
+  if (t.status === "anmeldung" && now >= drawTime(t) && !holdDraw(t, now)) return doDraw(t.channelId); // 🎥 manuelle Auslosung an → warten
   // Anmeldeschluss erreicht, Auslosung kommt später → Anmelde-Post einmal auf „geschlossen“ umstellen
   if (t.status === "anmeldung" && now >= t.times.close && !t.closedShown) {
     const { value } = await mutate(tKey(t.channelId), (x) => { x.closedShown = true; });

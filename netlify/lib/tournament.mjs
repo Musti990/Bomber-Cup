@@ -100,7 +100,13 @@ export function closeAndDraw(t, prio = new Set(), koChoice = t.koChoice || 0) {
   let gi = 0;
   // 🎯 Gruppen-Vorgabe der Turnierleitung zuerst setzen (nur Vereine, die im Feld sind; volle/fehlende Gruppen → normal zulosen)
   const placed = new Set(), presetLog = { placed: [], skipped: [] };
-  for (const [gName, list] of Object.entries(t.preset || {})) {
+  // 🎥 Manuelle Auslosung an → es zählt nur, was gezogen wurde; der Rest wird frei zugelost
+  const manual = t.manual?.on ? t.manual.order || [] : null;
+  for (const { c, g: gName } of manual || []) {
+    const g = t.groups.find((x) => x.name === gName);
+    if (g && g.teams.length < g.size && t.playing.includes(c) && !placed.has(c)) { g.teams.push(c); placed.add(c); }
+  }
+  for (const [gName, list] of Object.entries((!manual && t.preset) || {})) {
     const g = t.groups.find((x) => x.name === gName);
     for (const c of list || []) {
       if (placed.has(c)) continue;
@@ -109,7 +115,7 @@ export function closeAndDraw(t, prio = new Set(), koChoice = t.koChoice || 0) {
       g.teams.push(c); placed.add(c); presetLog.placed.push({ c, g: gName });
     }
   }
-  if (t.preset) t.presetLog = presetLog;
+  if (t.preset && !manual) t.presetLog = presetLog;
   // Freilose zuerst verteilen → jedes in eine andere Gruppe
   const pool = [...shuffle(t.playing.filter((c) => isFreilos(c) && !placed.has(c))), ...shuffle(t.playing.filter((c) => !isFreilos(c) && !placed.has(c)))];
   for (const c of pool) {
