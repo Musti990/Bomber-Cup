@@ -299,21 +299,24 @@ export function confirmView(text, okId, okLabel) {
   return { content: `⚠️ ${text}`, embeds: [], components: [row(btn("Abbrechen", "team_open"), btn(okLabel, okId, 4))] };
 }
 
+/** Name als blauer Link zum Profil; kennt der Bot den Namen (noch) nicht → normale Markierung */
+const nameLink = (id, names) => { const nm = names.get(id); return nm ? `[${esc(nm.replace(/[\[\]]/g, (x) => (x === "[" ? "(" : ")")).replace(/:\/\//g, " ").slice(0, 40))}](https://discord.com/users/${id})` : `<@${id}>`; };
+
 // ---------- Mannschaftsübersicht ----------
-/** 🗂️ Mannschaftsübersicht: nach Anfangsbuchstaben gruppiert, je Team Name + 👔 VM + 🤝 Co-VM (anklickbar). Immer 3 Nachrichten, innerhalb der Discord-Grenzen. */
-export function overviewMessages(clubs) {
+/** 🗂️ Mannschaftsübersicht: nach Anfangsbuchstaben gruppiert, je Team eine Zeile „Verein — VM · 🤝 Co-VM“ mit Namen als Link wie in der Anmeldeliste. Mindestens 3 Nachrichten, innerhalb der Discord-Grenzen. */
+export function overviewMessages(clubs, people = new Map()) {
   const names = Object.keys(clubs).sort((x, y) => x.localeCompare(y, "de"));
   const letter = (n) => { const ch = n.normalize("NFD").replace(/[^A-Za-z0-9]/g, "")[0]?.toUpperCase() || "#"; return /[0-9]/.test(ch) ? "0–9" : ch; };
   const head = {
     color: COLOR,
     title: "🗂️ MANNSCHAFTSÜBERSICHT",
-    description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} beim Bomber Cup\n👔 = VM · 🤝 = Co-VM · antippen, um sie anzuschreiben`,
+    description: `**${names.length}** ${names.length === 1 ? "Mannschaft" : "Mannschaften"} beim Bomber Cup\n**Verein** — VM · 🤝 Co-VM\nName antippen, um das Profil zu öffnen`,
     footer: { text: "Aktualisiert sich automatisch" },
   };
   const blocks = [];
   for (const n of names) {
     const L = letter(n), c = clubs[n], co = coIds(c)[0];
-    const team = `🔸 **${esc(n)}**${streamTag(c)}\n┗ 👔 <@${c.manager}> 🤝 ${co ? `<@${co}>` : "–"}`;
+    const team = `🔸 **${esc(n)}**${streamTag(c)}${c.manager ? ` — ${nameLink(c.manager, people)}` : ""}${co ? ` · 🤝 ${nameLink(co, people)}` : ""}`;
     if (!blocks.length || blocks[blocks.length - 1].L !== L) blocks.push({ L, lines: [] });
     blocks[blocks.length - 1].lines.push(team);
   }
@@ -386,8 +389,7 @@ export function signupPanels(t, clubs = {}, prio = new Set(), names = new Map())
   const ordered = [...real.slice(0, f || n), ...free, ...real.slice(f || n)];
   const playing = closed ? (t.playing.length ? t.playing : t.reg) : f ? ordered.slice(0, f) : ordered;
   const wait = closed ? t.wait : f ? ordered.slice(f).filter((c) => !isFreilos(c)) : [];
-  // Name als blauer Link zum Profil; kennt der Bot den Namen (noch) nicht → normale Markierung
-  const person = (id) => { const nm = names.get(id); return nm ? `[${esc(nm.replace(/[\[\]]/g, (x) => (x === "[" ? "(" : ")")).replace(/:\/\//g, " ").slice(0, 40))}](https://discord.com/users/${id})` : `<@${id}>`; };
+  const person = (id) => nameLink(id, names);
   const tl = (c, waitList) => isFreilos(c)
     ? "🎟️ **Freilos**"
     : `${prio.has(c) ? "💎" : flagOf(c)} **${esc(c)}**${clubs[c]?.manager ? ` — ${person(clubs[c].manager)}` : ""}${t.status === "checkin" && waitList ? (t.waitChecked.includes(c) ? " ✅" : " ⏳") : ""}`;
