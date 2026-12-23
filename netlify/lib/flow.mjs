@@ -128,9 +128,11 @@ export async function sendTemp(ch, payload, ms = 5000) {
 export async function runTempDeletes() {
   const { deleteMessage } = await import("./discord.mjs");
   const list = (await get("tempdel")) || [];
-  const due = list.filter((x) => x.at <= Date.now());
+  const due = list.filter((x) => x.at <= Date.now()).slice(0, 20); // höchstens 20 pro Minute, damit der Takt (Freigabe, Freilos) nie wartet
+  if (!due.length) return;
+  const ids = new Set(due.map((x) => x.id));
+  await mutate("tempdel", (l) => { for (let i = l.length - 1; i >= 0; i--) if (ids.has(l[i].id)) l.splice(i, 1); }, { initial: [] }); // Liste direkt ändern – ein neues Array würde nicht gespeichert
   for (const x of due) await deleteMessage(x.ch, x.id).catch(() => {});
-  if (due.length) await mutate("tempdel", (l) => l.filter((x) => x.at > Date.now()), { initial: [] });
 }
 /** Aktueller Cup: laufend, sonst die Anmeldung im Anmelde-Kanal, sonst der zuletzt beendete */
 export async function currentCup() {
