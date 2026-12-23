@@ -162,6 +162,11 @@ export function regModal(lang = "de") {
   };
 }
 
+/** Formular: Logo ändern (Datei-Upload direkt im Formular) */
+export function logoModal() {
+  return { type: 9, data: { custom_id: "team_logo_m", title: "Logo ändern", components: [{ type: 18, label: "Neues Logo", description: "PNG, JPG oder WEBP, max. 10 MB. Das alte Logo wird ersetzt.", component: { type: 19, custom_id: "logo", min_values: 1, max_values: 1, required: true } }] } };
+}
+
 /** Formular: EA-Club ändern (per Name) */
 export function eaIdModal(customId, title, value = "") {
   return { type: 9, data: { custom_id: customId, title, components: [row({ type: 4, custom_id: "ea", label: "EA-Clubname (genau wie in EA FC)", style: 1, required: true, min_length: 2, max_length: 40, value: value || undefined, placeholder: "z. B. NightWolvesFC" })] } };
@@ -216,7 +221,7 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
     embeds: [{
       color: COLOR,
       title: `${flagOf(c)} ${c.toUpperCase()}`,
-      description: `Eigene Mannschaft${role === "co" ? " · Du bist **Co-VM**" : role === "lead" ? " · Du bist **Gruppenleiter** (einchecken + Ergebnisse)" : ""}${data.logoV ? "" : "\n-# Noch kein Logo – hochladen mit `/cup-logo bild:`"}`,
+      description: `Eigene Mannschaft${role === "co" ? " · Du bist **Co-VM**" : role === "lead" ? " · Du bist **Gruppenleiter** (einchecken + Ergebnisse)" : ""}${data.logoV ? "" : "\n-# Noch kein Logo – VM und Co-VM können es über **Logo ändern** hochladen"}`,
       ...(data.logoV ? { thumbnail: { url: logoUrl(c, data.logoV) } } : {}),
       fields: [
         { name: "VM", value: `<@${data.manager}>`, inline: true },
@@ -234,14 +239,14 @@ export function teamDetail(c, data, role, todayDaysRaw, st = null) {
     }],
     components: role === "manager"
       ? [
-          row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= maxCo(data) }), btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
+          row(btn("Co-VM hinzufügen", "team_co_add", 1, { disabled: coIds(data).length >= maxCo(data) }), btn("EA-Club ändern", "team_ea", 1), btn("Logo ändern", "team_logo", 1, { emoji: { name: "🖼️" } }), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } })),
           row(btn("Gruppenleiter hinzufügen", "team_gl_add", 1, { disabled: leadIds(data).length >= MAX_LEADS }), btn("Gruppenleiter entfernen", "team_gl_rem", 2, { disabled: !leadIds(data).length })),
           row(btn("Co-VM entfernen", "team_co_rem", 2, { disabled: !coIds(data).length }), btn("VM übergeben", "team_vm_give", 2, { emoji: { name: "👑" } })),
           row(btn("Mannschaft verlassen", "team_leave", 4), btn("Mannschaft löschen", "team_del", 4)),
         ]
       : role === "lead"
         ? [row(btn("Als Gruppenleiter austreten", "team_gl_quit", 4))]
-        : [row(btn("EA-Club ändern", "team_ea", 1), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } }), btn("Als Co-VM austreten", "team_co_quit", 4))],
+        : [row(btn("EA-Club ändern", "team_ea", 1), btn("Logo ändern", "team_logo", 1, { emoji: { name: "🖼️" } }), btn("Stream-Link", "team_stream", 1, { emoji: { name: "📺" } }), btn("Als Co-VM austreten", "team_co_quit", 4))],
   };
 }
 

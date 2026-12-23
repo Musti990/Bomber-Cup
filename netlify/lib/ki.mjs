@@ -56,7 +56,7 @@ So funktioniert der Bomber Cup:
 - Ergebnisse: Teams melden im Ergebnis-Kanal (Knopf oder /cup-ergebnis), der Gegner bestätigt; ohne Antwort nach 2 Minuten gilt das Ergebnis. Der Bot kann Ergebnisse auch direkt von EA holen („🔎 Ergebnis von EA holen“).
 - Rollen: Gruppenrolle ab Auslosung, K.-o.-Phase-Rolle + Rundenrolle beim K.-o.-Start, Sieger bekommen sofort die Rolle der nächsten Runde. Am Cup-Ende werden alle Turnier-Rollen entfernt.
 - EA/TOTT: Jedes Team verknüpft seinen EA-Club. Nach jedem Spiel sucht der Bot die EA-Spielerdaten (bis Cup-Ende alle 5 Min.). TOTT: pro Position zuerst die Bewertung (+0,1 pro überstandener Runde), bei Gleichstand: TW Paraden > Zu null; IV Tore > Vorlagen > Zweikämpfe > Zu null; Mittelfeld Tore > Vorlagen > Pässe > Zu null; ST Tore > Vorlagen > Schüsse.
-- Bei jeder Freigabe stehen die Ansprechpartner (VM, Co-VM) der Teams dabei. Der Kanal Logo-Sammlung zeigt alle Team-Logos und aktualisiert sich selbst.
+- Bei jeder Freigabe stehen die Ansprechpartner (VM, Co-VM) der Teams dabei. Logo ändern: VM oder Co-VM in der Teamzentrale über „Logo ändern“; die Turnierleitung über Admin-Panel → Teamzentrale als Admin. Der Kanal Logo-Sammlung zeigt alle Team-Logos und aktualisiert sich selbst.
 - Von selbst melde ich im KI-Kanal: 10 Min. vor Check-in-Ende fehlende Teams und Spiele, die lange offen sind (Gruppe 30 Min., K.-o. 35 Min.).
 - Statistik-Kanal: All-Time-Bestenlisten Angriff, Mittelfeld, Verteidigung, Torhüter (nach jedem Cup aktualisiert, Spieler zählen nach EA-Namen).
 

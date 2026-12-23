@@ -39,7 +39,7 @@ const isStaff = (i, cfg) => isAdmin(i, cfg);
 // ---------- 🛠️ Teamzentrale als Admin ----------
 const ADMIN_TZ_MIN = 30; // so lange gilt der Admin-Modus
 const ADMIN_TZ_HEAD = (club) => `🛠️ **Admin-Modus** – du bearbeitest ${flagOf(club)} **${club}** (läuft nach ${ADMIN_TZ_MIN} Min. ab)\n`;
-const ADMIN_TZ_ACT = { team_co_add: "Co-VM eintragen", team_co_pick: "Co-VM gewählt", team_co_pick_old: "Co-VM eingetragen", team_co_rem: "Co-VM entfernen", team_co_rem_pick: "Co-VM entfernt", team_gl_add: "Gruppenleiter eintragen", team_gl_pick: "Gruppenleiter gewählt", team_gl_pick_old: "Gruppenleiter eingetragen", team_gl_rem: "Gruppenleiter entfernen", team_gl_rem_pick: "Gruppenleiter entfernt", team_ea: "EA-Club ändern", team_eapick: "EA-Club gewählt", team_stream: "Stream-Link ändern", team_co_nm: "Co-VM eingetragen", team_gl_nm: "Gruppenleiter eingetragen", team_stream_m: "Stream-Link gespeichert", team_ea_m: "EA-Club gesucht", team_vm_give: "VM übergeben", team_vm_pick: "Neuen VM gewählt", team_vm_ok: "VM übergeben" };
+const ADMIN_TZ_ACT = { team_co_add: "Co-VM eintragen", team_co_pick: "Co-VM gewählt", team_co_pick_old: "Co-VM eingetragen", team_co_rem: "Co-VM entfernen", team_co_rem_pick: "Co-VM entfernt", team_gl_add: "Gruppenleiter eintragen", team_gl_pick: "Gruppenleiter gewählt", team_gl_pick_old: "Gruppenleiter eingetragen", team_gl_rem: "Gruppenleiter entfernen", team_gl_rem_pick: "Gruppenleiter entfernt", team_ea: "EA-Club ändern", team_eapick: "EA-Club gewählt", team_logo: "Logo ändern", team_logo_m: "Neues Logo hochgeladen", team_stream: "Stream-Link ändern", team_co_nm: "Co-VM eingetragen", team_gl_nm: "Gruppenleiter eingetragen", team_stream_m: "Stream-Link gespeichert", team_ea_m: "EA-Club gesucht", team_vm_give: "VM übergeben", team_vm_pick: "Neuen VM gewählt", team_vm_ok: "VM übergeben" };
 /** Läuft für diesen Admin gerade der Admin-Modus? → { club, manager } */
 async function adminTeamSession(i, cfg) {
   const uid = uidOf(i);
@@ -154,13 +154,8 @@ function auditEntry(i, cfg) {
 }
 
 // ---------- Team-Logo ----------
-async function uploadLogo(i, context) {
-  const uid = uidOf(i);
-  const clubs = await getClubs();
-  const mine = F.clubOfUser(clubs, uid);
-  if (!mine) return eph("Du hast keine Mannschaft. Registriere zuerst eine im Kanal **Registrieren**.");
-  const attId = i.data.options?.find((o) => o.name === "bild")?.value;
-  const att = i.data.resolved?.attachments?.[attId];
+/** Bild prüfen, verkleinern, speichern – für /cup-logo und den Knopf „Logo ändern“ */
+function saveTeamLogo(i, context, club, att) {
   if (!att) return eph("Bitte ein Bild anhängen.");
   if (!/^image\/(png|jpe?g|webp|gif)$/.test(att.content_type || "")) return eph("Bitte ein **PNG**, **JPG**, **WEBP** oder **GIF** hochladen.");
   if (att.size > 10 * 1024 * 1024) return eph("Das Bild ist zu groß – maximal **10 MB**.");
@@ -170,12 +165,21 @@ async function uploadLogo(i, context) {
     const small = await (await import("../lib/logoshrink.mjs")).shrinkLogo(Buffer.from(await res.arrayBuffer()), att.content_type);
     if (!small) throw new Error("Das Bild konnte nicht gelesen werden – bitte ein anderes PNG oder JPG nehmen.");
     const v = Date.now().toString(36);
-    await set(`logo:${mine.club}`, { type: small.type, b64: small.buf.toString("base64"), v });
-    await mutate("clubs", (cl) => { if (cl[mine.club]) cl[mine.club].logoV = v; }, { initial: {} });
+    const { result: ok } = await mutate("clubs", (cl) => { if (!cl[club]) return false; cl[club].logoV = v; return true; }, { initial: {} });
+    if (!ok) throw new Error("Diese Mannschaft gibt es nicht mehr.");
+    await set(`logo:${club}`, { type: small.type, b64: small.buf.toString("base64"), v });
     await F.refreshOverview().catch(() => {});
-    await (await import("../lib/logochannel.mjs")).postLogo(mine.club);
-    return { content: `🖼️ Logo für **${V.esc(mine.club)}** gespeichert!`, embeds: [{ color: COLOR, title: mine.club, thumbnail: { url: V.logoUrl(mine.club, v) } }], components: [] };
+    await (await import("../lib/logochannel.mjs")).postLogo(club);
+    return { content: `🖼️ Logo für **${V.esc(club)}** gespeichert!`, embeds: [{ color: COLOR, title: club, thumbnail: { url: V.logoUrl(club, v) } }], components: [] };
   });
+}
+async function uploadLogo(i, context) {
+  const uid = uidOf(i);
+  const clubs = await getClubs();
+  const mine = F.clubOfUser(clubs, uid);
+  if (!mine) return eph("Du hast keine Mannschaft. Registriere zuerst eine im Kanal **Registrieren**.");
+  const attId = i.data.options?.find((o) => o.name === "bild")?.value;
+  return saveTeamLogo(i, context, mine.club, i.data.resolved?.attachments?.[attId]);
 }
 
 // ---------- Team anlegen / EA setzen ----------
@@ -1247,6 +1251,7 @@ async function component(i, context) {
       return reply(i, { content: "Als **Gruppenleiter** darfst du einchecken und Ergebnisse eintragen – alles andere macht der VM.", embeds: [], components: [] });
     }
     if (id === "team_ea") return V.eaIdModal("team_ea_m", "EA-Club ändern", mine.data.eaName || mine.data.ea || "");
+    if (id === "team_logo") return V.logoModal();
     if (id === "team_stream") return V.streamModal(mine.data.stream || "");
     if (mine.role === "co") {
       if (id === "team_co_quit") {
@@ -1691,6 +1696,11 @@ async function modal(i, context) {
     const teamStats = ((await get("stats")) || {}).clubs || {};
     const d = { ...V.teamDetail(mine.club, value[mine.club], "manager", 0, teamStats[mine.club]), content: (adminClub ? ADMIN_TZ_HEAD(adminClub) : "") + (co ? `✅ <@${target}> ist jetzt Co-VM – Spitzname: **${nick}**. Für den VM-Bereich öffnet sich ein Ticket für die Turnierleitung.` : `✅ <@${target}> ist jetzt Gruppenleiter – Spitzname: **${nick}**`) };
     return { type: 4, data: { flags: 64, ...d } };
+  }
+  if (id === "team_logo_m") {
+    const mine = F.clubOfUser(await getClubs(), uid);
+    if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
+    return saveTeamLogo(i, context, mine.club, i.data.resolved?.attachments?.[(Array.isArray(v.logo) ? v.logo : [])[0]]);
   }
   if (id === "team_stream_m") {
     const { parseStream } = await import("../lib/stream.mjs");
