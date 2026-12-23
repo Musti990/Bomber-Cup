@@ -4,6 +4,7 @@
 //   ein Admin weist die gezogenen Teams zu, „Fertig“ postet die Gruppen und startet den Check-in
 // - Staff trägt gezogene Teams per Nummer oder Name ein oder lässt den Bot ein Team ziehen
 // - Nichts automatisch: ohne „Fertig“ oder „Alles auslosen“ wird nie ausgelost. 35 Min. vor Check-in-Ende nur eine Erinnerung.
+// - Eingetragene Teams bekommen sofort ihre Gruppenrolle und können im Gruppenkanal schon einchecken (applyEarly)
 // Stand liegt am Cup: t.manual = { on, order: [{ c, g }], nums: [Teams mit fester Nummer], warned }
 // =========================================================
 import { get, mutate, getConfig, getClubs, tKey } from "./store.mjs";
@@ -114,8 +115,48 @@ export async function confirmView() {
 }
 export async function finish() {
   const s = await status(); if (!s?.f || !s.m.on) throw new Error("Die Gruppen sind schon ausgelost oder die manuelle Auslosung ist aus."); if (!closed(s.t)) throw new Error("Die Anmeldung ist noch offen.");
-  const t = await (await import("./flow.mjs")).doDraw(s.t.channelId);
+  stopping = true; let t;
+  try { await earlyJob.catch(() => {}); t = await (await import("./flow.mjs")).doDraw(s.t.channelId); } finally { stopping = false; }
   return `✅ **Gruppen sind gepostet** – ${t.groups.length} Gruppen, der Check-in läuft bis ${hhmm(t.times.checkinEnd)}.`;
+}
+
+// ---------- Sofort zuweisen: Rolle, Gruppenkanal und Check-in schon während der Auslosung ----------
+let earlyJob = Promise.resolve(), stopping = false;
+const earlyPost = (t, g, teams, checked) => ({ content: "", embeds: [{ color: COLOR, title: `🧨 Gruppe ${g} · Anwesenheit`, description: `🎥 Die Gruppen werden gerade live ausgelost. Seid ihr da? Dann checkt gleich ein – bis **${hhmm(t.times.checkinEnd)}**.\n\n${teams.map((c) => `${checked.includes(c) ? "✅" : "⏳"} ${esc(c)}`).join("\n") || "Noch kein Team in dieser Gruppe."}` }], components: [{ type: 1, components: [{ type: 2, style: 3, label: "Wir sind da", custom_id: "grp_ci", emoji: { name: "✅" }, disabled: !teams.length }] }], allowed_mentions: { parse: [] } });
+async function drawEarlyPost(ch, g) {
+  const t = await get(tKey(ch)), e = t?.manual?.early, cfg = await getConfig(), gch = cfg.channels["g" + g]; if (!e || !gch || t.status !== "anmeldung") return;
+  const { upsertMessage } = await import("./discord.mjs"), teams = t.manual.order.filter((o) => o.g === g).map((o) => o.c), old = e.posts?.[g];
+  if (!teams.length && !old) return;
+  const id = await upsertMessage(gch, old, earlyPost(t, g, teams, e.checked || []));
+  if (id && id !== old) await mutate(tKey(ch), (x) => { (x.manual.early.posts ||= {})[g] = id; });
+}
+/** Eingetragene Teams mit dem abgleichen, was schon zugewiesen ist: Rollen geben/nehmen, Posts zeichnen, Team kurz markieren */
+export function applyEarly() { return (earlyJob = earlyJob.catch(() => {}).then(runEarly)); }
+async function runEarly() {
+  const s = await status(); if (stopping || !s?.f || !s.m.on || !closed(s.t)) return 0;
+  const want = Object.fromEntries(s.m.order.filter((o) => !isFreilos(o.c)).map((o) => [o.c, o.g])), live = s.t.manual.early?.live || {}, pings = s.t.manual.early?.pings || {};
+  const gone = Object.keys(live).filter((c) => want[c] !== live[c]), neu = Object.keys(want).filter((c) => live[c] !== want[c]); if (!gone.length && !neu.length) return 0;
+  const F = await import("./flow.mjs"), D = await import("./discord.mjs"), { enqueue } = await import("./roles.mjs"), cfg = await getConfig(), clubs = await getClubs(), ch = s.t.channelId, who = (c) => F.membersOf(clubs, c), role = (g) => cfg.roles.groups?.[g];
+  await mutate(tKey(ch), (x) => { const e = (x.manual.early ||= {}); e.live ||= {}; e.checked ||= []; e.posts ||= {}; e.pings ||= {}; for (const c of gone) { delete e.live[c]; delete e.pings[c]; if (!want[c]) e.checked = e.checked.filter((z) => z !== c); } for (const c of neu) e.live[c] = want[c]; });
+  await enqueue(gone.flatMap((c) => who(c).map((u) => ({ u, rem: [role(live[c])], why: "Auslosung geändert" }))));
+  await F.grantRoles(ch, neu.flatMap((c) => who(c).map((u) => ({ u, add: [role(want[c])], why: `Auslosung: Gruppe ${want[c]}` }))));
+  for (const c of gone) if (pings[c]) await D.deleteMessage(pings[c].ch, pings[c].id).catch(() => {});
+  for (const g of new Set([...gone.map((c) => live[c]), ...neu.map((c) => want[c])])) await drawEarlyPost(ch, g);
+  const ids = new Set(neu.flatMap(who)); // erst markieren, wenn die Rolle da ist – sonst sieht das Team den Kanal noch nicht
+  for (let k = 0; k < 30 && !stopping; k++) { if (!((await get("rolequeue")) || []).some((o) => ids.has(o.u))) break; await new Promise((r) => setTimeout(r, 500)); }
+  for (const c of neu) {
+    const gch = cfg.channels["g" + want[c]]; if (stopping || !gch || !who(c).length) continue;
+    const msg = await D.sendMessage(gch, { content: `${who(c).map((u) => `<@${u}>`).join(" ")} **${esc(c)}** ist in Gruppe **${want[c]}** – bitte oben einchecken ✅`, allowed_mentions: { users: who(c).slice(0, 50) } });
+    if (msg?.id) await mutate(tKey(ch), (x) => { if (x.manual.early.live[c] === want[c]) x.manual.early.pings[c] = { ch: gch, id: msg.id }; });
+  }
+  return gone.length + neu.length;
+}
+/** Klick auf „Wir sind da“ während der Auslosung. null = kein Fall für die manuelle Auslosung */
+export async function earlyCheckIn(club, channelId) {
+  const cup = await pick(), g = cup?.status === "anmeldung" && cup.manual?.on ? cup.manual.order?.find((o) => o.c === club)?.g : null;
+  if ((await getConfig()).channels["g" + g] !== channelId || !g) return null;
+  const { value, result } = await mutate(tKey(cup.channelId), (x) => { const e = (x.manual.early ||= { live: {}, checked: [], posts: {}, pings: {} }); e.checked ||= []; if (x.status === "checkin") { T.checkIn(x, club); return "normal"; } if (e.checked.includes(club)) throw new Error("Deine Mannschaft ist bereits eingecheckt."); e.checked.push(club); return "frueh"; });
+  return { g, redraw: async () => { if (result === "normal") return (await import("./flow.mjs")).refreshGroupCheckin(value, g); earlyJob = earlyJob.catch(() => {}).then(() => (stopping ? null : drawEarlyPost(cup.channelId, g))); await Promise.all([earlyJob, refreshManualPanel()]); } };
 }
 
 // ---------- Panel ----------
@@ -129,10 +170,10 @@ export function panel(s) {
   const on = !!m.on, shut = closed(t), work = on && shut, last = m.order.at(-1);
   const text = [`**${esc(t.name)}** · ${f.playing.length} Teams in ${f.groups.length} Gruppen${f.wait.length ? ` · ${f.wait.length} Nachrücker` : ""}`,
     on ? shut ? `🟢 **Die Auslosung läuft** – der Check-in startet, wenn ihr auf **Fertig** drückt. Von selbst passiert nichts.` : `🟢 **Ihr lost selbst aus.** Um ${hhmm(t.times.close)} kommen hier die Teamliste und die leeren Gruppen.` : `⚪ **Manuell ist AUS** – der Bot lost um ${hhmm(t.times.draw ?? t.times.close)} automatisch aus.`,
-    !on ? "Lost ein Streamer aus? Dann vorher auf **Manuell anschalten** drücken." : !shut ? "Kommt der Streamer doch nicht? Dann ausschalten, und der Bot lost automatisch aus." : "**Team eintragen:** Nummer oder Name. Ohne Gruppe geht es reihum A, B, C …\n**Team ziehen:** Der Bot zieht zufällig.\n**Alles auslosen:** Der Bot lost alle offenen Teams auf einmal zu.",
+    !on ? "Lost ein Streamer aus? Dann vorher auf **Manuell anschalten** drücken." : !shut ? "Kommt der Streamer doch nicht? Dann ausschalten, und der Bot lost automatisch aus." : "**Team eintragen:** Nummer oder Name. Das Team bekommt sofort seine Gruppe und kann einchecken (✅). Ohne Gruppe geht es reihum A, B, C …\n**Team ziehen:** Der Bot zieht zufällig.\n**Alles auslosen:** Der Bot lost alle offenen Teams auf einmal zu.",
     ...(work ? [`\n**${m.order.length} von ${f.playing.length}** eingetragen${last ? ` · zuletzt **${esc(last.c)}** → Gruppe **${last.g}**` : ""}`] : [])].join("\n");
   const num = (c) => m.nums.indexOf(c) + 1;
-  const embeds = [{ color: COLOR, title, description: text, ...(work ? { fields: f.groups.map((g) => ({ name: `Gruppe ${g.name} (${inGroup(m, g.name).length}/${g.size})`, value: inGroup(m, g.name).map((c) => esc(c)).join("\n") || "–", inline: true })) } : {}) }];
+  const embeds = [{ color: COLOR, title, description: text, ...(work ? { fields: f.groups.map((g) => ({ name: `Gruppe ${g.name} (${inGroup(m, g.name).length}/${g.size})`, value: inGroup(m, g.name).map((c) => `${m.early?.checked?.includes(c) ? "✅ " : ""}${esc(c)}`).join("\n") || "–", inline: true })) } : {}) }];
   if (work) embeds.push({ color: COLOR, title: `Noch nicht gezogen (${open.length})`, description: open.map((c) => `\`${num(c)}\` ${esc(c)}`).join(" · ").slice(0, 4000) || "Alle Teams sind verteilt ✅" });
   return { content: "", embeds, components: [
     { type: 1, components: [...(work ? [] : [b(on ? "Manuell ausschalten" : "Manuell anschalten", "on", on ? "⏹️" : "▶️", on ? 2 : 3)]), b("Teamliste fürs Glücksrad", "list", "📋"), ...(work ? [b("Alles auslosen", "all", "🎰", 2, !open.length)] : [])] },
@@ -162,7 +203,9 @@ export async function manualTick(now = Date.now()) {
     const old = first && ((await get("panels")) || {}).mdraw;
     if (old) { await mutate("panels", (x) => { x.mdraw = null; }, { initial: { over: [] } }); await (await import("./discord.mjs")).deleteMessage(cfg.channels.mdraw, old).catch(() => {}); shown = ""; }
   }
-  await refreshManualPanel(); if (!t || t.status !== "anmeldung" || !t.manual?.on || t.manual.warned || now < remindAt(t)) return;
+  applyEarly().catch((e) => console.error("Sofort zuweisen:", e?.message || e)); // nicht warten, der Minuten-Takt soll weiterlaufen
+  await refreshManualPanel();
+  if (!t || t.status !== "anmeldung" || !t.manual?.on || t.manual.warned || now < remindAt(t)) return;
   const { result } = await mutate(tKey(t.channelId), (x) => { if (!x.manual?.on || x.manual.warned) return false; x.manual.warned = now; return true; });
   if (result) await (await import("./discord.mjs")).sendMessage(cfg.channels.mdraw, { content: `⏰ **Die Auslosung ist noch nicht fertig.** Drückt auf **Fertig – Check-in starten**, sonst startet der Check-in nicht. Er endet um ${hhmm(t.times.checkinEnd)}.`, allowed_mentions: { parse: [] } });
 }

@@ -132,6 +132,7 @@ export function closeAndDraw(t, prio = new Set(), koChoice = t.koChoice || 0) {
   }
   t.status = "checkin";
   t.checked = t.playing.filter((c) => isFreilos(c) || t.virtual?.includes(c)); // Freilose und Test-Teams sind automatisch „da“
+  if (manual) for (const c of t.manual.early?.checked || []) if (t.playing.includes(c) && !t.checked.includes(c)) t.checked.push(c); // schon während der Auslosung eingecheckt
   t.waitChecked = [];
   t.out = t.playing.filter(isFreilos);     // … verlieren aber jedes Spiel 0:3 und kommen nie weiter
   return { cancelled: false };

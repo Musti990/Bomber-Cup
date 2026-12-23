@@ -1019,7 +1019,7 @@ async function kiFix(i, context, cfg, fixId) {
 async function manualDraw(i, context, cfg, what, v = {}) {
   if (!isAdmin(i, cfg)) return eph("🎥 Die Auslosung darf nur die **Turnierleitung** machen.");
   const M = await import("../lib/manualdraw.mjs");
-  const redraw = () => later(context, () => M.refreshManualPanel());
+  const redraw = () => { later(context, () => M.refreshManualPanel()); later(context, () => M.applyEarly()); };
   try {
     if (what === "add") return M.addModal();
     if (what === "rem") return M.remModal();
@@ -1462,6 +1462,8 @@ async function component(i, context) {
   if (id === "grp_ci") {
     const mine = F.clubOfMember(await getClubs(), uid);
     if (!mine) return eph("Du bist keiner Mannschaft zugeordnet.");
+    const early = await (await import("../lib/manualdraw.mjs")).earlyCheckIn(mine.club, i.channel_id); // 🎥 Auslosung läuft noch → schon einchecken
+    if (early) { later(context, early.redraw); return eph(`✅ ${flagOf(mine.club)} **${V.esc(mine.club)}** ist eingecheckt (Gruppe ${early.g}). Viel Erfolg!`); }
     const t0 = await resolveTournament(i);
     const { value: t, result: how } = await mutate(tKey(t0.channelId), (t) => T.checkIn(t, mine.club));
     const gName = T.groupOf(t, mine.club);

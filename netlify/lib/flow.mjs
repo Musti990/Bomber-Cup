@@ -373,6 +373,7 @@ export async function doDraw(channelId) {
     if (!ch) continue;
     const m = await sendMessage(ch, V.groupCheckin(t, g, cfg.roles.groups?.[g.name]));
     ids[g.name] = { checkin: m?.id ?? null, plan: null, res: null };
+    if (m && t.manual?.early?.posts?.[g.name]) await deleteMessage(ch, t.manual.early.posts[g.name]).catch(() => {}); // vorläufiger Check-in-Post aus der manuellen Auslosung
     const rch = cfg.channels["r" + g.name];
     if (rch) { const rm = await sendMessage(rch, V.resultPanel(t, g)); if (rm) { ids[g.name].res = rm.id; } }
   }
@@ -936,7 +937,7 @@ async function startKOSideEffects(t, cfg) {
 const koAll = (cfg) => [...Object.values(cfg.roles.rounds || {}), cfg.roles.koPhase].filter(Boolean);
 
 /** Turnier-Rollen vergeben UND merken, wer welche bekommen hat (t.given) – am Turnierende wird genau das wieder entfernt */
-async function grantRoles(channelId, ops) {
+export async function grantRoles(channelId, ops) {
   ops = ops.map((o) => ({ ...o, add: (o.add || []).filter(Boolean) })).filter((o) => o.u && o.add.length);
   if (!ops.length) return;
   await mutate(tKey(channelId), (x) => {
