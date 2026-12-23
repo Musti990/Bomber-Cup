@@ -214,6 +214,9 @@ function reopenForfeits(t, club, from) {
   return n;
 }
 
+/** Ab wann werden fehlende Teams automatisch durch Freilose ersetzt? Eigene Zeit am Cup (times.freilos), sonst spätestens zum Anpfiff */
+export const freilosAt = (t) => t.times.freilos ?? Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff);
+
 /** Zu spät, aber noch nicht ersetzt? Nach Check-in-Ende in der Gruppenphase nachträglich einchecken → Spiele (ab aktuellem Spieltag) wieder offen */
 export const canLateCheckin = (t, clubName) => t.status === "gruppen" && t.out.includes(clubName) && t.playing.includes(clubName) && !isFreilos(clubName);
 
@@ -221,7 +224,7 @@ export function checkIn(t, clubName) {
   if (canLateCheckin(t, clubName)) {
     t.out = t.out.filter((x) => x !== clubName);
     if (!t.checked.includes(clubName)) t.checked.push(clubName);
-    const reopened = reopenForfeits(t, clubName, t.round || 1);
+    const reopened = reopenForfeits(t, clubName, t.times?.freilos ? 1 : t.round || 1); // eigene Freilos-Zeit → auch verpasste Spieltage sind nachholbar
     (t.lateCheckins ||= []).push({ club: clubName, at: Date.now(), reopened });
     return "spaet";
   }

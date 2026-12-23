@@ -1061,7 +1061,7 @@ export async function syncCupMembers(t) {
 }
 
 /** Nach Check-in-Ende + 45 Min. (spätestens Anpfiff): wer immer noch fehlt, wird automatisch durch ein Freilos ersetzt */
-export const freilosAt = (t) => Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff);
+export const freilosAt = T.freilosAt;
 
 /** Zeitgesteuerte Schritte eines Turniers (vom Timer jede Minute aufgerufen) */
 /** ⏰ Check-in-Erinnerung: pro Gruppe ein Ping an Manager + Co-VMs der Teams, die noch fehlen */

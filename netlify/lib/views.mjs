@@ -1,7 +1,7 @@
 // Alle Discord-Ansichten (Embeds, Buttons, Formulare). Alle Ränder in Blau.
 import { coIds, isCo, MAX_CO, maxCo, leadIds, MAX_LEADS } from "./co.mjs";
 import { COLOR, LEAGUES, CLUBS, FORMATS, KO_SIZE, KO_NAME, MIN_TEAMS, GROUP_NAMES, koRule, koRuleText, BAN_REASONS, BAN_DAYS, BAN_DEFAULT_DAYS, banDur, banIsPerm, banUntilText, VIDEO_LIMIT, VIDEO_WINDOW_MIN, RULES, FREIGABE_MIN, TOLERANZ_MIN, isFreilos, flagOf, club as clubInfo, clubIndex } from "./data.mjs";
-import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed, roundStart } from "./tournament.mjs";
+import { fmtOf, nextFmt, standings, currentMatches, winner, koRoundName, ruleOf, regClosed, roundStart, freilosAt } from "./tournament.mjs";
 
 const FOOTER = { text: "Bomber Cup Bot" };
 
@@ -461,7 +461,7 @@ export function groupCheckin(t, g, roleId) {
     allowed_mentions: { roles: open && roleId ? [roleId] : [] },
     embeds: [{
       color: COLOR, title: `🧨 Gruppe ${g.name} · Anwesenheit`,
-      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, kann von der Turnierleitung ersetzt werden.\n\n` : t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c)) ? "❌ = nicht eingecheckt. **Zu spät?** Einfach unten einchecken – bis **" + hhmm(Math.min(t.times.checkinEnd + 45 * 60000, t.times.kickoff)) + "**, danach wird automatisch ein 🎟️ Freilos eingesetzt.\n\n" : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
+      description: (open ? `Seid ihr da? Meldet euch bis **${hhmm(t.times.checkinEnd)}** – wer fehlt, kann von der Turnierleitung ersetzt werden.\n\n` : t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c)) ? "❌ = nicht eingecheckt. **Zu spät?** Einfach unten einchecken – bis **" + hhmm(freilosAt(t)) + "**, danach wird automatisch ein 🎟️ Freilos eingesetzt.\n\n" : "") + lines.join("\n") + `\n\n-# Bereit: ${g.teams.filter((c) => t.checked.includes(c)).length} von ${g.teams.length}`,
     }],
     components: open || (t.status === "gruppen" && g.teams.some((c) => t.out.includes(c) && !isFreilos(c))) ? [row(btn(open ? "Wir sind da" : "Zu spät? Jetzt noch einchecken", "grp_ci", 3, { emoji: { name: "✅" } }))] : [],
   };
