@@ -39,25 +39,32 @@ export async function clubById(id) {
   return name ? { id: String(id), name: String(name) } : null;
 }
 
+const readClubs = (data) => (Array.isArray(data) ? data : data?.clubs || Object.values(data || {}))
+  .map((c) => ({ id: String(c.clubId ?? c.clubInfo?.clubId ?? ""), name: String(c.clubName ?? c.name ?? c.clubInfo?.name ?? "") }))
+  .filter((c) => c.id && c.name);
+
+/**
+ * EA führt zwei Listen: Gesamt und laufende Saison. Neue Clubs stehen anfangs nur in der Saison-Liste – darum beide fragen.
+ * Fällt eine Liste aus (auch beim 2. Versuch), zählt nur ein genauer Treffer; sonst Fehler, damit kein falscher Club verknüpft wird.
+ */
+async function searchBoth(name, timeoutMs) {
+  const ask = (board) => { const go = () => eaFetch(`/${board}/search?platform=${PLATFORM}&clubName=${encodeURIComponent(name)}`, timeoutMs).then(readClubs); return go().catch(go); };
+  const res = await Promise.allSettled([ask("allTimeLeaderboard"), ask("currentSeasonLeaderboard")]);
+  const seen = new Set(), list = res.flatMap((r) => r.value || []).filter((c) => !seen.has(c.id) && seen.add(c.id));
+  const exact = list.filter((c) => norm(c.name) === norm(name)), failed = res.find((r) => r.status === "rejected");
+  if (failed && !exact.length) throw failed.reason;
+  return { exact, list };
+}
+
 /** Alle Clubs zu einem Namen (für die Auswahl bei mehreren Treffern) */
 export async function searchClubs(name) {
-  const data = await eaFetch(`/allTimeLeaderboard/search?platform=${PLATFORM}&clubName=${encodeURIComponent(name)}`, 6000);
-  const list = (Array.isArray(data) ? data : data?.clubs || Object.values(data || {}))
-    .map((c) => ({ id: String(c.clubId ?? c.clubInfo?.clubId ?? ""), name: String(c.clubName ?? c.name ?? c.clubInfo?.name ?? "") }))
-    .filter((c) => c.id && c.name);
-  const exact = list.filter((c) => norm(c.name) === norm(name));
+  const { exact, list } = await searchBoth(name, 6000);
   return { exact, list: list.slice(0, 25) };
 }
 
 export async function searchClub(name) {
-  const data = await eaFetch(`/allTimeLeaderboard/search?platform=${PLATFORM}&clubName=${encodeURIComponent(name)}`);
-  const list = (Array.isArray(data) ? data : data?.clubs || Object.values(data || {}))
-    .map((c) => ({ id: String(c.clubId ?? c.clubInfo?.clubId ?? ""), name: c.clubName ?? c.name ?? c.clubInfo?.name ?? "" }))
-    .filter((c) => c.id);
-  const exact = list.filter((c) => norm(c.name) === norm(name));
-  if (exact.length >= 1) return exact[0];
-  if (list.length === 1) return list[0];
-  return null;
+  const { exact, list } = await searchBoth(name, 8000);
+  return exact[0] || (list.length === 1 ? list[0] : null);
 }
 
 /** Letzte Freundschafts- und Ligaspiele eines Clubs, neueste zuerst. Cups zwischen Clubs laufen als Freundschaftsspiele. */
