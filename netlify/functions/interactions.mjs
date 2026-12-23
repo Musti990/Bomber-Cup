@@ -207,7 +207,9 @@ async function createTeam(i, uid, name, ea, logo, eaGuess = "", vmName = null) {
   await (await import("../lib/teamlog.mjs")).teamLog(uid, `🛡️ **Neues Team:** ${flagOf(name)} **${V.esc(name)}** · Manager <@${uid}>${ea ? ` · EA-Club: ${V.esc(ea.name || "?")}` : " · ohne EA-Club"}`);
   await setNick(uid, nickFor(vmName || baseNameOf(i.member), "manager", name));
   await F.refreshRegPanel(); await F.refreshOverview();
-  return { content: `🛡️ **Willkommen, Manager von ${V.esc(name)}!**\n🔗 EA-Club: ${ea ? `**${V.esc(ea.name || "?")}** ✅ verknüpft` : `⚠️ EA war gerade nicht erreichbar – später unter *Meine Mannschaft → EA-Club ändern* verknüpfen`}\n${logo ? "🖼️ Logo gespeichert" : "🖼️ Kein Logo – nachholen mit `/cup-logo bild:`"}\nDeine Mannschaft findest du in ${cfg.channels.team ? `<#${cfg.channels.team}>` : "Meine-Mannschaft"}.`, embeds: logo ? [{ color: COLOR, title: name, thumbnail: { url: V.logoUrl(name, v0) } }] : [], components: [] };
+  // 👔 Team steht → jetzt erst das Ticket für den VM-Bereich (klappt es nicht, bleibt das Team trotzdem registriert)
+  const tkCh = await (await import("../lib/vmarea.mjs")).requestVmAreaCo(uid, name, "new").catch((e) => { console.error("VM-Ticket:", e?.message || e); return null; });
+  return { content: `🛡️ **Willkommen, Manager von ${V.esc(name)}!**\n🔗 EA-Club: ${ea ? `**${V.esc(ea.name || "?")}** ✅ verknüpft` : `⚠️ EA war gerade nicht erreichbar – später unter *Meine Mannschaft → EA-Club ändern* verknüpfen`}\n${logo ? "🖼️ Logo gespeichert" : "🖼️ Kein Logo – nachholen mit `/cup-logo bild:`"}\nDeine Mannschaft findest du in ${cfg.channels.team ? `<#${cfg.channels.team}>` : "Meine-Mannschaft"}.${tkCh ? `\n\n🎫 Dein **Ticket** für den **VM-Bereich** ist offen: <#${tkCh}>` : ""}`, embeds: logo ? [{ color: COLOR, title: name, thumbnail: { url: V.logoUrl(name, v0) } }] : [], components: [] };
 }
 async function setTeamEa(team, ea) {
   await mutate("clubs", (cl) => { const x = cl[team]; if (x) Object.assign(x, { eaId: ea.id, ea: ea.name || x.ea, eaName: ea.name || null, eaVerified: true, eaLookup: { at: Date.now(), ok: true } }); }, { initial: {} });
@@ -1146,10 +1148,13 @@ async function component(i, context) {
     if (b) return eph(`❌ Du ${banText(b).replace(/^ist/, "bist")} und kannst gerade nicht Manager werden.`);
     await enqueue([{ u: uid, add: [cfg.roles.manager], rem: [cfg.roles.spieler], why: "Rollenauswahl: Manager" }]);
     later(context, () => processQueue(3000));
-    // 👔 VM-Bereich gibt es nicht automatisch: Ticket für die Turnierleitung (außer schon freigegeben)
-    const needTicket = !hasRole(i, cfg.roles.vmarea);
-    if (needTicket) later(context, () => (async () => (await import("../lib/vmarea.mjs")).requestVmArea(uid, i.member?.user?.username))());
-    return eph(`✅ Du bist jetzt **Manager**! Die Spieler-Rolle wurde entfernt.\nSuch dir jetzt deinen Verein aus${cfg.channels.reg ? ` in <#${cfg.channels.reg}>` : ""}.${needTicket ? "\n\n🎫 Für den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) wurde ein **Ticket** geöffnet – die Turnierleitung schaltet dich dort frei." : ""}`);
+    // 👔 VM-Bereich: das Ticket öffnet sich erst nach der Team-Registrierung (createTeam). Nur wer schon ein Team hat, bekommt es gleich.
+    const needTicket = !hasRole(i, cfg.roles.vmarea), own = F.clubOfUser(await getClubs(), uid);
+    if (own) {
+      if (needTicket) later(context, async () => (await import("../lib/vmarea.mjs")).requestVmAreaCo(uid, own.club, own.role === "co" ? "co" : "new"));
+      return eph(`✅ Du bist jetzt **Manager**! Die Spieler-Rolle wurde entfernt.${needTicket ? "\n\n🎫 Für den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) wurde ein **Ticket** geöffnet – die Turnierleitung schaltet dich dort frei." : ""}`);
+    }
+    return eph(`✅ Du bist jetzt **Manager**! Die Spieler-Rolle wurde entfernt.\nRegistriere jetzt deine Mannschaft${cfg.channels.reg ? ` in <#${cfg.channels.reg}>` : ""}.${needTicket ? "\n\n🎫 Danach öffnet sich automatisch ein **Ticket** für den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist)." : ""}`);
   }
   // 👔 Turnierleitung entscheidet im Ticket über den VM-Bereich
   if (id.startsWith("vma_ok:") || id.startsWith("vma_no:")) {
@@ -1162,7 +1167,7 @@ async function component(i, context) {
       await VMA.decideVmArea(target, okk, byText, i.channel_id, null);
       (await import("../lib/botlog.mjs")).botLog(`👔 **VM-Bereich ${okk ? "freigegeben" : "abgelehnt"}** für <@${target}> von ${byText}`);
     });
-    return { type: 7, data: VMA.vmRequestPost(target, okk ? "ok" : "no", byText) };
+    return { type: 7, data: VMA.vmRequestPost(target, okk ? "ok" : "no", byText, "", "co", i.message?.embeds?.[0]?.description?.split("\nDen **VM-Bereich**")[0]) }; // Anlass (Team, Co-VM …) bleibt stehen
   }
 
   if (id === "role_manager_keep") return reply(i, { content: "👍 Du bleibst Manager.", components: [] });

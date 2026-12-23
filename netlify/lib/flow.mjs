@@ -257,6 +257,7 @@ export async function launchTournament({ channelId, name, times, day, date }, { 
     if (T.ACTIVE.includes(old.status)) throw new Error("In diesem Kanal läuft gerade noch ein Cup.");
     old.status = "geloescht";
     if (old.msgs.panel) await upsertMessage(channelId, old.msgs.panel, V.signupPanel(old, await getClubs(), await prioOf(await getClubs())));
+    for (const id of old.msgs.list || []) await deleteMessage(channelId, id); // Teil 2 der alten Teamliste
   }
   // Sperre: zwei gleichzeitige Aufrufe für denselben Kanal posten nur einmal
   const lockKey = `launch:${channelId}:${times.kickoff}`;
@@ -278,10 +279,28 @@ export async function launchTournament({ channelId, name, times, day, date }, { 
 /** 💎 Vereine mit Premium-Vorrang */
 async function prioOf(clubs) { try { return await (await import("./premium.mjs")).premiumClubNames(clubs); } catch { return new Set(); } }
 
-export async function refreshSignup(t) {
-  if (!t.msgs.panel) return;
-  const id = await upsertMessage(t.channelId, t.msgs.panel, V.signupPanel(t, await getClubs(), await prioOf(await getClubs())));
-  if (id && id !== t.msgs.panel) await mutate(tKey(t.channelId), (x) => { x.msgs.panel = id; });
+/** Anmelde-Posts neu zeichnen. Nacheinander je Cup: melden sich zwei Teams gleichzeitig an, darf „Teil 2“ nicht doppelt gepostet werden. */
+const signupJobs = new Map(); // Cup → { run: läuft gerade, next: wartet schon }
+export function refreshSignup(t) {
+  if (!t.msgs.panel) return Promise.resolve();
+  const key = `${t.channelId}:${t.createdAt}`, job = signupJobs.get(key) || {};
+  signupJobs.set(key, job);
+  if (job.next) return job.next; // liest beim Start den neuesten Stand – ein wartender Lauf reicht
+  const p = (job.run || Promise.resolve()).catch(() => {}).then(() => { job.run = p; job.next = null; return drawSignup(t); })
+    .finally(() => { if (!job.next) signupJobs.delete(key); });
+  return (job.next = p);
+}
+async function drawSignup(t0) {
+  const cur = await get(tKey(t0.channelId)), t = cur?.createdAt === t0.createdAt ? cur : t0;
+  const clubs = await getClubs(), ch = t.channelId, had = t.msgs.list || [];
+  const [main, ...more] = V.signupPanels(t, clubs, await prioOf(clubs));
+  const id = await upsertMessage(ch, t.msgs.panel, main);
+  let old = had;
+  if (id && id !== t.msgs.panel) { for (const x of had) await deleteMessage(ch, x); old = []; } // Hauptpost neu → Teil 2 muss wieder darunter
+  const list = [];
+  for (let k = 0; k < more.length; k++) { const x = await upsertMessage(ch, old[k], more[k]); if (x) list.push(x); }
+  for (const x of old.slice(more.length)) await deleteMessage(ch, x); // Teil 2 nicht mehr nötig
+  if ((id && id !== t.msgs.panel) || list.join() !== had.join()) await mutate(tKey(ch), (x) => { if (x.createdAt !== t.createdAt) return; if (id) x.msgs.panel = id; x.msgs.list = list; });
 }
 
 /** Zeiten aus dem Anpfiff: Anmeldeschluss/Auslosung 60 Min. vorher, Check-in-Ende 5 Min. vorher */

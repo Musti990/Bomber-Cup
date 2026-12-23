@@ -1,6 +1,6 @@
 // 👔 VM-Bereich (VM-Chat, VM-Infos, VM-Blacklist): nicht mehr automatisch mit der Manager-Rolle.
-// Wer „VM werden“ drückt, bekommt sofort die Manager-Rolle (Team registrieren geht), für den VM-Bereich
-// öffnet sich ein Ticket – die Turnierleitung entscheidet dort mit „Freigeben“ / „Ablehnen“.
+// Wer „VM werden“ drückt, bekommt sofort die Manager-Rolle (Team registrieren geht). Erst wenn das Team registriert
+// ist, öffnet sich für den VM-Bereich ein Ticket – die Turnierleitung entscheidet dort mit „Freigeben“ / „Ablehnen“.
 import { getConfig, mutate } from "./store.mjs";
 import { getRoles, createRole, sendMessage, editMessage, discord } from "./discord.mjs";
 import { enqueue } from "./roles.mjs";
@@ -21,11 +21,11 @@ export async function vmAreaRole() {
 }
 
 /** Anfrage-Post im Ticket (mit Knöpfen, solange offen) */
-export function vmRequestPost(uid, state = "offen", byText = "", club = "", kind = "co") {
+export function vmRequestPost(uid, state = "offen", byText = "", club = "", kind = "co", intro = "") {
   const status = { offen: "\n\n**Turnierleitung:** Soll dieses Mitglied den VM-Bereich sehen?", ok: `\n\n✅ **Freigegeben** von ${byText} – <@${uid}> sieht jetzt den VM-Bereich.`, no: `\n\n❌ **Abgelehnt** von ${byText} – kein Zugang zum VM-Bereich.` }[state];
   return {
     allowed_mentions: { parse: [] },
-    embeds: [{ color: COLOR, title: "👔 VM-ANFRAGE · VM-BEREICH", description: `${club ? (kind === "vm" ? `<@${uid}> ist jetzt **VM** von **${club}** (Team übergeben).` : `<@${uid}> wurde als **Co-VM** von **${club}** eingetragen.`) : `<@${uid}> hat **„VM werden“** gedrückt und ist jetzt Manager (kann ein Team registrieren).`}\nDen **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) sieht er erst nach Freigabe.${status}` }],
+    embeds: [{ color: COLOR, title: "👔 VM-ANFRAGE · VM-BEREICH", description: `${intro || (club ? (kind === "new" ? `<@${uid}> hat das Team **${club}** registriert und ist **VM**.` : kind === "vm" ? `<@${uid}> ist jetzt **VM** von **${club}** (Team übergeben).` : `<@${uid}> wurde als **Co-VM** von **${club}** eingetragen.`) : `<@${uid}> hat **„VM werden“** gedrückt und ist jetzt Manager (kann ein Team registrieren).`)}\nDen **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist) sieht er erst nach Freigabe.${status}` }],
     components: state === "offen" ? [{ type: 1, components: [
       { type: 2, style: 3, label: "VM-Bereich freigeben", emoji: { name: "✅" }, custom_id: `vma_ok:${uid}` },
       { type: 2, style: 4, label: "Ablehnen", emoji: { name: "❌" }, custom_id: `vma_no:${uid}` },
@@ -36,7 +36,7 @@ export function vmRequestPost(uid, state = "offen", byText = "", club = "", kind
 /** Ticket für die VM-Anfrage öffnen (bzw. ins offene Ticket schreiben) */
 export async function requestVmArea(uid, name, club = "", kind = "co") {
   const SUP = await import("./support.mjs");
-  const { channelId } = await SUP.createTicket({ uid, name, cat: "vm", text: club ? (kind === "vm" ? `Ich bin jetzt VM von ${club} und möchte den VM-Bereich sehen.` : `Ich bin jetzt Co-VM von ${club} und möchte den VM-Bereich sehen.`) : "Ich möchte VM werden und den VM-Bereich sehen." });
+  const { channelId } = await SUP.createTicket({ uid, name, cat: "vm", text: club ? (kind === "new" ? `Ich habe das Team ${club} registriert und möchte den VM-Bereich sehen.` : kind === "vm" ? `Ich bin jetzt VM von ${club} und möchte den VM-Bereich sehen.` : `Ich bin jetzt Co-VM von ${club} und möchte den VM-Bereich sehen.`) : "Ich möchte VM werden und den VM-Bereich sehen." });
   await sendMessage(channelId, vmRequestPost(uid, "offen", "", club, kind));
   return channelId;
 }

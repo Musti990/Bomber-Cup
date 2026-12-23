@@ -227,6 +227,7 @@ const P = [
   [/### 💣 Startfeld · (\d+)/, "### 💣 Field · $1", "### 💣 Kadro · $1"],
   [/ \(davon (\d+) Freilos\)/, " (incl. $1 bye)", " ($1 bay dahil)"],
   [/### ⏳ Nachrücker · (\d+)/, "### ⏳ Reserves · $1", "### ⏳ Yedekler · $1"],
+  ["⬇️ Weitere Teams in der Nachricht darunter", "⬇️ More teams in the message below", "⬇️ Diğer takımlar alttaki mesajda"],
   ["Rücken nach, wenn ein Team beim Check-in fehlt", "Move up if a team misses check-in", "Bir takım check-in yapmazsa yerine geçer"],
   ["💎 Premium-Teams stehen vorne", "💎 Premium teams come first", "💎 Premium takımlar önde"],
   ["Du brauchst zuerst eine Mannschaft – registriere dich in Team-registrieren.", "You need a team first – register in Team-registrieren.", "Önce bir takıma ihtiyacın var – Team-registrieren kanalında kaydol."],
@@ -1046,6 +1047,11 @@ const P = [
   [/^1\/(\d+)-Finale · Spiel #(\d+)$/, "1/$1 final · Match #$2", "1/$1 final · Maç #$2"],
 
   // ---------- VM-Anfrage / VM-Bereich ----------
+  [/^✅ Du bist jetzt \*\*Manager\*\*! Die Spieler-Rolle wurde entfernt\.$/m, "✅ You are now a **manager**! The player role was removed.", "✅ Artık **menajersin**! Oyuncu rolü kaldırıldı."],
+  [/^Registriere jetzt deine Mannschaft in (<#\d+>)\.$/m, "Now register your team in $1.", "Şimdi takımını $1 kanalında kaydet."],
+  [/^Registriere jetzt deine Mannschaft\.$/m, "Now register your team.", "Şimdi takımını kaydet."],
+  ["🎫 Danach öffnet sich automatisch ein **Ticket** für den **VM-Bereich** (VM-Chat, VM-Infos, VM-Blacklist).", "🎫 After that, a **ticket** for the **VM area** (VM chat, VM info, VM blacklist) opens automatically.", "🎫 Ardından **VM alanı** (VM sohbet, VM bilgi, VM kara liste) için otomatik olarak bir **ticket** açılır."],
+  [/^🎫 Dein \*\*Ticket\*\* für den \*\*VM-Bereich\*\* ist offen: (<#\d+>)$/m, "🎫 Your **ticket** for the **VM area** is open: $1", "🎫 **VM alanı** için **ticket**'ın açık: $1"],
   ["👔 Neue VM-Anfrage", "👔 New VM request", "👔 Yeni VM talebi"],
   [/^(<@\d+>) möchte VM werden\.$/m, "$1 wants to become a manager.", "$1 VM olmak istiyor."],
   [/^Regelwerk akzeptiert: ✅$/m, "Rules accepted: ✅", "Kurallar kabul edildi: ✅"],

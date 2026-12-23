@@ -372,7 +372,12 @@ const STATUS = {
 };
 
 /** 📝 Anmeldung (Bomber-Aufbau): Lunte statt Kästchen, Fahrplan untereinander, Startfeld ohne Nummern, Nachrücker. */
-export function signupPanel(t, clubs = {}, prio = new Set()) {
+export const signupPanel = (...a) => signupPanels(...a)[0];
+/**
+ * Alle Anmelde-Posts: [Hauptpost, Teil 2, …]. Discord erlaubt 4000 Zeichen Text pro Nachricht – passt die Teamliste nicht
+ * mehr in den Hauptpost, wird sie auf weitere Posts verteilt. So wird nie ein Team abgeschnitten.
+ */
+export function signupPanels(t, clubs = {}, prio = new Set()) {
   const n = t.reg.length, f = fmtOf(n), next = nextFmt(n);
   const closed = t.status !== "anmeldung";
   if (closed && t.premium) prio = new Set(t.premium);
@@ -405,16 +410,29 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
   // Uhrzeiten fett (in `Code-Schrift` zeigt Discord <t:…> nicht als Uhrzeit an)
   const plan = `### 🕘 Fahrplan\n🔒 **${hhmm(times.close)}** · Anmelde- & Abmeldeschluss\n🎲 **${hhmm(drawAt)}** · Gruppenauslosung · Check-in startet\n✅ **${hhmm(times.checkinEnd)}** · Check-in-Ende\n💥 **${hhmm(times.kickoff)}** · Anpfiff\n⚽ **Spieltage:** ${[1, 2, 3, 4, 5].map((r) => hhmm(roundStart(t, r))).join(" · ")}\n-# Pro Spieltag: ${FREIGABE_MIN} Min. Einladezeit + ${TOLERANZ_MIN} Min. Toleranz`;
   // --- Startfeld + Nachrücker ---
-  const teams =
-    `### 💣 Startfeld · ${playing.length}${freeCount ? ` (davon ${freeCount} Freilos)` : ""}\n` +
-    (playing.length ? playing.map((c) => tl(c)).join("\n") : "_Noch keine Anmeldungen_") +
-    (wait.length ? `\n\n### ⏳ Nachrücker · ${wait.length}\n${wait.map((c) => tl(c, true)).join("\n")}\n-# Rücken nach, wenn ein Team beim Check-in fehlt` : "") +
+  const startHead = `### 💣 Startfeld · ${playing.length}${freeCount ? ` (davon ${freeCount} Freilos)` : ""}`;
+  const items = playing.length ? playing.map((c) => tl(c)) : ["_Noch keine Anmeldungen_"];
+  if (wait.length) { const w = wait.map((c) => tl(c, true)); w[0] = `\n### ⏳ Nachrücker · ${wait.length}\n${w[0]}`; w[w.length - 1] += "\n-# Rücken nach, wenn ein Team beim Check-in fehlt"; items.push(...w); }
+  const notes =
     (freeCount ? "\n-# 🎟️ Wer gegen ein Freilos spielt, gewinnt automatisch 3:0. Freilose kommen nie weiter." : "") +
     (playing.concat(wait).some((c) => prio.has(c)) ? "\n-# 💎 Premium-Teams stehen vorne" : "");
+  const len = (a) => a.reduce((s, x) => s + x.length + 1, 0), all = len(items) + notes.length;
+  const FIRST = Math.min(2900, 3850 - head.length - format.length - plan.length), NEXT = 3700; // Luft für Überschriften und Übersetzungen
+  const pages = [[]];
+  if (all <= FIRST) pages[0] = items;
+  else { // möglichst gleichmäßig: Hauptpost ~Hälfte, Rest darunter
+    const first = Math.min(FIRST, Math.max(all / 2, all - NEXT));
+    for (const it of items) {
+      if (len(pages.at(-1)) + it.length > (pages.length === 1 ? first : NEXT - notes.length)) pages.push([]);
+      pages.at(-1).push(it);
+    }
+  }
+  const body = (p, k) => (k ? `### 💣 Teamliste · Teil ${k + 1} von ${pages.length}` : startHead) + "\n" + p.join("\n").replace(/^\n/, "") + (k === pages.length - 1 ? notes : k ? "" : "\n-# ⬇️ Weitere Teams in der Nachricht darunter");
   const buttons = [];
   if (t.status === "anmeldung" && !shut) buttons.push(row(btn("Ich bin dabei", "cup_join", 1, { emoji: { name: "💣" } }), btn("Abmelden", "cup_leave")));
   if (t.status === "checkin" && t.wait.length) buttons.push(row(btn("Nachrücker: Einchecken", "cup_waitci", 3, { emoji: { name: "✅" } })));
-  return {
+  const extra = pages.slice(1).map((p, k) => ({ flags: V2, components: [box(txt(body(p, k + 1)), ...(buttons.length && k === pages.length - 2 ? [line(false), ...buttons] : []))] }));
+  return [{
     flags: V2,
     components: [box(
       gallery(`${site()}/${t.banner && /^[a-z0-9-]+\.jpg$/.test(t.banner) ? t.banner : "banner-anmeldung.jpg"}`), // eigenes Bild je Cup (z. B. Special-Cup-Plakat)
@@ -424,11 +442,11 @@ export function signupPanel(t, clubs = {}, prio = new Set()) {
       line(),
       txt(plan),
       line(),
-      txt(teams.slice(0, 3000)),
+      txt(body(pages[0], 0)),
       ...(buttons.length ? [line(false), ...buttons] : []),
       langButtons("signup"),
     )],
-  };
+  }, ...extra];
 }
 
 export function drawPost(t) {
