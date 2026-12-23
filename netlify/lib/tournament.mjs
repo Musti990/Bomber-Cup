@@ -263,6 +263,7 @@ export function finishCheckin(t) {
     const ho = t.out.includes(m.home), ao = t.out.includes(m.away);
     if (ho || ao) { m.h = ho && !ao ? 0 : ao && !ho ? 3 : 0; m.a = ao && !ho ? 0 : ho && !ao ? 3 : 0; m.status = "fertig"; m.ff = true; }
   }
+  t.noShow = [...replaced.map((x) => x.old), ...forfeited.map((x) => x.club)]; // für „Wer hat nicht eingecheckt?“ (KI-Helfer)
   t.status = "gruppen";
   t.round = 1;
   return { replaced, forfeited };

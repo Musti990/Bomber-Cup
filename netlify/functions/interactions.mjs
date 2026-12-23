@@ -254,13 +254,14 @@ async function adminPanelClick(i, context, cfg) {
   // ➖ Team abmelden: erst den Cup wählen (z. B. Xmas Cup neben dem normalen Cup), dann das Team (auch bei mehr als 25 Teams)
   if (id === "adm:rem" || id === "adm:remcup" || id.startsWith("adm:rempick")) {
     if (id.startsWith("adm:rempick")) return admin(asCmd(i, id.split(":")[2] || ch, "cup-admin", "abmelden", [{ name: "verein", value: i.data.values?.[0] }]), context, cfg);
-    const open = (await F.allTournaments()).filter((x) => !x.test && ["anmeldung", "checkin"].includes(x.status) && x.reg?.some((n) => !/^freilos/i.test(n)));
-    if (!open.length) return eph("Gerade ist bei keinem Cup jemand angemeldet.");
+    const { removableTeams } = await import("../lib/cupteams.mjs");
+    const open = (await F.allTournaments()).filter((x) => !x.test && removableTeams(x).length);
+    if (!open.length) return eph("Gerade kann man bei keinem Cup ein Team abmelden (nach der Auslosung geht es nur noch für die Warteliste).");
     const cupCh = id === "adm:remcup" ? i.data.values?.[0] : open.length === 1 ? open[0].channelId : null;
-    if (!cupCh) return eph("", { components: [{ type: 1, components: [{ type: 3, custom_id: "adm:remcup", placeholder: "Cup wählen…", options: open.slice(0, 25).map((x) => ({ label: x.name.slice(0, 100), value: x.channelId, description: `${x.reg.length} Teams · ${x.status === "anmeldung" ? "Anmeldung offen" : "Check-in"}`.slice(0, 100) })) }] }], content: "**➖ Aus welchem Cup soll ein Team abgemeldet werden?**" });
+    if (!cupCh) return eph("", { components: [{ type: 1, components: [{ type: 3, custom_id: "adm:remcup", placeholder: "Cup wählen…", options: open.slice(0, 25).map((x) => ({ label: x.name.slice(0, 100), value: x.channelId, description: `${removableTeams(x).length} Teams · ${x.status === "anmeldung" ? "Anmeldung offen" : "nur Warteliste"}`.slice(0, 100) })) }] }], content: "**➖ Aus welchem Cup soll ein Team abgemeldet werden?**" });
     const t = open.find((x) => x.channelId === cupCh);
     if (!t) return { type: 7, data: { content: "Dieser Cup hat gerade keine offene Anmeldung mehr.", components: [] } };
-    const names = t.reg.filter((n) => !/^freilos/i.test(n)).sort((a, b) => a.localeCompare(b, "de"));
+    const names = removableTeams(t).sort((a, b) => a.localeCompare(b, "de"));
     const rows = []; for (let k = 0; k < names.length && rows.length < 5; k += 25) rows.push({ type: 1, components: [{ type: 3, custom_id: `adm:rempick:${t.channelId}:${rows.length}`, placeholder: `Team wählen… (${k + 1}–${Math.min(k + 25, names.length)})`, options: names.slice(k, k + 25).map((n) => ({ label: n.slice(0, 100), value: n.slice(0, 100) })) }] });
     const payload = { content: `**➖ Welches Team soll aus ${V.esc(t.name)} abgemeldet werden?**${t.status === "checkin" ? "\n-# Im Check-in geht das nur noch für Teams auf der Warteliste." : ""}`, components: rows };
     return id === "adm:remcup" ? { type: 7, data: payload } : eph("", payload);
@@ -890,16 +891,7 @@ async function admin(i, context, cfg) {
       if (!ch) throw new Error(`Für ${DAYS[o.tag - 1]} ist kein Tageskanal eingestellt.`);
       const t0 = await get(tKey(ch));
       if (!t0) throw new Error(o.tag ? `Für ${DAYS[o.tag - 1]} gibt es gerade keine Anmeldeliste.` : "In diesem Kanal gibt es keine Anmeldeliste – gib den Tag an, z. B. `tag: Montag`.");
-      const { value: t } = await mutate(tKey(ch), (t) => {
-        if (t.status === "anmeldung") return T.unregister(t, name, { force: true });
-        if (t.status === "checkin" && t.wait?.includes(name)) { t.wait = t.wait.filter((c) => c !== name); t.waitChecked = (t.waitChecked || []).filter((c) => c !== name); return; }
-        throw new Error(t.status === "checkin" ? "Nach der Auslosung kann nur noch die Warteliste bearbeitet werden. Spielt das Team schon mit, lass es nicht einchecken – es wird dann automatisch ersetzt." : "Die Anmeldung ist schon vorbei.");
-      });
-      await F.refreshSignup(t);
-      await (await import("../lib/teamlog.mjs")).teamLog(uidOf(i), `❌ **Abgemeldet (durch Turnierleitung <@${uidOf(i)}>):** ${flagOf(name)} **${V.esc(name)}** · ${V.esc(t.name)} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`);
-      const users = F.membersOf(await getClubs(), name);
-      if (users.length) await (await import("../lib/notify.mjs")).notify(users, { embeds: [{ color: COLOR, title: `${flagOf(name)} Von der Anmeldung entfernt`, description: `Eure Mannschaft **${name}** wurde von der Turnierleitung aus der Liste für **${t.name}** entfernt.${o.grund ? `\n**Grund:** ${o.grund}` : ""}` }] });
-      return `✅ ${flagOf(name)} **${V.esc(name)}** wurde aus der Liste entfernt${users.length ? " und benachrichtigt" : ""}.`;
+      return (await import("../lib/cupteams.mjs")).removeTeam(ch, name, uidOf(i), o.grund);
     });
   }
   if (sub.name === "testcup-start") {
@@ -990,12 +982,23 @@ async function kiAsk(i, context, cfg, question) {
   if (context?.waitUntil) context.waitUntil(work()); else work();
   return { type: 5, data: pub ? {} : { flags: 64 } };
 }
+/** Schnell-Knopf im KI-Kanal: feste Auswertung, ohne Google */
+async function kiQuick(i, context, cfg, key) {
+  if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen.");
+  const KI = await import("../lib/ki.mjs"), pub = !!cfg.channels.ki && i.channel_id === cfg.channels.ki;
+  const work = async () => {
+    try { const { question, ans } = await KI.askQuick(key, uidOf(i)); const m = await editOriginal(i, KI.kiMessage(question, ans, uidOf(i), pub)); if (pub && m?.id) kiDeleteLater(i.channel_id, m.id); }
+    catch (e) { console.error("KI:", e.message); await editOriginal(i, { content: `🤖 ❌ ${e.message}`, embeds: [], components: [] }); }
+  };
+  if (context?.waitUntil) context.waitUntil(work()); else work();
+  return { type: 5, data: pub ? {} : { flags: 64 } };
+}
 async function kiFix(i, context, cfg, fixId) {
   if (!isAdmin(i, cfg)) return eph("Das darf nur die **Turnierleitung**.");
   const KI = await import("../lib/ki.mjs");
   const work = async () => {
-    let out; try { out = await KI.runFix(fixId); } catch (e) { console.error("KI-Fix:", e.message); out = `❌ ${e.message}`; }
-    (await import("../lib/botlog.mjs")).botLog(`🤖 **KI-Reparatur** von <@${uidOf(i)}>: ${out}`);
+    let out; try { out = await KI.runFix(fixId, uidOf(i)); } catch (e) { console.error("KI-Fix:", e.message); out = `❌ ${e.message}`; }
+    (await import("../lib/botlog.mjs")).botLog(`🤖 **KI-Helfer** · bestätigt von <@${uidOf(i)}>: ${out}`);
     const comps = (i.message?.components || []).map((r) => ({ type: 1, components: r.components.map((c) => (c.custom_id === `ki_fix:${fixId}` ? { ...c, disabled: true, style: 2 } : c)) }));
     if (i.message?.id) await discord(`/channels/${i.channel_id}/messages/${i.message.id}`, "PATCH", { components: comps }).catch(() => {});
     const rep = await sendMessage(i.channel_id, { content: out, message_reference: { message_id: i.message?.id, fail_if_not_exists: false } }).catch(() => null);
@@ -1011,6 +1014,7 @@ async function component(i, context) {
   const id = i.data.custom_id;
   let uid = uidOf(i);
   if (id === "ki_ask") { if (!isAdmin(i, cfg)) return eph("🤖 Den KI-Helfer darf nur die **Turnierleitung** benutzen."); return (await import("../lib/ki.mjs")).kiModal(); }
+  if (id.startsWith("ki_q:")) return kiQuick(i, context, cfg, id.slice(5));
   if (id.startsWith("ki_fix:")) return kiFix(i, context, cfg, id.slice(7));
   if (id.startsWith("adm:")) return adminPanelClick(i, context, cfg);
   // 🛠️ Teamzentrale als Admin: Klicks in der Teamzentrale laufen im Namen des VMs des gewählten Teams

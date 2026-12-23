@@ -23,6 +23,7 @@ export default async () => {
     for (const t of await allTournaments()) if (["anmeldung", "checkin", "gruppen"].includes(t.status)) await step(`Turnier ${t.channelId}`, () => runTimers(t));
   });
   await step("Ergebnisse automatisch bestätigen", () => runAutoConfirm());
+  await step("KI-Warnungen", async () => (await import("../lib/kiwarn.mjs")).runKiWarnings());
   await step("Aufräumen nach dem Cup", () => runCleanup(7000));
   await step("Kanäle säubern", async () => (await import("../lib/cleanup.mjs")).runCleanJobs(5000));
   await step("Test-Cup", async () => { const F = await import("../lib/flow.mjs"); const t = await F.activeTournament(); if (t?.test) await F.playVirtualMatches(t.channelId, 1); }); // 1 Runde pro Minute – bleibt sicher unter dem Netlify-Zeitlimit
