@@ -78,7 +78,9 @@ export async function refreshOverview({ force = false } = {}) {
 }
 
 /** 🎥 Kanal „Streams“: alle Teams mit Stream-Link (aus der Teamzentrale), automatisch aktuell */
-export async function refreshStreams() {
+let streamJob = Promise.resolve();
+export const refreshStreams = () => (streamJob = streamJob.catch(() => {}).then(drawStreams)); // nacheinander, sonst postet der Bot doppelt
+async function drawStreams() {
   const cfg = await getConfig(); if (!cfg.channels.streams) return;
   const clubs = await getClubs(), { streamInfo } = await import("./stream.mjs");
   const lv = (await (await import("./live.mjs")).liveState()).live || {};
@@ -88,10 +90,21 @@ export async function refreshStreams() {
   const onl = list.filter((x) => x.on).sort((a, b) => a.since - b.since), off = list.filter((x) => !x.on);
   const line = (x) => `${x.on ? "🟢" : "🔴"} **${V.esc(x.n)}** · [${x.s.name}](${x.s.url}) · <@${x.vm}>${x.on ? ` · **LIVE** seit <t:${Math.floor(x.since / 1000)}:R>` : ""}`;
   const lines = [...(onl.length ? [`### 🟢 Jetzt live · ${onl.length}`, ...onl.map(line), ""] : []), ...(onl.length && off.length ? ["### Offline"] : []), ...off.map(line)];
-  const payload = { allowed_mentions: { parse: [] }, embeds: [{ color: onl.length ? 0x2ecc71 : COLOR, title: "🎥 STREAMS · BOMBER CUP", description: (list.length ? `**${list.length}** ${list.length === 1 ? "Team streamt" : "Teams streamen"} – reinschauen und anfeuern!\n\n${lines.join("\n")}` : "_Noch kein Team hat einen Stream-Link hinterlegt._").slice(0, 4000) + "\n\n-# Eigenen Stream eintragen: **Teamzentrale → 📺 Stream-Link** (Twitch, YouTube, Kick, TikTok)", footer: { text: "Aktualisiert sich automatisch" } }] };
-  const p = await panels();
-  const id = await upsertMessage(cfg.channels.streams, p.streams, payload);
-  if (id && id !== p.streams) await savePanel("streams", id);
+  // Eine Nachricht fasst nur 4096 Zeichen → auf mehrere verteilen, getrennt wird nur zwischen zwei Teams
+  const intro = list.length ? `**${list.length}** ${list.length === 1 ? "Team streamt" : "Teams streamen"} – reinschauen und anfeuern!\n` : "_Noch kein Team hat einen Stream-Link hinterlegt._";
+  const parts = [[intro]];
+  for (const l of lines) { if (parts.at(-1).join("\n").length + l.length > 3700) parts.push([]); parts.at(-1).push(l); }
+  const color = onl.length ? 0x2ecc71 : COLOR, last = parts.length - 1;
+  const msgs = parts.map((x, k) => ({ allowed_mentions: { parse: [] }, embeds: [{ color, ...(k ? {} : { title: "🎥 STREAMS · BOMBER CUP" }), description: x.join("\n").trim() + (k === last ? "\n\n-# Eigenen Stream eintragen: **Teamzentrale → 📺 Stream-Link** (Twitch, YouTube, Kick, TikTok)" : ""), footer: { text: `${last ? `Seite ${k + 1} von ${last + 1} · ` : ""}Aktualisiert sich automatisch` } }] }));
+  const p = await panels(), ch = cfg.channels.streams, old = [p.streams, ...(p.streamsMore || [])], olds = p.streamsSig || [], ids = [], sigs = [];
+  for (const [k, m] of msgs.entries()) { // nur geänderte Nachrichten neu schreiben
+    const sig = JSON.stringify(m);
+    if (old[k] && olds[k] === sig) { ids[k] = old[k]; sigs[k] = sig; continue; }
+    const id = await upsertMessage(ch, old[k], m);
+    ids[k] = id || old[k] || null; sigs[k] = id ? sig : null;
+  }
+  for (const x of old.slice(msgs.length)) if (x) await deleteMessage(ch, x).catch(() => {}); // Liste kürzer geworden
+  if (JSON.stringify([ids, sigs]) !== JSON.stringify([old, olds])) await mutate("panels", (x) => { x.streams = ids[0]; x.streamsMore = ids.slice(1); x.streamsSig = sigs; }, { initial: { over: [] } });
 }
 
 /** ⚙️ Admin-Panel im Admin-Kanal posten bzw. aktualisieren (Status des aktuellen Cups).
