@@ -256,6 +256,12 @@ async function adminPanelClick(i, context, cfg) {
   if (!isAdmin(i, cfg)) return eph("Das Admin-Panel darf nur die **Turnierleitung** benutzen.");
   let id = i.data.custom_id; const ch = await cupChannel(cfg);
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
+  if (id.startsWith("adm:addsearch:")) return { type: 9, data: {
+    title: "Club suchen", custom_id: id.replace("adm:", "admm:"),
+    components: [{ type: 1, components: [{ type: 4, style: 1, custom_id: "query", label: "Clubname oder Teil des Namens", required: true, max_length: 100 }] }]
+  } };
+  const addTarget = id.startsWith("adm:addpick:") ? id.split(":").slice(2) : null;
+  if (addTarget) id = "adm:addpick";
   if (id === "adm:number") {
     const cups = (await F.allTournaments()).filter(t => !t.test && !t.special && t.status === "anmeldung");
     if (!cups.length) return eph("Kein regulärer Cup mit offener Anmeldung.");
@@ -376,13 +382,12 @@ async function adminPanelClick(i, context, cfg) {
     case "adm:add": {
       const t = await F.currentCup();
       if (!t || !["anmeldung", "checkin"].includes(t.status)) return eph("Teams hinzufügen geht nur während **Anmeldung** oder **Check-in**.");
-      const names = Object.keys(await getClubs()).filter((n) => !t.reg.includes(n)).sort((a, b) => a.localeCompare(b, "de"));
-      return eph("", AP.teamPick("adm:addpick", names, "**➕ Welches Team soll auf die Liste?**" + (t.status === "checkin" ? "\n-# Im Check-in wird es gleich eingecheckt." : "")));
+      return eph("", AP.addClubPick(t, await getClubs()));
     }
     case "adm:addpick": {
       const name = i.data.values?.[0];
       return background(i, context, async () => {
-        const { value: t } = await mutate(tKey(ch), (x) => { if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name, { force: true }); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
+        const { value: t } = await mutate(tKey(addTarget?.[0] || ch), (x) => { if (addTarget && String(x.createdAt) !== addTarget[1]) throw Error("Dieser Cup wurde ersetzt. Bitte die Clubauswahl neu öffnen."); if (!["anmeldung", "checkin"].includes(x.status)) throw new Error("Anmeldung/Check-in ist schon vorbei."); if (!x.reg.includes(name)) T.register(x, name, { force: true }); if (x.status === "checkin" && !x.checked.includes(name)) T.checkIn(x, name); });
         await F.refreshSignup(t);
         { const g = t.groups?.length ? T.groupOf(t, name) : null; if (g) await F.refreshGroupCheckin(t, g); }
         await (await import("../lib/teamlog.mjs")).teamLog(uidOf(i), `✅ **Angemeldet (durch Turnierleitung <@${uidOf(i)}>):** ${flagOf(name)} **${V.esc(name)}** · ${V.esc(t.name)} · jetzt ${t.reg.length} ${t.reg.length === 1 ? "Team" : "Teams"}`);
@@ -487,6 +492,12 @@ async function adminPanelClick(i, context, cfg) {
 async function adminPanelModal(i, context, cfg, v) {
   if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
   const id = i.data.custom_id, ch = await cupChannel(cfg);
+  if (id.startsWith("admm:addsearch:")) {
+    const [, , channel, created] = id.split(":");
+    const cup = await get(tKey(channel));
+    if (!cup || String(cup.createdAt) !== created || !["anmeldung", "checkin"].includes(cup.status)) return eph("Dieser Cup ist für Anmeldungen geschlossen.");
+    return eph("", AP.addClubPick(cup, await getClubs(), v.query));
+  }
   if (id.startsWith("admm:number:")) {
     const [, , channel, created] = id.split(":");
     const nr = String(v.nr || "").trim();

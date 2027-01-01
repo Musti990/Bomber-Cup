@@ -195,6 +195,18 @@ export function cleanPick() {
 }
 
 /** Auswahl eines Teams (für hinzufügen/abmelden) */
+export function addClubPick(cup, clubs, query = "") {
+  const normalize = name => name.trim().normalize("NFKC").toLocaleLowerCase("de");
+  const needle = normalize(query);
+  const names = Object.keys(clubs).filter(name => !cup.reg.includes(name) && normalize(name).includes(needle));
+  names.sort((a, b) => Number(normalize(b) === needle) - Number(normalize(a) === needle) || a.localeCompare(b, "de"));
+  const key = cup.channelId + ":" + cup.createdAt;
+  const panel = teamPick("adm:addpick:" + key, names, "**➕ Welches Team soll auf die Liste?**" + (cup.status === "checkin" ? "\n-# Im Check-in wird es gleich eingecheckt." : ""));
+  if (names.length > 25) panel.content += "\n" + names.length + " Treffer. Mit der Clubsuche kannst du die Auswahl eingrenzen.";
+  panel.components.push(row(b("Club suchen", "adm:addsearch:" + key, "🔎")));
+  return panel;
+}
+
 export function teamPick(id, names, placeholder) {
   if (!names.length) return { content: "Keine passenden Teams.", components: [] };
   return { content: placeholder, components: [row({ type: 3, custom_id: id, placeholder: "Team wählen…", options: names.slice(0, 25).map((n) => ({ label: n.slice(0, 100), value: n.slice(0, 100) })) })] };
