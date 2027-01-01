@@ -256,6 +256,20 @@ async function adminPanelClick(i, context, cfg) {
   if (!isAdmin(i, cfg)) return eph("Das Admin-Panel darf nur die **Turnierleitung** benutzen.");
   let id = i.data.custom_id; const ch = await cupChannel(cfg);
   const run = (sub, options = []) => admin(asCmd(i, ch, "cup-admin", sub, options), context, cfg);
+  if (id === "adm:number") {
+    const cups = (await F.allTournaments()).filter(t => !t.test && !t.special && t.status === "anmeldung");
+    if (!cups.length) return eph("Kein regulärer Cup mit offener Anmeldung.");
+    return eph("Welchen Cup möchtest du umnummerieren?", { components: [{ type: 1, components: [{
+      type: 3, custom_id: "adm:numberpick", options: cups.slice(0, 25).map(t => ({
+        label: t.name.slice(0, 100), description: new Date(t.times.kickoff).toLocaleString("de-AT", { timeZone: "Europe/Vienna", weekday: "long", day: "numeric", month: "long" }),
+        value: t.channelId + ":" + t.createdAt
+      }))
+    }] }] });
+  }
+  if (id === "adm:numberpick") return { type: 9, data: {
+    title: "Cup-Nummer ändern", custom_id: "admm:number:" + i.data.values[0],
+    components: [{ type: 1, components: [{ type: 4, style: 1, custom_id: "nr", label: "Neue Nummer", required: true, max_length: 6 }] }]
+  } };
   if (id.startsWith("adm:delok:")) { const enc = id.slice(10); id = "adm:delok"; i = { ...i, data: { ...i.data, custom_id: "adm:delok:" + enc } }; }
   // ➖ Team abmelden: erst den Cup wählen (z. B. Xmas Cup neben dem normalen Cup), dann das Team (auch bei mehr als 25 Teams)
   if (id === "adm:rem" || id === "adm:remcup" || id.startsWith("adm:rempick")) {
@@ -473,6 +487,20 @@ async function adminPanelClick(i, context, cfg) {
 async function adminPanelModal(i, context, cfg, v) {
   if (!isAdmin(i, cfg)) return eph("Nur für die Turnierleitung.");
   const id = i.data.custom_id, ch = await cupChannel(cfg);
+  if (id.startsWith("admm:number:")) {
+    const [, , channel, created] = id.split(":");
+    const nr = String(v.nr || "").trim();
+    if (!/^[1-9]\d{0,5}$/.test(nr)) return eph("Bitte eine positive ganze Zahl eingeben.");
+    return background(i, context, async () => {
+      const { value } = await mutate(tKey(channel), t => {
+        if (String(t.createdAt) !== created || t.test || t.special || t.status !== "anmeldung") throw Error("Diese Anmeldung ist nicht mehr offen.");
+        t.name = nr + ". Bomber Cup";
+      });
+      await F.refreshSignup(value);
+      await F.refreshAdminPanel();
+      return "✅ Der Titel lautet jetzt **" + value.name + "**.";
+    });
+  }
   if (id === "admm:tz") {
     const want = String(v.team || "").trim().toLowerCase();
     const names = Object.keys(await getClubs());
